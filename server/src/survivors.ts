@@ -301,6 +301,9 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
   const missions = { ...(before.missions ?? {}) };
   const diffs = { ...(before.diffs ?? {}) };
   let newDiff: number | undefined;
+  /** what the difficulty check saw (shown on the end screen, logged) — a friend's wins at 7 did not open 8 (2026-11-30) */
+  const diffInfo = map && b.mission === true ? { asked: b.diff ?? null, played: diff, open: survDiffOpen(before.diffs, map), won, wonSent: b.won === true, seconds } : undefined;
+  if (diffInfo) console.log(`[surv] mission ${userId} ${map} ${JSON.stringify(diffInfo)}`);
   if (won && map) {
     const first = !missions[map];
     missions[map] = (missions[map] ?? 0) + 1;
@@ -380,6 +383,7 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
     newItems: newItems.filter((it) => items.some((x) => x.id === it.id)),
     salvaged,
     ...(newDiff ? { newDiff } : {}),
+    ...(diffInfo ? { diffInfo } : {}),
     ...(await lists(ch.serverId, userId)),
   });
 });

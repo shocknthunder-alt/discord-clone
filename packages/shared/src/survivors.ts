@@ -401,6 +401,8 @@ export interface SurvRunResultDTO extends SurvListsDTO {
   newItems?: SurvItem[];
   salvaged?: number;
   newDiff?: number;
+  /** 🔍 what the difficulty check saw on a mission run (asked = what the client sent) */
+  diffInfo?: { asked: unknown; played: number; open: number; won: boolean; wonSent: boolean; seconds: number };
 }
 
 /* ───────────── co-op over the socket ───────────── */

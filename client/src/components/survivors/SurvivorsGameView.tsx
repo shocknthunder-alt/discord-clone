@@ -2877,17 +2877,20 @@ ${PASSIVES[id].desc} (на ниво)`}>
       ) : endInfo?.mission?.won && result.profile && mode !== "spec" ? (
         (() => {
           const open = survDiffOpen(result.profile.diffs, endInfo.mission.map);
-          const played = result.diff ?? 0;
+          const di = result.diffInfo;
+          const played = di?.played ?? result.diff ?? 0;
           return (
             <div className="sv-unlock">
               <span>☠️</span>
-              {mode === "guest" && played < open
-                ? ` Домакинът избра трудност ${played} — следваща се отключва само на най-високата ти отворена (${open}).`
-                : played < open
-                  ? ` Тази игра беше на трудност ${played}, а вече имаш отворена ${open} — избрах я за следващата игра.`
-                  : open >= SURV_DIFF_MAX
-                    ? " Стигна най-високата трудност!"
-                    : ""}
+              {di && !di.won
+                ? ` Сървърът не я брои за победа (${di.wonSent ? `игра ${di.seconds} с` : "без победа"}) — няма нова трудност.`
+                : mode === "guest" && played < open
+                  ? ` Домакинът избра трудност ${played} — следваща се отключва само на най-високата ти отворена (${open}).`
+                  : played < open
+                    ? ` Тази игра беше на трудност ${played}, а вече имаш отворена ${open} — избрах я за следващата игра.`
+                    : open >= SURV_DIFF_MAX
+                      ? " Стигна най-високата трудност!"
+                      : ` Нова трудност не се отвори (поискана ${String(di?.asked ?? result.diff ?? "?")}, играна ${played}, отворена ${open}) — прати ми снимка на това.`}
             </div>
           );
         })()
