@@ -395,7 +395,10 @@ test.describe("🧟 Шмиркленд", () => {
       expect(both.profile.gear.peyo.ring1).toBeUndefined();
       await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/equip`, { hero: "peyo", slot: "ring2", item: null });
     }
-    // ♻️ recycle one: dust up, item gone, and taken off the hero
+    // ♻️ a worn item is never recycled; taken off, it is: dust up, item gone
+    const refused = await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/salvage`, { items: [armor.id] });
+    expect(refused.profile.items.some((it: { id: string }) => it.id === armor.id)).toBe(true);
+    await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/equip`, { hero: "peyo", slot: armorSlot, item: null });
     const before = (await api(bo.token, "GET", `/text-channels/${textChannel.id}/survivors`)).profile;
     const sv = await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/salvage`, { items: [armor.id] });
     expect(sv.profile.dust).toBeGreaterThan(before.dust ?? 0);
@@ -413,12 +416,12 @@ test.describe("🧟 Шмиркленд", () => {
       await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/equip`, { hero: "strahil", slot: k, item: it.id });
     }
 
-    // ⚒️ crafting: not enough dust → refused; recycle a pile (keep what Баткан wears), then craft a ring for 30
+    // ⚒️ crafting: not enough dust → refused; recycle a pile (keep what Баткан wears), then craft a ring for 10
     await expect(api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/craft`, { hero: "strahil", kind: "ring", tier: 2 })).rejects.toThrow();
     const keep = new Set(Object.values(((await api(bo.token, "GET", `/text-channels/${textChannel.id}/survivors`)).profile.gear.strahil ?? {}) as Record<string, string>));
     const pile = all.filter((it) => !keep.has(it.id)).slice(0, 30).map((it) => it.id);
     let prof = (await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/salvage`, { items: pile })).profile;
-    for (let i = 0; i < 8 && prof.dust < 30; i++) {
+    for (let i = 0; i < 8 && prof.dust < 10; i++) {
       await api(bo.token, "POST", url, { ...base, mission: false, loot: Array(14).fill(3) });
       const p2 = (await api(bo.token, "GET", `/text-channels/${textChannel.id}/survivors`)).profile;
       const k2 = new Set(Object.values((p2.gear.strahil ?? {}) as Record<string, string>));
@@ -426,7 +429,28 @@ test.describe("🧟 Шмиркленд", () => {
     }
     const cr = await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/craft`, { hero: "strahil", kind: "ring", tier: 0 });
     expect(["srebaren", "venchalen", "rubin", "pechat", "zmiya"]).toContain(cr.item.b);
-    expect(cr.profile.dust).toBe(prof.dust - 30);
+    expect(cr.profile.dust).toBe(prof.dust - 10);
+
+    // 🔒 a run saved while an item is put on at the same moment: nothing is lost (one change at a time per person)
+    {
+      const p0 = (await api(bo.token, "GET", `/text-channels/${textChannel.id}/survivors`)).profile;
+      const free = p0.items.find((it: { id: string; b: string }) => !Object.values(p0.gear.peyo ?? {}).includes(it.id) && KIND[it.b]);
+      const openBefore = p0.diffs.polyana;
+      await Promise.all([
+        api(bo.token, "POST", url, { ...base, won: true, diff: openBefore, loot: [1, 1] }),
+        ...(free ? [api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/equip`, { hero: "peyo", slot: KIND[free.b], item: free.id })] : []),
+        api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/salvage`, { items: [] }),
+      ]);
+      const p1 = (await api(bo.token, "GET", `/text-channels/${textChannel.id}/survivors`)).profile;
+      expect(p1.diffs.polyana).toBe(openBefore + 1);
+      if (free) expect(p1.gear.peyo[KIND[free.b]]).toBe(free.id);
+      // a worn item is never recycled, even if asked
+      if (free) {
+        const p2 = (await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/salvage`, { items: [free.id] })).profile;
+        expect(p2.items.some((it: { id: string }) => it.id === free.id)).toBe(true);
+        await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/equip`, { hero: "peyo", slot: KIND[free.b], item: null });
+      }
+    }
 
     // 🐾 a pet: bought (gold), it comes along
     const pet = await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/pet`, { pet: "svraka" });

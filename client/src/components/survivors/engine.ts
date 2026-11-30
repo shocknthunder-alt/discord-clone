@@ -181,6 +181,9 @@ export const PK = {
   chalk: 31,
 } as const;
 
+/** the mimic's tongue reach, the pull spell's circle */
+const TONGUE = 380;
+const PULL_R = 430;
 const FINAL_BOSSES_SET = new Set<string>(["velikan", "gorskicar", "blatnamaika", "ledenvelikan"]);
 /** what each boss throws in its barrage */
 const BOSS_SHOT: Partial<Record<EnemyId, number>> = {
@@ -203,7 +206,7 @@ export const GK = { blue: 0, green: 1, red: 2, coin: 3, food: 4, magnet: 5, ches
 /** 🎒 an item pickup is k = GK.item + rarity (10..13) */
 export const isItemGem = (k: number) => k >= GK.item && k <= GK.item + 3;
 /** map marks */
-export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7 } as const;
+export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8 } as const;
 
 export type { BossMove };
 
@@ -2628,10 +2631,11 @@ export class World {
         return true;
       }
       if (pm.move === "pull") {
-        // drags you in — run sideways
+        // the warning circle first (0.9 s), then it drags you in — only inside that circle; run out of it
+        if (pm.t > 1.7) return false;
         for (const p of this.alive) {
           const d = Math.hypot(e.x - p.x, e.y - p.y);
-          if (p.remote || d > 560 || d < e.r + 20) continue;
+          if (p.remote || d > PULL_R || d < e.r + 20) continue;
           p.x += ((e.x - p.x) / d) * 150 * dt;
           p.y += ((e.y - p.y) / d) * 150 * dt;
         }
@@ -2795,8 +2799,8 @@ export class World {
         e.pending = { move, t: 3, x: 0, y: 0 };
         return true;
       case "pull":
-        e.pending = { move, t: 1.8, x: 0, y: 0 };
-        this.marks.push({ kind: MK.nova, x: e.x, y: e.y, r: 560, p: 0, t: 1.8, a: 1.8 });
+        e.pending = { move, t: 2.6, x: 0, y: 0 };
+        this.marks.push({ kind: MK.nova, x: e.x, y: e.y, r: PULL_R, p: 0, t: 0.9, a: 0.9 });
         return false;
       case "root":
         e.pending = { move, t: 0.9, x: tgt.x, y: tgt.y };
@@ -2903,11 +2907,13 @@ export class World {
           if (e.ai <= 0) {
             e.state = 0;
             e.ai = e.rage ? 2.2 : 3.2;
-            const ang = Math.atan2(tgt.y - e.y, tgt.x - e.x);
-            const aimed = Math.atan2(e.ty, e.tx);
-            const off = Math.abs(((ang - aimed + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-            this.fx.push([FX.bolt, Math.round(e.x), Math.round(e.y), Math.round(e.x + e.tx * 430), Math.round(e.y + e.ty * 430)]);
-            if (dist < 440 && off < 0.35) {
+            // hits only along the line it showed: within the tongue's length and ~40 px of it
+            const rx = tgt.x - e.x;
+            const ry = tgt.y - e.y;
+            const along = rx * e.tx + ry * e.ty;
+            const side = Math.abs(rx * e.ty - ry * e.tx);
+            this.fx.push([FX.bolt, Math.round(e.x), Math.round(e.y), Math.round(e.x + e.tx * TONGUE), Math.round(e.y + e.ty * TONGUE)]);
+            if (along > 0 && along < TONGUE + PLAYER_R && side < 38) {
               this.hurtPlayer(tgt, e.dmg * 0.7, "Мимикът — езикът");
               if (!tgt.remote && !tgt.dead) {
                 tgt.x += (e.x - tgt.x) * 0.45;
@@ -2920,12 +2926,12 @@ export class World {
         }
         const hop = Math.max(0, Math.sin(this.t * 5 + e.id));
         walk(0.4 + hop * 1.4);
-        if (e.ai <= 0 && dist < 420) {
+        if (e.ai <= 0 && dist < TONGUE - 30) {
           e.state = 1;
           e.ai = 0.6;
           e.tx = dx;
           e.ty = dy;
-          this.marks.push({ kind: MK.charge, x: e.x, y: e.y, r: 14, p: 0, t: 0.6, a: Math.atan2(dy, dx) });
+          this.marks.push({ kind: MK.tongue, x: e.x, y: e.y, r: 38, p: 0, t: 0.6, a: Math.atan2(dy, dx) });
           this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - e.r - 20), "👅!", "#ff6a8a"]);
         }
         if (e.ai2 <= 0) {
@@ -4029,7 +4035,9 @@ export class World {
         }
       } else if (m.kind === MK.treasure) {
         if (!this.gems.some((g) => g.k === GK.chest && Math.abs(g.x - m.x) < 1 && Math.abs(g.y - m.y) < 1)) m.t = 0;
-      } else if (m.kind === MK.charge) {
+      } else if (m.kind === MK.tongue) {
+        m.p = 1 - m.t / 0.6;
+     } else if (m.kind === MK.charge) {
         m.p = 1 - m.t / 0.8;
       } else if (m.kind === MK.leap || m.kind === MK.nova) {
         m.p = 1 - m.t / m.a;

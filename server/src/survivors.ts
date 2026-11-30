@@ -64,6 +64,32 @@ import { requireAuth } from "./middleware/auth.js";
 export const survivorsRouter = Router();
 survivorsRouter.use(requireAuth);
 
+/**
+ * One change at a time per person: every POST reads the profile and writes the whole `extra` back, so two at once
+ * (a run being saved while you put an item on, two tabs…) made the later one write the OLD profile over the newer —
+ * a won difficulty or new items vanished, gear went back and recycling could then take a worn item. (2026-11-30)
+ */
+const profileLocks = new Map<string, Promise<void>>();
+survivorsRouter.use((req, res, next) => {
+  if (req.method !== "POST" || !req.userId) return next();
+  const key = req.userId;
+  const prev = profileLocks.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const mine = new Promise<void>((r) => (release = r));
+  const chain = prev.then(() => mine);
+  profileLocks.set(key, chain);
+  const done = () => {
+    release();
+    if (profileLocks.get(key) === chain) profileLocks.delete(key);
+  };
+  res.once("finish", done);
+  res.once("close", done);
+  // never wait forever on a stuck request
+  const timer = setTimeout(done, 20_000);
+  res.once("finish", () => clearTimeout(timer));
+  void prev.then(() => next());
+});
+
 async function survChannel(req: Request, res: Response) {
   const ch = await prisma.textChannel.findUnique({ where: { id: req.params.channelId } });
   if (!ch || ch.type !== "survivors") {
@@ -435,7 +461,10 @@ survivorsRouter.post("/text-channels/:channelId/survivors/salvage", async (req, 
   const ids = new Set(strList(req.body?.items, (x) => x.length <= 20));
   const userId = req.userId!;
   const p = await profileOf(userId);
-  const gone = (p.items ?? []).filter((i) => ids.has(i.id));
+  // worn items are never recycled (whatever the client sent)
+  const worn = new Set(Object.values(p.gear ?? {}).flatMap((g) => Object.values(g ?? {})));
+  const gone = (p.items ?? []).filter((i) => ids.has(i.id) && !worn.has(i.id));
+  for (const id of [...ids]) if (worn.has(id)) ids.delete(id);
   if (!gone.length) return res.json(await lists(ch.serverId, userId));
   const dust = gone.reduce((a, i) => a + survSalvageDust(i), 0);
   const items = (p.items ?? []).filter((i) => !ids.has(i.id));

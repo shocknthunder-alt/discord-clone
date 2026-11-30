@@ -651,6 +651,18 @@ export class Renderer {
         c.strokeStyle = "rgba(255,200,120,0.8)";
         c.lineWidth = 2;
         c.stroke();
+      } else if (m.kind === MK.tongue) {
+        // the mimic's tongue: exactly as long (380) and as wide as what it hits
+        const a = (m as { a?: number }).a ?? 0;
+        c.save();
+        c.translate(m.x, m.y);
+        c.rotate(a);
+        c.fillStyle = `rgba(255,60,120,${0.14 + 0.24 * m.p})`;
+        c.fillRect(0, -m.r, 380 * (0.25 + 0.75 * m.p), m.r * 2);
+        c.strokeStyle = `rgba(255,90,140,${0.5 + 0.4 * m.p})`;
+        c.lineWidth = 2;
+        c.strokeRect(0, -m.r, 380, m.r * 2);
+        c.restore();
       } else if (m.kind === MK.charge) {
         const a = (m as { a?: number }).a ?? 0;
         c.save();

@@ -2068,7 +2068,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             {gearView === "forge" && (
               <div className="sv-forge">
                 <div className="sv-forge-step">
-                  <b>1. Какво да се изкове?</b>
+                  <b>1. За кой слот да се изкове?</b>
                   <div className="sv-craft-kinds">
                     {SURV_ITEM_KINDS.map((k) => (
                       <button key={k} className={craftKind === k ? "on" : ""} onClick={() => setCraftKind(k)}>

@@ -312,9 +312,10 @@ export const isSurvPet = (v: unknown): v is SurvPetId => typeof v === "string" &
 export const survSalvageDust = (item: SurvItem) => Math.round([1, 3, 8, 20][item.r]! * (1 + 0.1 * item.d));
 /** crafting: pick a kind of thing, pay dust, get one of a random rarity (better tiers cost more) */
 export const SURV_CRAFT: { cost: number; weights: [number, number, number, number] }[] = [
-  { cost: 30, weights: [56, 33, 10, 1] },
-  { cost: 90, weights: [0, 58, 37, 5] },
-  { cost: 250, weights: [0, 0, 85, 15] },
+  // (2026-11-30) three times cheaper
+  { cost: 10, weights: [56, 33, 10, 1] },
+  { cost: 30, weights: [0, 58, 37, 5] },
+  { cost: 80, weights: [0, 0, 85, 15] },
 ];
 export const SURV_ITEM_KINDS: SurvItemKind[] = ["weapon", "helmet", "shoulders", "armor", "gloves", "pants", "boots", "amulet", "ring"];
 export function survRollCraft(rand: () => number, hero: SurvHeroId, kind: SurvItemKind, tier: number, diff: number, id: string): SurvItem | null {

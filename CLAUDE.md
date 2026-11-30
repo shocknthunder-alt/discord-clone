@@ -313,7 +313,11 @@ Owner pronouns unknown: use they/them.
   POWER (`SURV_UNIQUE_POWERS`: dash bolts, kill nova, last stand, fire steps, burn aura, crit heal, full-hp damage, thorns,
   gold from kills; engine hooks + `stepUniques`; damage index -6). Gear +projectiles count up to 2 (was capped at 1).
   Пищов aims at the nearest enemies, new flintlock icon. Item details on HOVER (`.poe-pop` unpinned, no buttons), click =
-  pinned with Сложи / ♻️. Бяло сирене has a drawn white-brick icon (`passiveIcon` + `pIcon`). Никола starts with 🖍️ ТЕБЕШИР (`tebeshir`, PK.chalk 31: thrown at
+  pinned with Сложи / ♻️. Бяло сирене has a drawn white-brick icon (`passiveIcon` + `pIcon`).
+  🔒 server/src/survivors.ts serializes every POST per user (`profileLocks`): two at once (a run being saved + an equip)
+  wrote the stale profile over the new one — won difficulties / items vanished, gear went back. Salvage never takes worn
+  items. Mimic: tongue = `MK.tongue` mark exactly 380 long / ±38 wide = what it hits; the `pull` spell warns 0.9 s first and
+  pulls only inside its circle (`PULL_R` 430). Crafting 3× cheaper (10 / 30 / 80 dust). Никола starts with 🖍️ ТЕБЕШИР (`tebeshir`, PK.chalk 31: thrown at
   the nearest, bounces to the nearest not-hit enemy, pierce 3 = 2 bounces, evo +3 and a dust puff); Тесла stays a card with
   fewer jumps (base 2, max 4 +1 at 6, evo ×1.5, more damage). Мартеница pierce 2 (one bounce) and homes on enemies it hasn't
   hit (`nearest(…, q.hits)`). Item `bobina` = Показалката на даскала. 📖 Наръчник tab + in the pause (`guide(mine, passives)`):
