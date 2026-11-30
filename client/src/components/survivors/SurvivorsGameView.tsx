@@ -180,6 +180,9 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   useEffect(() => localStorage.setItem("survDiff", JSON.stringify(diffSel)), [diffSel]);
   const [gearHero, setGearHero] = useState<SurvHeroId | null>(null);
   const [gearAll, setGearAll] = useState(false);
+  /** 🎒 how the bag is sorted, whether the "worn by other heroes" part is open */
+  const [bagSort, setBagSort] = useState<"rarity" | "level" | "slot">("rarity");
+  const [othersOpen, setOthersOpen] = useState(false);
   /** the slot picked on the hero (the bag then shows what fits there) */
   const [gearSlot, setGearSlot] = useState<SurvGearSlot | null>(null);
   /** the item clicked in the bag */
@@ -1262,7 +1265,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       })
       .catch((e: { response?: { data?: { error?: string } } }) => setError(e.response?.data?.error === "Bag full" ? "Торбата е пълна." : "Не стига прахът."));
   /** an item the way the classic loot games show it: coloured header, properties, blue mods */
-  const itemView = (it: SurvItem, extra?: React.ReactNode) => {
+  const itemView = (it: SurvItem, extra?: React.ReactNode, vs?: SurvItem) => {
     const b = survItemBase(it.b);
     const t = ITEM_TEXT[it.b] ?? { name: it.b, icon: "❔" };
     const kind = b?.slot ?? "armor";
@@ -1291,6 +1294,31 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             <>
               <div className="poe-sep" />
               <div className="poe-flavour">{it.r === 4 ? MYTHIC_FLAVOUR : ITEM_FLAVOUR[kind]}</div>
+            </>
+          )}
+          {vs && vs.id !== it.id && (
+            <>
+              <div className="poe-sep" />
+              <div className="poe-cmp">
+                <small>
+                  спрямо носения <b style={{ color: RARITY[vs.r]!.color }}>{ITEM_TEXT[vs.b]?.name ?? vs.b}</b>:
+                </small>
+                {(() => {
+                  const a = new Map(it.s);
+                  const b2 = new Map(vs.s);
+                  const keys = [...new Set([...a.keys(), ...b2.keys()])];
+                  return keys.map((k) => {
+                    const d = Math.round(((a.get(k) ?? 0) - (b2.get(k) ?? 0)) * 100) / 100;
+                    if (!d) return null;
+                    const txt = GEAR_STAT_TEXT[k]?.(Math.abs(d)) ?? k;
+                    return (
+                      <div key={k} className={d > 0 ? "up" : "down"}>
+                        {d > 0 ? "▲" : "▼"} {d > 0 ? txt : txt.replace(/^\+/, "−")}
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
             </>
           )}
         </div>
@@ -1853,7 +1881,26 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         const total = survGearStats(profile.items, worn, gh);
         const all = profile.items ?? [];
         const sorted = [...all].sort((x, y) => y.r - x.r || y.d - x.d);
-        const bag = sorted.filter((it) => (gearSlot ? survItemFits(it, gh, gearSlot) : gearAll || SURV_GEAR_SLOTS.some((sl) => survItemFits(it, gh, sl))));
+        const fitsHere = (it: SurvItem) => (gearSlot ? survItemFits(it, gh, gearSlot) : gearAll || SURV_GEAR_SLOTS.some((sl) => survItemFits(it, gh, sl)));
+        const kindOrder = (it: SurvItem) => SURV_ITEM_KINDS.indexOf((survItemBase(it.b)?.slot ?? "armor") as SurvItemKind);
+        const order = (x: SurvItem, y: SurvItem) =>
+          bagSort === "level" ? y.d - x.d || y.r - x.r : bagSort === "slot" ? kindOrder(x) - kindOrder(y) || y.r - x.r || y.d - x.d : y.r - x.r || y.d - x.d;
+        /** the bag: only what nobody wears */
+        const bag = [...all].filter((it) => !wornIds.has(it.id) && fitsHere(it)).sort(order);
+        /** worn by this hero's teammates in your account (other heroes) — they can be moved over */
+        const othersWorn = [...all].filter((it) => wornIds.has(it.id) && !Object.values(worn).includes(it.id) && fitsHere(it)).sort(order);
+        const freeCount = (sl: SurvGearSlot) => all.filter((it) => !wornIds.has(it.id) && survItemFits(it, gh, sl)).length;
+        /** fill the empty slots with the best free piece (rarity, then item level) */
+        const equipBest = async () => {
+          const used = new Set<string>();
+          for (const sl of SURV_GEAR_SLOTS) {
+            if (worn[sl]) continue;
+            const best = all.filter((it) => !wornIds.has(it.id) && !used.has(it.id) && survItemFits(it, gh, sl)).sort((x, y) => y.r - x.r || y.d - x.d)[0];
+            if (!best) continue;
+            used.add(best.id);
+            await equip(gh, sl, best.id);
+          }
+        };
         /** where an item goes: the picked slot, else its own (a ring: the free finger first) */
         const target = (it: SurvItem): SurvGearSlot | undefined => {
           if (gearSlot && survItemFits(it, gh, gearSlot)) return gearSlot;
@@ -1981,21 +2028,35 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                 <div className="sv-equip-right">
                   <div className="sv-bag-head">
                     <h3>
-                      🎒 Торба <span className="sv-dim">{all.length}/{SURV_INV_MAX}</span>
+                      🎒 Торба <span className="sv-dim">{all.length - wornIds.size} свободни · {all.length}/{SURV_INV_MAX}</span>
                     </h3>
+                    <select className="sv-sort" value={bagSort} onChange={(e) => setBagSort(e.target.value as "rarity" | "level" | "slot")} title="Подредба">
+                      <option value="rarity">↓ по рядкост</option>
+                      <option value="level">↓ по ниво</option>
+                      <option value="slot">↓ по вид</option>
+                    </select>
+                  </div>
+                  <div className="sv-bag-tools">
+                    <button className="sv-best" onClick={() => void equipBest()} disabled={!SURV_GEAR_SLOTS.some((sl) => !worn[sl] && freeCount(sl) > 0)} title="Слага най-добрия свободен предмет във всеки празен слот">
+                      ⚡ Облечи най-доброто
+                    </button>
                     <label className="sv-dim">
-                      <input type="checkbox" checked={gearAll} onChange={(e) => setGearAll(e.target.checked)} /> и чуждите
+                      <input type="checkbox" checked={gearAll} onChange={(e) => setGearAll(e.target.checked)} /> покажи и неподходящите
                     </label>
                   </div>
                   <div className="sv-slot-chips">
                     <button className={!gearSlot ? "on" : ""} onClick={() => setGearSlot(null)}>
                       Всички
                     </button>
-                    {SURV_GEAR_SLOTS.filter((sl) => sl !== "ring2").map((sl) => (
-                      <button key={sl} className={gearSlot === sl ? "on" : ""} onClick={() => setGearSlot(gearSlot === sl ? null : sl)} title={SLOT_TEXT[sl]}>
-                        {SLOT_ICON[sl]}
-                      </button>
-                    ))}
+                    {SURV_GEAR_SLOTS.filter((sl) => sl !== "ring2").map((sl) => {
+                      const n = freeCount(sl);
+                      return (
+                        <button key={sl} className={`${gearSlot === sl ? "on" : ""} ${n ? "" : "none"}`} onClick={() => setGearSlot(gearSlot === sl ? null : sl)} title={`${SLOT_TEXT[sl]}: ${n} свободни`}>
+                          {SLOT_ICON[sl]}
+                          {n > 0 && <em>{n}</em>}
+                        </button>
+                      );
+                    })}
                   </div>
                   <div
                     className="poe-grid"
@@ -2009,10 +2070,22 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                       if (sl) equip(gh, sl, null);
                     }}
                   >
-                    {bag.map((it) => itemCell(it, popItem?.id === it.id, wornIds.has(it.id), (el) => popAt(it.id, el)))}
-                    {!bag.length && <div className="sv-dim sv-empty">Празно. Повали бос и вземи раницата 🎒 — или изкови нещо в ⚒️ Ковачницата.</div>}
+                    {bag.map((it) => itemCell(it, popItem?.id === it.id, false, (el) => popAt(it.id, el)))}
+                    {!bag.length && (
+                      <div className="sv-dim sv-empty">
+                        {all.length ? "Няма свободни предмети за този слот." : "Празно. Повали бос и вземи раницата 🎒 — или изкови нещо в ⚒️ Ковачницата."}
+                      </div>
+                    )}
                   </div>
-                  <small className="sv-dim">Посочи предмет — какво дава · цъкни — Сложи / ♻️ · влачи върху героя или в слот · ✔ = носи се</small>
+                  {othersWorn.length > 0 && (
+                    <div className="sv-others">
+                      <button className="sv-link" onClick={() => setOthersOpen(!othersOpen)}>
+                        {othersOpen ? "▾" : "▸"} Носят ги други твои герои ({othersWorn.length}) — може да ги преместиш
+                      </button>
+                      {othersOpen && <div className="poe-grid others">{othersWorn.map((it) => itemCell(it, popItem?.id === it.id, true, (el) => popAt(it.id, el)))}</div>}
+                    </div>
+                  )}
+                  <small className="sv-dim">Посочи предмет — какво дава и сравнение с носения · цъкни — Сложи / ♻️ · влачи върху героя · пусни носен предмет тук — сваля се</small>
                 </div>
               </div>
             )}
@@ -2175,6 +2248,11 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                       ✕
                     </button>
                   </div>,
+                  (() => {
+                    if (wornSlotOf(pop.id)) return undefined;
+                    const sl = target(pop);
+                    return sl ? all.find((x) => x.id === worn[sl]) : undefined;
+                  })(),
                 )}
               </div>
             )}

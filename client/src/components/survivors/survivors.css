@@ -2431,3 +2431,67 @@
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
+
+/* 🎒 equip view v4 */
+.sv-sort {
+  margin-left: auto;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(20, 16, 12, 0.9);
+  color: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+.sv-bag-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sv-best {
+  border-color: rgba(255, 210, 80, 0.55);
+  color: #ffe08a;
+  font-weight: 700;
+}
+.sv-slot-chips button {
+  position: relative;
+}
+.sv-slot-chips button em {
+  position: absolute;
+  right: -4px;
+  top: -6px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: #7cff8a;
+  color: #0c1a0c;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 15px;
+}
+.sv-slot-chips button.none {
+  opacity: 0.45;
+}
+.sv-others {
+  margin-top: 4px;
+}
+.poe-grid.others {
+  margin-top: 4px;
+  opacity: 0.85;
+}
+.poe-cmp {
+  text-align: left;
+  font-size: 12px;
+}
+.poe-cmp small {
+  display: block;
+  color: #9a9a9a;
+  margin-bottom: 2px;
+}
+.poe-cmp .up {
+  color: #7cff8a;
+}
+.poe-cmp .down {
+  color: #ff7a6a;
+}

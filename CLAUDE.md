@@ -331,7 +331,10 @@ Owner pronouns unknown: use they/them.
   +PROJECTILES (`amount`) only on WEAPONS (rare 15% / legendary 30% / mythic 50%), value by drop difficulty
   (`survAmountRange`: 0–3 → 1–2, 4–7 → 3–4, 8+ → 5–6); only the weapon slot counts them (old amount on other slots ignored).
   Dust ×2 (2/6/16/40/120), forging 8/24/60, the royal forge 70% rare / 25% legendary / 5% mythic. HUD loadout slots are
-  hoverable (`.sv-loadout .sv-slot` pointer-events auto, CSS tooltip from `data-tip`: level, what it does, evolution). Никола starts with 🖍️ ТЕБЕШИР (`tebeshir`, PK.chalk 31: thrown at
+  hoverable (`.sv-loadout .sv-slot` pointer-events auto, CSS tooltip from `data-tip`: level, what it does, evolution).
+  Equip view v4: the bag shows only FREE items (worn ones live on the doll; items worn by your other heroes in a folding
+  "Носят ги други твои герои" part), sort by rarity / level / kind (`bagSort`), slot chips with free counts, "⚡ Облечи
+  най-доброто" fills empty slots, the hover box compares with the piece in the target slot (`itemView(it, extra, vs)` ▲/▼). Никола starts with 🖍️ ТЕБЕШИР (`tebeshir`, PK.chalk 31: thrown at
   the nearest, bounces to the nearest not-hit enemy, pierce 3 = 2 bounces, evo +3 and a dust puff); Тесла stays a card with
   fewer jumps (base 2, max 4 +1 at 6, evo ×1.5, more damage). Мартеница pierce 2 (one bounce) and homes on enemies it hasn't
   hit (`nearest(…, q.hits)`). Item `bobina` = Показалката на даскала. 📖 Наръчник tab + in the pause (`guide(mine, passives)`):
