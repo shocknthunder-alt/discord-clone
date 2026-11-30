@@ -365,7 +365,7 @@ test.describe("🧟 Шмиркленд", () => {
     const r1 = await api(bo.token, "POST", url, { ...base, won: true, diff: 5, loot: [3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] });
     expect(r1.newDiff).toBe(1);
     expect(r1.profile.diffs).toEqual({ polyana: 1 });
-    // cap: 2 bosses × 3 + 600/20 + 6 + 3 = 45 — all 15 come home, the rarest first
+    // cap: 100 a game — all 15 come home, the rarest first
     expect(r1.newItems).toHaveLength(15);
     expect(r1.newItems.filter((it: { r: number }) => it.r === 3)).toHaveLength(1);
     const legendary = r1.newItems.find((it: { r: number }) => it.r === 3);

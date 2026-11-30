@@ -350,7 +350,7 @@ Owner pronouns unknown: use they/them.
   amulets anyone), rarity 0..3 = 1..4 stats (`survRollItem`, legendary may get +1 projectile), names in content.ts
   `ITEM_TEXT`. In a game: bosses 50%+4%/diff (+5%/diff a second), elites 3%, the giant gives 2 straight to everyone
   (`giveItem`); pickup `GK.item + rarity` (10..13), everyone gets one (`Player.loot` rarities, net index 29). The run
-  POST sends `loot` rarities, the SERVER rolls the items (cap `survLootCap` = bosses×3 + s/20 + 6 (+3 won), RAREST kept first, `lootCut` = how many common ones were dropped; until 2026-11-30 the first picked were kept and late mythics vanished), full bag = weakest unworn salvaged.
+  POST sends `loot` rarities, the SERVER rolls the items (cap `survLootCap` = flat 100 per game (owner), RAREST kept first, `lootCut` = how many common ones were dropped; until 2026-11-30 the first picked were kept and late mythics vanished), full bag = weakest unworn salvaged.
   POST `/survivors/equip` {hero, slot, item|null}, `/survivors/salvage` {items}. Gear stats → `PlayerSetup.gear` (solo
   from the profile, co-op `SurvMemberDTO.gear` from `survGearOf`); `heroWeapon` = +% to the hero's own weapon, `skillDmg`,
   `skillCd`. Difficulty 0..10 per map (`extra.diffs`, `survDiffOpen`): winning the mission at d opens d+1; server clamps
