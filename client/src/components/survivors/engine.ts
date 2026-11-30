@@ -204,7 +204,7 @@ const NO_HITS = new Set<number>([PK.cauldron, PK.jack, PK.scarecrow]);
 /** gem kinds */
 export const GK = { blue: 0, green: 1, red: 2, coin: 3, food: 4, magnet: 5, chest: 6, bomb: 7, bag: 8, relic: 9, item: 10 } as const;
 /** 🎒 an item pickup is k = GK.item + rarity (10..13) */
-export const isItemGem = (k: number) => k >= GK.item && k <= GK.item + 3;
+export const isItemGem = (k: number) => k >= GK.item && k <= GK.item + 4;
 /** map marks */
 export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8 } as const;
 
@@ -320,6 +320,9 @@ export interface Player extends RPlayer {
   tempers: Partial<Record<TemperId, number>>;
   /** 💀 the death recap: damage taken by source, the last hits, what finished you */
   recap: { by: Record<string, number>; last: { s: string; d: number; t: number }[]; killer: string };
+  /** ✧ mythic: the phoenix used, the storm timer */
+  phoenixUsed: boolean;
+  stormMT: number;
   /** 🕸️ rooted by a boss (moves at 30%) */
   rootT: number;
   /** ✦ unique-power timers */
@@ -697,6 +700,8 @@ export class World {
         pet: s.pet && PET_PICKS[s.pet] ? { k: s.pet, x: 0, y: 0, face: 1 } : null,
         petTgt: null,
         lastStandT: 0,
+        phoenixUsed: false,
+        stormMT: 3,
         rootT: 0,
         uniqT: 0,
         recap: { by: {}, last: [], killer: "" },
@@ -816,7 +821,7 @@ export class World {
     s.xp += gr("xp") / 100;
     s.greed += gr("greed") / 100;
     // +projectiles from gear count up to 2 (it was capped at 1 — two "+1 снаряд" items gave only one)
-    s.amount += Math.min(2, gr("amount"));
+    s.amount += Math.min(2, gr("amount")) + (gr("mVolley") ? 1 : 0);
     // 🔨 tempers
     const te = (id: TemperId) => temperEff(p.tempers?.[id] ?? 0) * TEMPERS[id].per;
     s.might += te("might");
@@ -1259,9 +1264,11 @@ export class World {
         d *= critMul;
         crit = true;
         if (p.gear.uCritHeal) this.heal(p, p.gear.uCritHeal);
+        if (p.gear.mCritBoom && wi !== -6 && Math.random() < 0.3) this.explode(p, e.x, e.y, 75 * p.st.area, this.skillDmg(p, p.gear.mCritBoom), 3, -6);
       }
       if (p.st.slayer && (e.boss || e.elite)) d *= 1 + p.st.slayer;
       if (p.gear.uFullHp && p.hp > p.maxHp * 0.8) d *= 1 + p.gear.uFullHp / 100;
+      if (p.gear.mLeech && e.type !== "pot") this.heal(p, Math.min(4, (d * p.gear.mLeech) / 100));
       const vp = p.gifts.veles_poison ?? 0;
       if (vp && e.type !== "altar") {
         e.poisonT = 3;
@@ -1437,6 +1444,16 @@ export class World {
   private stepUniques(p: Player, dt: number) {
     p.lastStandT = Math.max(0, p.lastStandT - dt);
     const g = p.gear;
+    if (g.mStorm && (p.stormMT -= dt) <= 0) {
+      p.stormMT = 3;
+      const near = this.within(p.x, p.y, 480).filter((e) => e.type !== "pot");
+      near.sort(() => Math.random() - 0.5);
+      for (const e of near.slice(0, 5)) {
+        this.fx.push([FX.bolt, Math.round(e.x + rand(-30, 30)), Math.round(e.y - 420), Math.round(e.x), Math.round(e.y)]);
+        this.hurt(e, this.skillDmg(p, g.mStorm), p, 0, 0, 0, 2, -6);
+      }
+    }
+    if (g.mChrono) for (const e of this.within(p.x, p.y, 230 * p.st.area)) if (!e.boss) e.slowT = Math.max(e.slowT, 0.25);
     if (!g.uFireSteps && !g.uBurnAura) return;
     p.uniqT -= dt;
     if (p.uniqT > 0) return;
@@ -1865,6 +1882,16 @@ export class World {
       p.hp = p.maxHp;
       p.invulnT = 2;
       this.fx.push([FX.banner, `🌾 Мокош закриля ${p.name}!`, 2]);
+      this.fx.push([FX.revive, this.players.indexOf(p)]);
+      return;
+    }
+    if (p.gear.mPhoenix && !p.phoenixUsed && p.hp - d <= 0) {
+      // ✧ phoenix: up again once a game, in a ring of fire
+      p.phoenixUsed = true;
+      p.hp = p.maxHp * Math.min(1, p.gear.mPhoenix / 100);
+      p.invulnT = 3;
+      this.explode(p, p.x, p.y, 260 * p.st.area, this.skillDmg(p, 90), 3, -6, 1);
+      this.fx.push([FX.banner, `✧ ${p.name} се възражда като феникс!`, 2]);
       this.fx.push([FX.revive, this.players.indexOf(p)]);
       return;
     }
@@ -3956,6 +3983,7 @@ export class World {
       case GK.item + 1:
       case GK.item + 2:
       case GK.item + 3:
+      case GK.item + 4:
         this.giveItem(g.k - GK.item);
         break;
       case GK.relic: {

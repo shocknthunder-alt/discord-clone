@@ -313,7 +313,7 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
   }
   // 🎒 items: the client says how many and how rare, the server rolls them (and caps both)
   const loot = (Array.isArray(b.loot) ? (b.loot as unknown[]) : [])
-    .filter((x): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 3)
+    .filter((x): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 4)
     .slice(0, survLootCap(bosses, seconds, won));
   const newItems: SurvItem[] = [];
   for (const r of loot) {

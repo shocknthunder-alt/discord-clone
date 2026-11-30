@@ -2386,3 +2386,21 @@
   background: rgba(60, 10, 8, 0.5);
   font-size: 11.5px;
 }
+
+/* ✧ mythic */
+.poe-mod.myth {
+  color: #ff5a93;
+  font-weight: 700;
+  text-shadow: 0 0 6px rgba(255, 61, 127, 0.5);
+}
+.poe-tip.r4 {
+  box-shadow: 0 0 0 1px #000, 0 0 16px rgba(255, 61, 127, 0.55);
+}
+.poe-tip.r4 .poe-head b,
+.poe-tip.r4 .poe-head span {
+  text-shadow: 0 0 8px rgba(255, 61, 127, 0.8);
+}
+.poe-cell.r4,
+.sv-doll-slot.r4 {
+  box-shadow: inset 0 0 12px rgba(255, 61, 127, 0.55), 0 0 8px rgba(255, 61, 127, 0.45);
+}

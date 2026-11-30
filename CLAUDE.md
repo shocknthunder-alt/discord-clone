@@ -323,7 +323,11 @@ Owner pronouns unknown: use they/them.
   under worn gear via `costumeLook` + a `front` drawing): Киро Диско/Ултрас, Никола Луд учен/Директорът, Спаска Готвачка/
   Баба на сватба, Баткан Борец/Викинг, Вела Зимна/Горска, Гошо Мечкар/Бял кукер, Митьо Монтьор/Миньор, Стана Вещица/
   Пчеларка (500 / 900 gold). Pictures: `SURV_SKINS=1 npm test -- tests/91`. The mission giant rises 420 px from the portal
-  (you stand in it) and is stunned 2.5 s (no touch / spells); Караконджул hp 1000 → 2200. Никола starts with 🖍️ ТЕБЕШИР (`tebeshir`, PK.chalk 31: thrown at
+  (you stand in it) and is stunned 2.5 s (no touch / spells); Караконджул hp 1000 → 2200.
+  ✧ MYTHIC rarity 4 (2026-12-01, "Митичен" #ff3d7f, `SURV_RARITY_MAX`): ×3.4 stats, 4 extra stats + a ✦ unique power + a ✧
+  mythic power (`SURV_MYTHIC_POWERS`: phoenix revive, storm bolts, leech, chrono slow, crit explosions, +1 projectile past
+  the cap); drop weight 0.08+0.07d (~0.1% at d0, ~0.8% at d10), royal forge 1%; pickup `GK.item + 4` (14), dust 60. Item
+  stats now grow +15% per difficulty level they dropped at (`survDiffStatMul`, was +6%; powers +8%). Old items keep their stats. Никола starts with 🖍️ ТЕБЕШИР (`tebeshir`, PK.chalk 31: thrown at
   the nearest, bounces to the nearest not-hit enemy, pierce 3 = 2 bounces, evo +3 and a dust puff); Тесла stays a card with
   fewer jumps (base 2, max 4 +1 at 6, evo ×1.5, more damage). Мартеница pierce 2 (one bounce) and homes on enemies it hasn't
   hit (`nearest(…, q.hits)`). Item `bobina` = Показалката на даскала. 📖 Наръчник tab + in the pause (`guide(mine, passives)`):

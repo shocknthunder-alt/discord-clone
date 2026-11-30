@@ -936,7 +936,7 @@ function drawHero(c: Ctx, hero: SurvHeroId, frame: number, skin: SurvSkinId = "c
 type GearPiece = { b: string; r: number };
 type GearLook = Partial<Record<string, GearPiece>>;
 /** rarity trims: magic blue, rare yellow, unique orange (like the item names) */
-const TRIM = ["", "#8f8fff", "#ffe066", "#e0782c"];
+const TRIM = ["", "#8f8fff", "#ffe066", "#e0782c", "#ff3d7f"];
 /** the main colour of each piece */
 const GEAR_COL: Record<string, string> = {
   kalpak: "#2a2420",
@@ -986,7 +986,7 @@ function trimLine(c: Ctx, p: GearPiece, pts: number[], w = 1.1) {
 function withGlow(c: Ctx, p: GearPiece, fn: () => void) {
   if (p.r < 3) return fn();
   c.save();
-  c.shadowColor = TRIM[3]!;
+  c.shadowColor = TRIM[p.r]!;
   c.shadowBlur = 5;
   fn();
   c.restore();
@@ -2717,6 +2717,22 @@ const PICK_DRAW: Record<number, { w: number; h: number; draw: Draw }> = {
       poly(c, [-4, -4, 4, -4, 6, -9, 0, -6, -6, -9], "#a07c52", OUT, 1);
       line(c, [-8, 0, 8, 0], "#ffff77", 2.4);
       ell(c, 0, 0, 2.6, 2.6, "#ffff77", "#6a6a10", 1);
+    },
+  },
+  [GK.item + 4]: {
+    w: 32,
+    h: 32,
+    draw: (c) => {
+      // ✧ a mythic bundle: crimson glow, a star on the knot
+      const gl = c.createRadialGradient(0, 2, 1, 0, 2, 16);
+      gl.addColorStop(0, "#ff3d7fdd");
+      gl.addColorStop(1, "#ff3d7f00");
+      c.fillStyle = gl;
+      c.fillRect(-16, -14, 32, 30);
+      ell(c, 0, 4, 9, 8, "#3a1424", OUT);
+      poly(c, [-4, -4, 4, -4, 6, -9, 0, -6, -6, -9], "#5a1a34", OUT, 1);
+      line(c, [-8, 0, 8, 0], "#ff3d7f", 2.4);
+      poly(c, [0, -3.5, 1.2, -1, 3.8, -0.8, 1.8, 1, 2.4, 3.6, 0, 2.2, -2.4, 3.6, -1.8, 1, -3.8, -0.8, -1.2, -1], "#ffe0ec", "#ff3d7f", 0.6);
     },
   },
   [GK.item + 3]: {

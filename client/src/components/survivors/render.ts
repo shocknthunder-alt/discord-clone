@@ -703,11 +703,11 @@ export class Renderer {
 
     // 💎 relics: a pillar of light (also over the 3D layer)
     for (const g of v.gems) {
-      const item = g.k >= GK.item && g.k <= GK.item + 3;
+      const item = g.k >= GK.item && g.k <= GK.item + 4;
       if ((g.k !== GK.relic && !(item && g.k >= GK.item + 1)) || !onScreen(g.x, g.y, 40)) continue;
       if (item) {
         // 🎒 a magic+ item: a short pillar in its rarity colour
-        const col = ["", "136,136,255", "255,255,119", "224,120,44"][g.k - GK.item]!;
+        const col = ["", "136,136,255", "255,255,119", "224,120,44", "255,61,127"][g.k - GK.item]!;
         const h = 90 + Math.sin(this.clock * 3 + g.x) * 8;
         const gr = c.createLinearGradient(0, g.y - h, 0, g.y);
         gr.addColorStop(0, `rgba(${col},0)`);
@@ -1461,24 +1461,24 @@ export class Renderer {
     };
     for (const g of v.gems) if (g.k === GK.chest) arrow(g.x, g.y, "#ffd34d", "📦");
     for (const g of v.gems) if (g.k === GK.relic) arrow(g.x, g.y, "#c890ff", "💎");
-    for (const g of v.gems) if (g.k >= GK.item && g.k <= GK.item + 3) arrow(g.x, g.y, RARITY[g.k - GK.item]!.color, "🎒");
+    for (const g of v.gems) if (g.k >= GK.item && g.k <= GK.item + 4) arrow(g.x, g.y, RARITY[g.k - GK.item]!.color, "🎒");
     // 🏷️ loot labels over items on the ground (a dark box, the rarity's colour)
     c.save();
     c.font = "bold 11px Georgia, 'Times New Roman', serif";
     c.textAlign = "center";
     c.textBaseline = "middle";
     for (const g of v.gems) {
-      if (g.k < GK.item || g.k > GK.item + 3) continue;
+      if (g.k < GK.item || g.k > GK.item + 4) continue;
       const r = g.k - GK.item;
       const sx = (g.x - x0) * z;
       const sy = (g.y - 20 - y0) * z;
       if (sx < -80 || sy < -20 || sx > this.w + 80 || sy > this.h + 20) continue;
       const txt = `${RARITY[r]!.name} предмет`;
       const w = c.measureText(txt).width + 12;
-      c.fillStyle = r === 3 ? "rgba(30,14,4,0.88)" : "rgba(0,0,0,0.78)";
+      c.fillStyle = r === 4 ? "rgba(40,4,16,0.9)" : r === 3 ? "rgba(30,14,4,0.88)" : "rgba(0,0,0,0.78)";
       c.fillRect(sx - w / 2, sy - 8, w, 16);
       c.strokeStyle = RARITY[r]!.color;
-      c.lineWidth = r === 3 ? 2 : 1;
+      c.lineWidth = r >= 3 ? 2 : 1;
       c.strokeRect(sx - w / 2 + 0.5, sy - 7.5, w - 1, 15);
       c.fillStyle = RARITY[r]!.color;
       c.fillText(txt, sx, sy + 0.5);

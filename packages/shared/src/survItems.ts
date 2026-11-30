@@ -40,10 +40,20 @@ export type SurvGearStat =
   | "uCritHeal"
   | "uFullHp"
   | "uThorns"
-  | "uGoldKill";
+  | "uGoldKill"
+  // ✧ mythic powers (mythic items only)
+  | "mPhoenix"
+  | "mStorm"
+  | "mLeech"
+  | "mChrono"
+  | "mCritBoom"
+  | "mVolley";
 /** the unique powers a legendary item can carry */
 export const SURV_UNIQUE_POWERS: SurvGearStat[] = ["uDashBolt", "uKillNova", "uLastStand", "uFireSteps", "uBurnAura", "uCritHeal", "uFullHp", "uThorns", "uGoldKill"];
-export const isUniquePower = (k: string) => k.startsWith("u") && k.length > 2 && k[1] === k[1]!.toUpperCase();
+export const isUniquePower = (k: string) => (k.startsWith("u") || k.startsWith("m")) && k.length > 2 && k[1] === k[1]!.toUpperCase();
+/** ✧ the very strong powers of mythic items */
+export const SURV_MYTHIC_POWERS: SurvGearStat[] = ["mPhoenix", "mStorm", "mLeech", "mChrono", "mCritBoom", "mVolley"];
+export const isMythicPower = (k: string) => k.startsWith("m") && k.length > 2 && k[1] === k[1]!.toUpperCase();
 
 
 /** a roll at "common": min..max (percent, except armor / regen / amount); rarer items multiply it */
@@ -74,12 +84,23 @@ export const SURV_GEAR_STATS: Record<SurvGearStat, { min: number; max: number; d
   uFullHp: { min: 25, max: 45 },
   uThorns: { min: 2, max: 4, dec: 1 },
   uGoldKill: { min: 5, max: 10 },
+  // mythic powers
+  mPhoenix: { min: 60, max: 100 },
+  mStorm: { min: 50, max: 80 },
+  mLeech: { min: 3, max: 6, dec: 1 },
+  mChrono: { min: 25, max: 40 },
+  mCritBoom: { min: 40, max: 70 },
+  mVolley: { min: 1, max: 1 },
 };
 /** stats an extra roll may pick (amount = legendary only, heroWeapon = weapons only) */
 const EXTRA_STATS: SurvGearStat[] = ["might", "maxHp", "armor", "regen", "cooldown", "area", "speed", "magnet", "luck", "crit", "xp", "greed", "skillDmg", "skillCd"];
 
-export const SURV_RARITY_MUL = [1, 1.4, 1.9, 2.6];
-export const SURV_RARITY_COUNT = 4;
+/** 0 common, 1 magic, 2 rare, 3 legendary (unique), 4 mythic (2026-12-01) */
+export const SURV_RARITY_MUL = [1, 1.4, 1.9, 2.6, 3.4];
+export const SURV_RARITY_COUNT = 5;
+export const SURV_RARITY_MAX = 4;
+/** how much a stat grows with the difficulty the item dropped at: +15% a level (×2.5 at 10) */
+export const survDiffStatMul = (d: number) => 1 + 0.15 * Math.max(0, d);
 
 export interface SurvItemBase {
   id: string;
@@ -165,7 +186,7 @@ export const SURV_DIFF_MAX = 10;
 export function survRollRarity(rand: () => number, diff: number, luck = 0): number {
   const d = Math.max(0, Math.min(SURV_DIFF_MAX, diff));
   // (2026-11-30) legendary items are about twice as rare, but each carries a unique power
-  const w = [Math.max(15, 60 - 4 * d), 28 + 1.5 * d, 10 + 2 * d + luck * 20, 0.9 + 0.3 * d + luck * 2];
+  const w = [Math.max(15, 60 - 4 * d), 28 + 1.5 * d, 10 + 2 * d + luck * 20, 0.9 + 0.3 * d + luck * 2, 0.08 + 0.07 * d + luck * 0.4];
   let x = rand() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < w.length; i++) {
     x -= w[i]!;
@@ -179,9 +200,10 @@ function rollStat(rand: () => number, stat: SurvGearStat, rarity: number, diff: 
   if (stat === "amount") return 1;
   if (isUniquePower(stat)) {
     const k = 10 ** (s.dec ?? 0);
-    return Math.round((s.min + rand() * (s.max - s.min)) * (1 + 0.04 * diff) * k) / k;
+    if (stat === "mVolley") return 1;
+    return Math.round((s.min + rand() * (s.max - s.min)) * (1 + 0.08 * diff) * k) / k;
   }
-  const v = (s.min + rand() * (s.max - s.min)) * SURV_RARITY_MUL[rarity]! * (1 + 0.06 * diff);
+  const v = (s.min + rand() * (s.max - s.min)) * SURV_RARITY_MUL[rarity]! * survDiffStatMul(diff);
   const k = 10 ** (s.dec ?? 0);
   return Math.max(stat === "armor" ? 1 : 0, Math.round(v * k) / k);
 }
@@ -190,19 +212,24 @@ function rollStat(rand: () => number, stat: SurvGearStat, rarity: number, diff: 
 export function survRollItem(rand: () => number, baseId: string, rarity: number, diff: number, id: string): SurvItem | null {
   const base = survItemBase(baseId);
   if (!base) return null;
-  const r = Math.max(0, Math.min(3, Math.floor(rarity)));
+  const r = Math.max(0, Math.min(SURV_RARITY_MAX, Math.floor(rarity)));
   const s: [SurvGearStat, number][] = [[base.main, rollStat(rand, base.main, r, diff)]];
   const pool = EXTRA_STATS.filter((x) => x !== base.main);
-  for (let i = 0; i < r; i++) {
+  for (let i = 0; i < Math.min(r, 3) + (r === 4 ? 1 : 0); i++) {
     const k = Math.floor(rand() * pool.length);
     const stat = pool.splice(k, 1)[0]!;
     s.push([stat, rollStat(rand, stat, r, diff)]);
   }
-  if (r === 3) {
+  if (r >= 3) {
     // ✦ every legendary item: one unique power, sometimes +1 projectile too
     const u = SURV_UNIQUE_POWERS[Math.floor(rand() * SURV_UNIQUE_POWERS.length)]!;
     s.push([u, rollStat(rand, u, r, diff)]);
-    if (rand() < 0.2) s.push(["amount", 1]);
+    if (r === 3 && rand() < 0.2) s.push(["amount", 1]);
+  }
+  if (r === 4) {
+    // ✧ a mythic item: a mythic power on top
+    const m = SURV_MYTHIC_POWERS[Math.floor(rand() * SURV_MYTHIC_POWERS.length)]!;
+    s.push([m, rollStat(rand, m, r, diff)]);
   }
   return { id, b: base.id, r, s, d: Math.max(0, Math.min(SURV_DIFF_MAX, diff)) };
 }
@@ -222,7 +249,7 @@ export const survItemFits = (item: SurvItem, hero: SurvHeroId, slot: SurvGearSlo
 };
 
 /** gold for breaking an item down */
-export const survSalvageGold = (item: SurvItem) => Math.round([12, 35, 90, 220][item.r]! * (1 + 0.15 * item.d));
+export const survSalvageGold = (item: SurvItem) => Math.round([12, 35, 90, 220, 600][item.r]! * (1 + 0.15 * item.d));
 
 /** the sum of the stats of what a hero wears */
 export function survGearStats(items: SurvItem[] | undefined, worn: Partial<Record<SurvGearSlot, string>> | undefined, hero: SurvHeroId): Partial<Record<SurvGearStat, number>> {
@@ -256,7 +283,7 @@ export function cleanSurvItems(v: unknown): SurvItem[] {
     if (!x || typeof x !== "object") continue;
     const it = x as Record<string, unknown>;
     if (typeof it.id !== "string" || seen.has(it.id) || typeof it.b !== "string" || !survItemBase(it.b)) continue;
-    const r = typeof it.r === "number" ? Math.max(0, Math.min(3, Math.floor(it.r))) : 0;
+    const r = typeof it.r === "number" ? Math.max(0, Math.min(SURV_RARITY_MAX, Math.floor(it.r))) : 0;
     const d = typeof it.d === "number" ? Math.max(0, Math.min(SURV_DIFF_MAX, Math.floor(it.d))) : 0;
     const s = Array.isArray(it.s)
       ? (it.s as unknown[]).filter((p): p is [SurvGearStat, number] => Array.isArray(p) && typeof p[0] === "string" && p[0] in SURV_GEAR_STATS && typeof p[1] === "number" && Number.isFinite(p[1]))
@@ -293,7 +320,7 @@ export function survLookKey(items: SurvItem[] | undefined, worn: Partial<Record<
 }
 /** only well-formed looks get through (they end up in a canvas cache key) */
 export const cleanSurvLook = (v: unknown): string =>
-  typeof v === "string" && v.length <= 400 && /^([a-z0-9]+:[a-z]+:[0-3])?(,[a-z0-9]+:[a-z]+:[0-3])*$/.test(v) ? v : "";
+  typeof v === "string" && v.length <= 400 && /^([a-z0-9]+:[a-z]+:[0-4])?(,[a-z0-9]+:[a-z]+:[0-4])*$/.test(v) ? v : "";
 
 /* ───────────── 🐾 pets (2026-11-27): bought for gold, one goes with you, it fetches things ───────────── */
 
@@ -309,13 +336,13 @@ export const isSurvPet = (v: unknown): v is SurvPetId => typeof v === "string" &
 /* ───────────── ♻️ recycling → ✨ dust → ⚒️ crafting (2026-11-27) ───────────── */
 
 /** dust from recycling an item (by rarity, a bit more for harder difficulties) */
-export const survSalvageDust = (item: SurvItem) => Math.round([1, 3, 8, 20][item.r]! * (1 + 0.1 * item.d));
+export const survSalvageDust = (item: SurvItem) => Math.round([1, 3, 8, 20, 60][item.r]! * (1 + 0.1 * item.d));
 /** crafting: pick a kind of thing, pay dust, get one of a random rarity (better tiers cost more) */
-export const SURV_CRAFT: { cost: number; weights: [number, number, number, number] }[] = [
+export const SURV_CRAFT: { cost: number; weights: [number, number, number, number, number] }[] = [
   // (2026-11-30) three times cheaper
-  { cost: 10, weights: [56, 33, 10, 1] },
-  { cost: 30, weights: [0, 58, 37, 5] },
-  { cost: 80, weights: [0, 0, 85, 15] },
+  { cost: 10, weights: [56, 33, 10, 1, 0] },
+  { cost: 30, weights: [0, 58, 37, 5, 0] },
+  { cost: 80, weights: [0, 0, 85, 14, 1] },
 ];
 export const SURV_ITEM_KINDS: SurvItemKind[] = ["weapon", "helmet", "shoulders", "armor", "gloves", "pants", "boots", "amulet", "ring"];
 export function survRollCraft(rand: () => number, hero: SurvHeroId, kind: SurvItemKind, tier: number, diff: number, id: string): SurvItem | null {
@@ -326,7 +353,7 @@ export function survRollCraft(rand: () => number, hero: SurvHeroId, kind: SurvIt
   if (!base) return null;
   let x = rand() * t.weights.reduce((a, b) => a + b, 0);
   let r = 0;
-  for (; r < 3; r++) {
+  for (; r < SURV_RARITY_MAX; r++) {
     x -= t.weights[r]!;
     if (x <= 0) break;
   }

@@ -607,6 +607,7 @@ export const RARITY: { name: string; color: string }[] = [
   { name: "Магически", color: "#8888ff" },
   { name: "Рядък", color: "#ffff77" },
   { name: "Уникален", color: "#e0782c" },
+  { name: "Митичен", color: "#ff3d7f" },
 ];
 /** a line under the name of a unique item, by kind */
 export const ITEM_FLAVOUR: Record<string, string> = {
@@ -620,6 +621,8 @@ export const ITEM_FLAVOUR: Record<string, string> = {
   amulet: "От баба — против уроки и против таласъми.",
   ring: "Пасва на всеки пръст. Подозрително.",
 };
+/** a mythic item's line */
+export const MYTHIC_FLAVOUR = "Изкован, когато планините са били млади.";
 /** the line under a rare / unique name: what kind of thing it is */
 export const KIND_TEXT: Record<string, string> = {
   weapon: "Оръжие",
@@ -722,6 +725,12 @@ export const GEAR_STAT_TEXT: Record<string, (v: number) => string> = {
   uFullHp: (v) => `✦ +${v}% щети, докато си над 80% живот`,
   uThorns: (v) => `✦ който те удари, поема ${v}× щетите`,
   uGoldKill: (v) => `✦ ${v}% от убитите пускат монета`,
+  mPhoenix: (v) => `✧ Феникс: веднъж на игра ставаш с ${v}% живот и огън наоколо`,
+  mStorm: (v) => `✧ Буря: на всеки 3 с мълнии удрят 5 врага (${v} мощ)`,
+  mLeech: (v) => `✧ ${v}% от щетите ти те лекуват`,
+  mChrono: (v) => `✧ Времето спира: враговете до теб са ${v}% по-бавни`,
+  mCritBoom: (v) => `✧ критичните удари избухват (${v} мощ)`,
+  mVolley: () => `✧ +1 снаряд за всичко (отделно от тавана)`,
 };
 
 /** every boss has its own two spells (with its own names) */

@@ -51,6 +51,7 @@ import { getSocket } from "../../socket/socket";
 import { useAuthStore } from "../../store/authStore";
 import { survMusic } from "../blocks/music";
 import { DIFF_MECHANICS, HORDE_FROM, PET_TEXT, hordeOver } from "./content";
+import { MYTHIC_FLAVOUR } from "./content";
 import { DIFF_NAMES, GEAR_STAT_TEXT, ITEM_FLAVOUR, ITEM_TEXT, KIND_TEXT, RARITY, SLOT_ICON, SLOT_TEXT, diffText } from "./content";
 import { COMBO_SHORT } from "./content";
 import { COMBOS, COMBO_IDS, TEMPERS, TIER_ROMAN, comboTier, combosOf, type TemperId } from "./content";
@@ -1282,14 +1283,14 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           </div>
           <div className="poe-sep" />
           {it.s.map(([k, v], i) => (
-            <div key={i} className={`poe-mod ${i === 0 ? "implicit" : ""} ${isUniquePower(k) ? "uniq" : ""}`}>
+            <div key={i} className={`poe-mod ${i === 0 ? "implicit" : ""} ${isUniquePower(k) ? (k.startsWith("m") ? "myth" : "uniq") : ""}`}>
               {GEAR_STAT_TEXT[k]?.(v) ?? k}
             </div>
           ))}
-          {it.r === 3 && (
+          {it.r >= 3 && (
             <>
               <div className="poe-sep" />
-              <div className="poe-flavour">{ITEM_FLAVOUR[kind]}</div>
+              <div className="poe-flavour">{it.r === 4 ? MYTHIC_FLAVOUR : ITEM_FLAVOUR[kind]}</div>
             </>
           )}
         </div>
@@ -2020,7 +2021,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               <div className="sv-recycle-view">
                 <div className="sv-recycle">
                   <span>Маркирай всички:</span>
-                  {[0, 1, 2, 3].map((r) => {
+                  {[0, 1, 2, 3, 4].map((r) => {
                     const n = all.filter((it) => it.r === r && !wornIds.has(it.id)).length;
                     return (
                       <button key={r} style={{ ["--rc" as string]: RARITY[r]!.color }} className="sv-rar-btn" disabled={!n} onClick={() => markRarity(r)}>
@@ -2057,7 +2058,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                   <span>
                     → <b className="sv-dust">+{recItems.reduce((x, it) => x + survSalvageDust(it), 0)} ✨</b>
                   </span>
-                  <small className="sv-dim">обикновен 1 · магически 3 · рядък 8 · уникален 20 (+10% на ниво трудност)</small>
+                  <small className="sv-dim">обикновен 1 · магически 3 · рядък 8 · уникален 20 · митичен 60 (+10% на ниво трудност)</small>
                   <button className="sv-big" disabled={!recItems.length} onClick={() => salvage(recItems)}>
                     ♻️ Рециклирай
                   </button>
