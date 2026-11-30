@@ -318,6 +318,10 @@ Owner pronouns unknown: use they/them.
   wrote the stale profile over the new one — won difficulties / items vanished, gear went back. Salvage never takes worn
   items. Mimic: tongue = `MK.tongue` mark exactly 380 long / ±38 wide = what it hits; the `pull` spell warns 0.9 s first and
   pulls only inside its circle (`PULL_R` 430). Crafting 3× cheaper (10 / 30 / 80 dust).
+  2026-11-30 fixes: a won mission auto-selects the highest open difficulty for that map (`afterRun`; "Пак" used to replay the
+  same one, so later wins unlocked nothing) and the end screen says why nothing opened; menu `reload()` ignores answers older
+  than a saved run (`listsGen`). The loop re-deals level-up cards when the world waits for my pick but none are shown (leaving
+  the channel with cards open froze the kept game).
   🎭 SKINS per hero: `SURV_SKINS[].heroes` (the six old costumes = Бай Шмирко only; costumes bought earlier for another
   hero still count via "hero:skin"), every other hero has two own (`COSTUMES` in sprites.ts: tint + gear pieces merged
   under worn gear via `costumeLook` + a `front` drawing): Киро Диско/Ултрас, Никола Луд учен/Директорът, Спаска Готвачка/

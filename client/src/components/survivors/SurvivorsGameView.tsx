@@ -220,7 +220,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   const [chest, setChest] = useState<string[] | null>(null);
   const [banner, setBanner] = useState<{ text: string; kind: number; key: number } | null>(null);
   const [paused, setPaused] = useState(false);
-  const [result, setResult] = useState<(SurvRunResultDTO & { seconds: number; kills: number; level: number; reason?: string }) | null>(null);
+  const [result, setResult] = useState<(SurvRunResultDTO & { seconds: number; kills: number; level: number; reason?: string; diff?: number }) | null>(null);
   const [endInfo, setEndInfo] = useState<EndInfo | null>(null);
   const [mode, setMode] = useState<Mode>("solo");
   const [music, setMusic] = useState(() => localStorage.getItem("survMusic") !== "0");
@@ -294,12 +294,27 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   useEffect(() => localStorage.setItem("survMouseMove", mouseMove), [mouseMove]);
   useEffect(() => localStorage.setItem("survGfx2", gfx), [gfx]);
 
+  /** bumped by every saved game: a menu reload that started before it must not put the OLD profile back */
+  const listsGen = useRef(0);
   const reload = useCallback(() => {
+    const g = ++listsGen.current;
     http
       .get<SurvListsDTO>(`/api/text-channels/${channelId}/survivors`)
-      .then((r) => setLists(r.data))
+      .then((r) => {
+        if (g === listsGen.current) setLists(r.data);
+      })
       .catch(() => {});
   }, [channelId]);
+  /** after a won mission the next game is at the highest difficulty open on that map */
+  const afterRun = (run: SurvRunDTO, r: SurvRunResultDTO) => {
+    listsGen.current++;
+    setLists(r);
+    const m = run.map;
+    if (run.won && m) {
+      const open = survDiffOpen(r.profile?.diffs, m);
+      setDiffSel((x) => ({ ...x, [m]: open }));
+    }
+  };
   useEffect(reload, [reload]);
   /** a game whose result didn't get saved (server asleep / no internet): kept and sent again */
   const pendingKey = `survPendingRun:${channelId}`;
@@ -313,7 +328,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       .then((r) => {
         localStorage.removeItem(pendingKey);
         setFailedRun(null);
-        setLists(r.data);
+        afterRun(run, r.data);
         setError(`✅ Записах предишната игра: +${r.data.goldEarned} 🪙${r.data.newItems?.length ? `, ${r.data.newItems.length} предмета в Снаряжение` : ""}.`);
       })
       .catch(() => {});
@@ -535,8 +550,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         localStorage.removeItem(pendingKey);
         setFailedRun(null);
         setError(null);
-        setLists(r.data);
-        setResult({ ...r.data, seconds: run.seconds, kills: run.kills, level: run.level, reason });
+        afterRun(run, r.data);
+        setResult({ ...r.data, seconds: run.seconds, kills: run.kills, level: run.level, reason, diff: run.diff ?? 0 });
       })
       .catch((e: { response?: { status?: number; data?: { error?: string } } }) => {
         // the server may be waking up: a few quiet retries first
@@ -997,7 +1012,9 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           inputs.set(myId, { mx, my, dash: inp.dash, skill: inp.skill });
           w.step(dt, inputs);
         }
-        // deal level-up cards
+        // deal level-up cards (again, if the world waits for my pick but no cards are shown — e.g. I left the
+        // channel with the cards open: the view came back without them and the game stood still for good)
+        if (w.choosing && s.sentRound === w.round && !offersRef.current && !w.picked.has(myId) && w.offers.get(myId) && now - s.roundAt > 800) s.sentRound = -1;
         if (w.choosing && s.sentRound !== w.round) {
           s.sentRound = w.round;
           s.roundAt = now;
@@ -2855,8 +2872,25 @@ ${PASSIVES[id].desc} (на ниво)`}>
       ))}
       {result.newDiff ? (
         <div className="sv-unlock ach">
-          <span>☠️</span> Отключи трудност {DIFF_NAMES[result.newDiff]} на тази карта!
+          <span>☠️</span> Отключи трудност {result.newDiff} ({DIFF_NAMES[result.newDiff]}) на тази карта — следващата игра е на нея!
         </div>
+      ) : endInfo?.mission?.won && result.profile && mode !== "spec" ? (
+        (() => {
+          const open = survDiffOpen(result.profile.diffs, endInfo.mission.map);
+          const played = result.diff ?? 0;
+          return (
+            <div className="sv-unlock">
+              <span>☠️</span>
+              {mode === "guest" && played < open
+                ? ` Домакинът избра трудност ${played} — следваща се отключва само на най-високата ти отворена (${open}).`
+                : played < open
+                  ? ` Тази игра беше на трудност ${played}, а вече имаш отворена ${open} — избрах я за следващата игра.`
+                  : open >= SURV_DIFF_MAX
+                    ? " Стигна най-високата трудност!"
+                    : ""}
+            </div>
+          );
+        })()
       ) : null}
       {result.newItems && result.newItems.length > 0 && (
         <div className="sv-loot">
@@ -2887,7 +2921,7 @@ ${PASSIVES[id].desc} (на ниво)`}>
       <div className="sv-row center">
         {mode === "solo" && (
           <button className="sv-big" onClick={startSolo}>
-            🔄 Пак
+            🔄 Пак{missionSel ? ` (трудност ${diffNow})` : ""}
           </button>
         )}
         <button
