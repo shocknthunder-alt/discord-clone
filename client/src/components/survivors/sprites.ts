@@ -1150,17 +1150,283 @@ function gearFront(c: Ctx, hero: SurvHeroId, frame: number, look: GearLook) {
 }
 
 /** frame 0..7 = a step of the walk, 8..9 = standing and breathing; look = the worn gear (survLookKey) */
+
+/* ───────────── 🎭 every hero's own costumes (2026-11-30) ───────────── */
+
+interface HeroCostume {
+  /** a colour laid over the clothes (and a bit over everything) */
+  tint?: string;
+  /** gear pieces it comes with (same keys as worn gear; worn gear wins) */
+  gear?: string;
+  /** drawn on top */
+  front?: (c: Ctx, hero: SurvHeroId, frame: number) => void;
+}
+const at = (frame: number, hero: SurvHeroId) => {
+  const r = rig(frame, 10);
+  return { r, s: r.sh, h: r.hip, x: r.head.x, y: r.head.y, top: r.head.y + HAT_TOP[hero] };
+};
+const COSTUMES: Partial<Record<SurvSkinId, HeroCostume>> = {
+  disco: {
+    tint: "rgba(230,60,170,0.24)",
+    gear: "pants:benevretsi:0",
+    front: (c, hero, f) => {
+      const { s, x, y } = at(f, hero);
+      // big shades + a fat gold chain + a sparkle
+      rr(c, x + 0.5, y - 4, 9.5, 3.4, 1.2, "#14141a", OUT, 0.6);
+      line(c, [x + 1.5, y - 3.4, x + 4, y - 3.4], "rgba(255,255,255,0.5)", 0.6);
+      line(c, [s.x - 5, s.y + 1, s.x + 1, s.y + 8, s.x + 7, s.y + 1], "#f2c230", 1.8);
+      ell(c, s.x + 1, s.y + 8.5, 1.8, 1.8, "#ffe27a", OUT, 0.5);
+      poly(c, [x - 9, y - 12, x - 8, y - 9, x - 5, y - 8, x - 8, y - 7, x - 9, y - 4, x - 10, y - 7, x - 13, y - 8, x - 10, y - 9], "#fff6a0");
+    },
+  },
+  ultras: {
+    tint: "rgba(30,60,170,0.26)",
+    gear: "helmet:kachulka:0",
+    front: (c, hero, f) => {
+      const { s, x, y } = at(f, hero);
+      // a striped scarf round the neck, an end flying
+      for (let i = 0; i < 4; i++) line(c, [s.x - 5 + i * 3, s.y - 1, s.x - 3 + i * 3, s.y + 2], i % 2 ? "#ffffff" : "#1a3aa8", 2.6);
+      for (let i = 0; i < 3; i++) line(c, [s.x + 4, s.y + 1 + i * 3, s.x + 5, s.y + 4 + i * 3], i % 2 ? "#ffffff" : "#1a3aa8", 2.6);
+      line(c, [x - 5, y + 4, x + 7, y + 4], "#1a3aa8", 1.2);
+    },
+  },
+  madsci: {
+    tint: "rgba(255,255,255,0.14)",
+    front: (c, hero, f) => {
+      const { r, s, h, x, y } = at(f, hero);
+      // a long white lab coat, goggles on the forehead, hair standing up
+      const to = h.y + 13 + r.bob;
+      shaded(c, [s.x - 10.8, s.y - 0.5, s.x - 2.4, s.y - 1.4, h.x - 1.6, to, h.x - 10.5, to + 0.8], "#f4f4f0", s.x - 6, (s.y + to) / 2, 5, 18);
+      shaded(c, [s.x + 3, s.y - 1.4, s.x + 10.8, s.y - 0.5, h.x + 10.5, to + 0.8, h.x + 2.2, to], "#ffffff", s.x + 6, (s.y + to) / 2, 5, 18);
+      rr(c, s.x + 5, s.y + 4, 3.5, 4, 0.6, "#dcdcd4", OUT, 0.5);
+      line(c, [s.x + 6, s.y + 3.5, s.x + 6, s.y + 6], "#3a7aff", 0.8);
+      for (let i = -3; i <= 3; i++) line(c, [x + i * 2, y - 8, x + i * 2.8, y - 15 - Math.abs(i % 2) * 3], "#f0f0f0", 1.6);
+      ell(c, x + 2.5, y - 7.5, 2.4, 1.8, "#6ac8ff", OUT, 0.7);
+      ell(c, x + 7, y - 7.5, 2.4, 1.8, "#6ac8ff", OUT, 0.7);
+    },
+  },
+  director: {
+    tint: "rgba(20,20,40,0.3)",
+    front: (c, hero, f) => {
+      const { s, h, x, y } = at(f, hero);
+      // a dark suit, a red tie, round glasses
+      shaded(c, [s.x - 10.6, s.y - 0.5, s.x - 2.6, s.y - 1.4, h.x - 2.2, h.y + 2, h.x - 8.8, h.y + 2.8], "#2a2a3a", s.x - 6, (s.y + h.y) / 2, 5, 14);
+      shaded(c, [s.x + 3, s.y - 1.4, s.x + 10.6, s.y - 0.5, h.x + 8.8, h.y + 2.8, h.x + 2.4, h.y + 2], "#323246", s.x + 6, (s.y + h.y) / 2, 5, 14);
+      poly(c, [s.x - 0.5, s.y - 1, s.x + 2, s.y - 1, s.x + 2, s.y + 8, s.x + 0.8, s.y + 10, s.x - 0.5, s.y + 8], "#b02a2a", OUT, 0.5);
+      c.beginPath();
+      c.arc(x + 3, y - 3, 2, 0, Math.PI * 2);
+      c.arc(x + 8, y - 3, 2, 0, Math.PI * 2);
+      c.strokeStyle = "#1a1a1a";
+      c.lineWidth = 0.8;
+      c.stroke();
+    },
+  },
+  chef: {
+    tint: "rgba(255,255,255,0.16)",
+    front: (c, hero, f) => {
+      const { s, h, x, y, top } = at(f, hero);
+      // a tall white toque, a white apron, a red neckerchief
+      const t = Math.min(top, y - 12);
+      rr(c, x - 6.5, t - 2, 13, 6, 1.5, "#ffffff", OUT, 0.8);
+      ell(c, x - 3, t - 5, 4.5, 4, "#ffffff", OUT, 0.8);
+      ell(c, x + 3, t - 6, 4.8, 4.2, "#ffffff", OUT, 0.8);
+      ell(c, x, t - 8, 4.5, 4, "#ffffff", OUT, 0.8);
+      rr(c, s.x - 6, s.y + 3, 13, h.y - s.y + 6, 1.5, "#f8f8f4", OUT, 0.8);
+      line(c, [s.x - 6, s.y + 5, s.x - 9, s.y + 2], "#e8e8e0", 0.9);
+      poly(c, [s.x - 4, s.y - 1, s.x + 5, s.y - 1, s.x + 0.5, s.y + 4], "#d9262e", OUT, 0.6);
+    },
+  },
+  babasvatba: {
+    tint: "rgba(110,40,100,0.22)",
+    gear: "amulet:monista:2",
+    front: (c, hero, f) => {
+      const { x, y, top } = at(f, hero);
+      // a black headscarf with roses, tied under the chin
+      const t = Math.min(top + 1, y - 11);
+      shaded(c, [x - 9, y + 3, x - 9.5, y - 5, x - 4, t, x + 3, t - 0.5, x + 8.5, y - 6, x + 8, y - 3, x + 3, y - 7, x - 4, y - 6, x - 5.5, y + 2], "#1a1418", x, (t + y) / 2, 9, 9);
+      for (const [px, py] of [
+        [-5, -6],
+        [0, -9],
+        [5, -7],
+      ] as [number, number][])
+        ell(c, x + px, y + py, 1.5, 1.5, "#d9262e");
+      line(c, [x - 5, y + 2, x - 2, y + 6, x + 1, y + 4], "#1a1418", 1.4);
+    },
+  },
+  wrestler: {
+    tint: "rgba(200,60,40,0.1)",
+    front: (c, hero, f) => {
+      const { s, h, x, y } = at(f, hero);
+      // a champion's belt and a red headband
+      rr(c, h.x - 10, h.y - 4, 20, 5, 1.5, "#2a1a10", OUT, 0.8);
+      ell(c, h.x, h.y - 1.5, 4.5, 3.4, "#f2c230", OUT, 0.8);
+      ell(c, h.x, h.y - 1.5, 2.2, 1.6, "#d9262e");
+      line(c, [x - 7.5, y - 6, x + 8, y - 6.5], "#d9262e", 2.4);
+      line(c, [x - 7.5, y - 6, x - 11, y - 3, x - 12, y + 1], "#d9262e", 1.4);
+      void s;
+    },
+  },
+  viking: {
+    gear: "helmet:shlem:1,shoulders:valcha:1",
+    front: (c, hero, f) => {
+      const { x, y, top } = at(f, hero);
+      // horns on the helmet + a braided beard
+      const t = Math.min(top + 1.5, y - 12.5);
+      for (const k of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(x + k * 7.5, y - 6);
+        c.quadraticCurveTo(x + k * 14, t - 2, x + k * 11, t - 9);
+        c.lineTo(x + k * 9.5, t - 6);
+        c.quadraticCurveTo(x + k * 10.5, t, x + k * 5.5, y - 7);
+        c.closePath();
+        c.fillStyle = "#efe6cf";
+        c.fill();
+        c.strokeStyle = OUT;
+        c.lineWidth = 0.8;
+        c.stroke();
+      }
+      for (let i = 0; i < 3; i++) ell(c, x + 4, y + 5 + i * 2.6, 1.6, 1.3, "#c26a2a", OUT, 0.4);
+    },
+  },
+  winter: {
+    tint: "rgba(170,220,255,0.36)",
+    front: (c, hero, f) => {
+      const { x, y, top } = at(f, hero);
+      // a crown of ice spikes + snowflakes
+      const t = Math.min(top, y - 11);
+      for (let i = -3; i <= 3; i++) poly(c, [x + i * 2.6 - 1.2, t + 3, x + i * 2.6, t - 4 - (i % 2 ? 0 : 3), x + i * 2.6 + 1.2, t + 3], "#dff4ff", "#7ab8ff", 0.5);
+      const fl = (px: number, py: number) => {
+        line(c, [px - 2, py, px + 2, py], "#ffffff", 0.7);
+        line(c, [px, py - 2, px, py + 2], "#ffffff", 0.7);
+        line(c, [px - 1.4, py - 1.4, px + 1.4, py + 1.4], "#ffffff", 0.6);
+      };
+      fl(x - 11, y + 2 + (f % 4));
+      fl(x + 12, y + 12 - (f % 3));
+    },
+  },
+  forest: {
+    tint: "rgba(60,150,60,0.24)",
+    front: (c, hero, f) => {
+      const { s, h, x, y, top } = at(f, hero);
+      // a crown of leaves + a vine across the body
+      const t = Math.min(top + 1, y - 10);
+      for (let i = -3; i <= 3; i++) ell(c, x + i * 2.6, t + 1 - Math.abs(i) * 0.4, 1.8, 3, i % 2 ? "#4aa84a" : "#7ad06a", OUT, 0.4);
+      c.beginPath();
+      c.moveTo(s.x - 8, s.y + 1);
+      c.quadraticCurveTo(s.x + 2, s.y + 9, h.x + 7, h.y - 1);
+      c.strokeStyle = "#3a8a3a";
+      c.lineWidth = 1.4;
+      c.stroke();
+      for (let i = 0; i < 4; i++) ell(c, s.x - 6 + i * 4, s.y + 3 + i * 2.2, 1.3, 2, "#7ad06a");
+    },
+  },
+  mechkar: {
+    tint: "rgba(110,70,30,0.22)",
+    gear: "shoulders:valcha:0",
+    front: (c, hero, f) => {
+      const { x, y, top } = at(f, hero);
+      // a brown fur cap with bear ears
+      const t = Math.min(top + 2, y - 11);
+      shaded(c, [x - 8.5, y - 4, x - 8, t + 2, x, t - 1, x + 8, t + 2, x + 8.8, y - 4.5], "#6a4422", x, (t + y) / 2, 8, 6);
+      ell(c, x - 6, t, 3, 3, "#6a4422", OUT, 0.7);
+      ell(c, x + 6.5, t, 3, 3, "#6a4422", OUT, 0.7);
+      ell(c, x - 6, t, 1.4, 1.4, "#3a2412");
+      ell(c, x + 6.5, t, 1.4, 1.4, "#3a2412");
+    },
+  },
+  whitekuker: {
+    tint: "rgba(255,255,255,0.42)",
+    front: (c, hero, f) => {
+      const { s, h } = at(f, hero);
+      // red tassels and bells on white fur
+      for (let i = 0; i < 5; i++) {
+        const px = s.x - 8 + i * 4;
+        line(c, [px, h.y - 2, px + 0.5, h.y + 4], "#d9262e", 1.6);
+        ell(c, px + 0.5, h.y + 4.5, 1.4, 1.4, "#f2c230", OUT, 0.4);
+      }
+    },
+  },
+  mechanic: {
+    tint: "rgba(30,80,160,0.26)",
+    gear: "gloves:kovashki:0",
+    front: (c, hero, f) => {
+      const { s, h, x, y, top } = at(f, hero);
+      // a cap, overall straps, a spanner in the pocket
+      const t = Math.min(top + 2, y - 10);
+      shaded(c, [x - 8, y - 5, x - 7.5, t + 1, x + 6, t, x + 8, y - 5.5], "#1f4a8a", x, (t + y) / 2, 8, 5);
+      line(c, [x + 4, y - 5.5, x + 13, y - 5], "#1f4a8a", 2);
+      line(c, [s.x - 5, s.y, s.x - 4, h.y], "#f2c230", 1.4);
+      line(c, [s.x + 6, s.y, s.x + 5, h.y], "#f2c230", 1.4);
+      line(c, [s.x + 3, s.y + 6, s.x + 8, s.y + 2], "#b8bcc4", 1.6);
+    },
+  },
+  miner: {
+    tint: "rgba(40,40,40,0.26)",
+    front: (c, hero, f) => {
+      const { x, y, top } = at(f, hero);
+      // a yellow hard hat with a lamp and its beam
+      const t = Math.min(top + 1.5, y - 12);
+      shaded(c, [x - 9, y - 4, x - 8, y - 8, x - 3, t, x + 4, t - 0.5, x + 8.5, y - 8, x + 9.5, y - 4], "#f2c230", x, (t + y) / 2, 9, 6);
+      line(c, [x - 10, y - 4, x + 10.5, y - 4], "#c89a10", 1.6);
+      ell(c, x + 6, (t + y) / 2 - 1, 2.4, 2.4, "#fff6c0", OUT, 0.6);
+      poly(c, [x + 8, (t + y) / 2 - 3, x + 24, (t + y) / 2 - 8, x + 24, (t + y) / 2 + 4, x + 8, (t + y) / 2 + 1], "rgba(255,246,190,0.28)");
+    },
+  },
+  witch: {
+    tint: "rgba(70,30,110,0.26)",
+    front: (c, hero, f) => {
+      const { x, y, top } = at(f, hero);
+      // a pointed witch's hat, a little bent
+      const t = Math.min(top, y - 11);
+      ell(c, x, t + 3, 12, 3, "#1a1020", OUT, 0.8);
+      poly(c, [x - 6, t + 2, x + 6, t + 2, x + 3, t - 8, x + 8, t - 13, x + 0, t - 9], "#2a1a3a", OUT, 0.8);
+      line(c, [x - 6, t + 0.5, x + 6, t + 0.5], "#7a3aa0", 1.6);
+      ell(c, x + 3, t + 0.5, 1.3, 1.3, "#f2c230");
+    },
+  },
+  beekeeper: {
+    tint: "rgba(240,220,150,0.26)",
+    front: (c, hero, f) => {
+      const { x, y, top } = at(f, hero);
+      // a wide hat with a veil, bees buzzing round
+      const t = Math.min(top + 2, y - 10);
+      ell(c, x, t + 2, 13, 3.2, "#e8d8a0", OUT, 0.8);
+      rr(c, x - 6, t - 4, 12, 6, 2, "#f0e4b8", OUT, 0.8);
+      poly(c, [x - 11, t + 3, x + 11, t + 3, x + 9, y + 6, x - 9, y + 6], "rgba(60,60,50,0.32)");
+      for (const [bx, by] of [
+        [-13, -2],
+        [12, 4],
+        [-10, 14],
+      ] as [number, number][]) {
+        const k = f % 2 ? 1 : -1;
+        ell(c, x + bx, y + by + k, 1.8, 1.3, "#f2c230", "#1a1208", 0.5);
+        ell(c, x + bx - 0.4, y + by + k - 1.4, 1, 0.7, "rgba(255,255,255,0.8)");
+      }
+    },
+  },
+};
+/** the gear a costume comes with, merged under what the hero actually wears */
+function costumeLook(skin: SurvSkinId, look: string): string {
+  const g = COSTUMES[skin]?.gear;
+  if (!g) return look;
+  const worn = new Set(look.split(",").filter(Boolean).map((p) => p.split(":")[0]));
+  const extra = g.split(",").filter((p) => !worn.has(p.split(":")[0]!));
+  return [...extra, ...look.split(",").filter(Boolean)].join(",");
+}
+
 export function heroSprite(hero: SurvHeroId, frame: number, v: number, flip: boolean, skin: SurvSkinId = "classic", look = "") {
-  return get(`h4:${hero}:${skin}:${frame}${look ? ":" + look : ""}`, 60, 96, (c) => {
+  const lk = costumeLook(skin, look);
+  return get(`h4:${hero}:${skin}:${frame}${lk ? ":" + lk : ""}`, 60, 96, (c) => {
     c.translate(0, 8);
-    const gear = look ? parseLook(look) : null;
+    const gear = lk ? parseLook(lk) : null;
     LOOK = gear;
     costumeBack(c, hero, frame, skin);
     drawHero(c, hero, frame, skin);
     LOOK = null;
     if (gear) gearFront(c, hero, frame, gear);
     costumeFront(c, hero, frame, skin);
-    const tint = SKIN_TINT[skin];
+    COSTUMES[skin]?.front?.(c, hero, frame);
+    const tint = SKIN_TINT[skin] ?? COSTUMES[skin]?.tint;
     if (tint) {
       c.save();
       c.setTransform(1, 0, 0, 1, 0, 0);

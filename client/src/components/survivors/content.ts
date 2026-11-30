@@ -1114,6 +1114,22 @@ export const SKIN_TEXT: Record<SurvSkinId, { name: string; how?: string }> = {
   gold: { name: "Златен юнак", how: "Подвиг: стигни вълна 20" },
   fire: { name: "Нестинар", how: "Подвиг: серия 1000" },
   ghost: { name: "Призрак", how: "Подвиг: победи всички босове" },
+  disco: { name: "Диско 80-те" },
+  ultras: { name: "Ултрас" },
+  madsci: { name: "Луд учен" },
+  director: { name: "Директорът" },
+  chef: { name: "Готвачка" },
+  babasvatba: { name: "Баба на сватба" },
+  wrestler: { name: "Борец" },
+  viking: { name: "Викинг" },
+  winter: { name: "Зимна самодива" },
+  forest: { name: "Горска самодива" },
+  mechkar: { name: "Мечкар" },
+  whitekuker: { name: "Бял кукер" },
+  mechanic: { name: "Монтьор" },
+  miner: { name: "Миньор" },
+  witch: { name: "Вещица" },
+  beekeeper: { name: "Пчеларка" },
 };
 
 export const ACH_TEXT: Record<SurvAchId, { name: string; icon: string; desc: string }> = {

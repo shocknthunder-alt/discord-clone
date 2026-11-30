@@ -178,18 +178,61 @@ export const survGoldMul = (curses: SurvCurseId[], greed: number) =>
 
 /* ───────────── skins (2026-11-26) ───────────── */
 
-export type SurvSkinId = "classic" | "night" | "fest" | "royal" | "gold" | "fire" | "ghost";
+export type SurvSkinId =
+  | "classic"
+  | "night"
+  | "fest"
+  | "royal"
+  | "gold"
+  | "fire"
+  | "ghost"
+  // (2026-11-30) every hero but Бай Шмирко: two costumes of their own
+  | "disco"
+  | "ultras"
+  | "madsci"
+  | "director"
+  | "chef"
+  | "babasvatba"
+  | "wrestler"
+  | "viking"
+  | "winter"
+  | "forest"
+  | "mechkar"
+  | "whitekuker"
+  | "mechanic"
+  | "miner"
+  | "witch"
+  | "beekeeper";
 
 /** cost = gold, per hero · ach = unlocked for every hero by that achievement */
-export const SURV_SKINS: { id: SurvSkinId; cost?: number; ach?: SurvAchId }[] = [
+/** heroes = who can wear it (missing = everyone). The six old costumes are Бай Шмирко's now; the others have their own. */
+export const SURV_SKINS: { id: SurvSkinId; cost?: number; ach?: SurvAchId; heroes?: SurvHeroId[] }[] = [
   { id: "classic" },
-  { id: "night", cost: 400 },
-  { id: "fest", cost: 700 },
-  { id: "royal", cost: 1200 },
-  { id: "gold", ach: "wave20" },
-  { id: "fire", ach: "streak1000" },
-  { id: "ghost", ach: "allBosses" },
+  { id: "night", cost: 400, heroes: ["peyo"] },
+  { id: "fest", cost: 700, heroes: ["peyo"] },
+  { id: "royal", cost: 1200, heroes: ["peyo"] },
+  { id: "gold", ach: "wave20", heroes: ["peyo"] },
+  { id: "fire", ach: "streak1000", heroes: ["peyo"] },
+  { id: "ghost", ach: "allBosses", heroes: ["peyo"] },
+  { id: "disco", cost: 500, heroes: ["tseko"] },
+  { id: "ultras", cost: 900, heroes: ["tseko"] },
+  { id: "madsci", cost: 500, heroes: ["nikola"] },
+  { id: "director", cost: 900, heroes: ["nikola"] },
+  { id: "chef", cost: 500, heroes: ["gitsa"] },
+  { id: "babasvatba", cost: 900, heroes: ["gitsa"] },
+  { id: "wrestler", cost: 500, heroes: ["strahil"] },
+  { id: "viking", cost: 900, heroes: ["strahil"] },
+  { id: "winter", cost: 500, heroes: ["vela"] },
+  { id: "forest", cost: 900, heroes: ["vela"] },
+  { id: "mechkar", cost: 500, heroes: ["gosho"] },
+  { id: "whitekuker", cost: 900, heroes: ["gosho"] },
+  { id: "mechanic", cost: 500, heroes: ["mitko"] },
+  { id: "miner", cost: 900, heroes: ["mitko"] },
+  { id: "witch", cost: 500, heroes: ["stana"] },
+  { id: "beekeeper", cost: 900, heroes: ["stana"] },
 ];
+/** the costumes a hero can wear (+ any bought for them before the 2026-11-30 split still count) */
+export const survSkinsFor = (hero: SurvHeroId) => SURV_SKINS.filter((s) => !s.heroes || s.heroes.includes(hero));
 
 /** owned skins are stored as "hero:skin" (gold ones) */
 export const skinKey = (hero: SurvHeroId, skin: SurvSkinId) => `${hero}:${skin}`;
@@ -198,6 +241,9 @@ export function survOwnsSkin(p: { skins: string[]; achievements: SurvAchId[] }, 
   const info = SURV_SKINS.find((x) => x.id === skin);
   if (!info) return false;
   if (!info.cost && !info.ach) return true;
+  // bought for this hero earlier = still theirs; otherwise it has to be this hero's costume
+  if (info.cost && p.skins.includes(skinKey(hero, skin))) return true;
+  if (info.heroes && !info.heroes.includes(hero)) return false;
   if (info.ach) return p.achievements.includes(info.ach);
   return p.skins.includes(skinKey(hero, skin));
 }

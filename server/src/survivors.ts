@@ -482,7 +482,7 @@ survivorsRouter.post("/text-channels/:channelId/survivors/skin", async (req, res
   if (!ch) return;
   const hero = typeof req.body?.hero === "string" && heroIds.has(req.body.hero) ? (req.body.hero as SurvHeroId) : null;
   const info = SURV_SKINS.find((x) => x.id === req.body?.skin);
-  if (!hero || !info?.cost) return res.status(400).json({ error: "Not for sale" });
+  if (!hero || !info?.cost || (info.heroes && !info.heroes.includes(hero))) return res.status(400).json({ error: "Not for sale" });
   const userId = req.userId!;
   const p = await profileOf(userId);
   const key = skinKey(hero, info.id);

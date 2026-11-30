@@ -1530,7 +1530,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             </div>
             <h3>🎨 Скинове</h3>
             <div className="sv-skins">
-              {SURV_SKINS.map((k) => {
+              {SURV_SKINS.filter((k) => !k.heroes || k.heroes.includes(hero) || owns(hero, k.id)).map((k) => {
                 const have = owns(hero, k.id);
                 const on = skinOf(hero) === k.id;
                 return (

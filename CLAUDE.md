@@ -317,7 +317,12 @@ Owner pronouns unknown: use they/them.
   🔒 server/src/survivors.ts serializes every POST per user (`profileLocks`): two at once (a run being saved + an equip)
   wrote the stale profile over the new one — won difficulties / items vanished, gear went back. Salvage never takes worn
   items. Mimic: tongue = `MK.tongue` mark exactly 380 long / ±38 wide = what it hits; the `pull` spell warns 0.9 s first and
-  pulls only inside its circle (`PULL_R` 430). Crafting 3× cheaper (10 / 30 / 80 dust). Никола starts with 🖍️ ТЕБЕШИР (`tebeshir`, PK.chalk 31: thrown at
+  pulls only inside its circle (`PULL_R` 430). Crafting 3× cheaper (10 / 30 / 80 dust).
+  🎭 SKINS per hero: `SURV_SKINS[].heroes` (the six old costumes = Бай Шмирко only; costumes bought earlier for another
+  hero still count via "hero:skin"), every other hero has two own (`COSTUMES` in sprites.ts: tint + gear pieces merged
+  under worn gear via `costumeLook` + a `front` drawing): Киро Диско/Ултрас, Никола Луд учен/Директорът, Спаска Готвачка/
+  Баба на сватба, Баткан Борец/Викинг, Вела Зимна/Горска, Гошо Мечкар/Бял кукер, Митьо Монтьор/Миньор, Стана Вещица/
+  Пчеларка (500 / 900 gold). Pictures: `SURV_SKINS=1 npm test -- tests/91`. Никола starts with 🖍️ ТЕБЕШИР (`tebeshir`, PK.chalk 31: thrown at
   the nearest, bounces to the nearest not-hit enemy, pierce 3 = 2 bounces, evo +3 and a dust puff); Тесла stays a card with
   fewer jumps (base 2, max 4 +1 at 6, evo ×1.5, more damage). Мартеница pierce 2 (one bounce) and homes on enemies it hasn't
   hit (`nearest(…, q.hits)`). Item `bobina` = Показалката на даскала. 📖 Наръчник tab + in the pause (`guide(mine, passives)`):
