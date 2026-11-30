@@ -1797,7 +1797,15 @@ export class World {
     this.marks = this.marks.filter((m) => m.kind !== MK.portal);
     const type = this.mapDef.final;
     const hp = 2.2 * ENEMIES[type].hp * (1 + 0.04 * this.wave) * this.giftHp() * this.diffHp() * (1 + 0.7 * (this.pf - 1)) * (this.curses.has("evileye") ? 1.3 : 1) * (late ? 1.4 : 1);
-    const b = this.spawn(type, x, y, { boss: true, hp });
+    // it rises a bit away from the portal (you stand in the portal — it used to land right on you and hit at once),
+    // and takes 2.5 s to get up: no touching, no spells
+    const ang = Math.random() * Math.PI * 2;
+    const b = this.spawn(type, x + Math.cos(ang) * 420, y + Math.sin(ang) * 420, { boss: true, hp });
+    b.stunT = 2.5;
+    b.exT = 5;
+    b.ai = 3.5;
+    b.ai2 = 3.5;
+    this.marks.push({ kind: MK.nova, x: b.x, y: b.y, r: b.r + 40, p: 0, t: 2.5, a: 2.5 });
     this.finalBoss = b;
     this.boss = b;
     this.fx.push([FX.banner, late ? `⚠️ Времето изтече — ${ENEMIES[type].name} идва сам и е бесен!` : `⚠️ ${ENEMIES[type].name} се надига!`, 1]);

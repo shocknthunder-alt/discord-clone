@@ -322,7 +322,8 @@ Owner pronouns unknown: use they/them.
   hero still count via "hero:skin"), every other hero has two own (`COSTUMES` in sprites.ts: tint + gear pieces merged
   under worn gear via `costumeLook` + a `front` drawing): Киро Диско/Ултрас, Никола Луд учен/Директорът, Спаска Готвачка/
   Баба на сватба, Баткан Борец/Викинг, Вела Зимна/Горска, Гошо Мечкар/Бял кукер, Митьо Монтьор/Миньор, Стана Вещица/
-  Пчеларка (500 / 900 gold). Pictures: `SURV_SKINS=1 npm test -- tests/91`. Никола starts with 🖍️ ТЕБЕШИР (`tebeshir`, PK.chalk 31: thrown at
+  Пчеларка (500 / 900 gold). Pictures: `SURV_SKINS=1 npm test -- tests/91`. The mission giant rises 420 px from the portal
+  (you stand in it) and is stunned 2.5 s (no touch / spells); Караконджул hp 1000 → 2200. Никола starts with 🖍️ ТЕБЕШИР (`tebeshir`, PK.chalk 31: thrown at
   the nearest, bounces to the nearest not-hit enemy, pierce 3 = 2 bounces, evo +3 and a dust puff); Тесла stays a card with
   fewer jumps (base 2, max 4 +1 at 6, evo ×1.5, more damage). Мартеница pierce 2 (one bounce) and homes on enemies it hasn't
   hit (`nearest(…, q.hits)`). Item `bobina` = Показалката на даскала. 📖 Наръчник tab + in the pause (`guide(mine, passives)`):
