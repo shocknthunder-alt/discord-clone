@@ -821,7 +821,8 @@ export class World {
     s.xp += gr("xp") / 100;
     s.greed += gr("greed") / 100;
     // +projectiles from gear count up to 2 (it was capped at 1 — two "+1 снаряд" items gave only one)
-    s.amount += Math.min(2, gr("amount")) + (gr("mVolley") ? 1 : 0);
+    // +projectiles: from the weapon only (survGearStats), by the difficulty it dropped at
+    s.amount += Math.min(6, gr("amount")) + (gr("mVolley") ? 1 : 0);
     // 🔨 tempers
     const te = (id: TemperId) => temperEff(p.tempers?.[id] ?? 0) * TEMPERS[id].per;
     s.might += te("might");

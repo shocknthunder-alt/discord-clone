@@ -73,7 +73,7 @@ export const SURV_GEAR_STATS: Record<SurvGearStat, { min: number; max: number; d
   skillDmg: { min: 8, max: 15 },
   skillCd: { min: 4, max: 8 },
   heroWeapon: { min: 8, max: 15 },
-  amount: { min: 1, max: 1 },
+  amount: { min: 1, max: 6 },
   // unique powers: the value is the power's strength (never scaled by rarity — they're legendary already)
   uDashBolt: { min: 3, max: 6 },
   uKillNova: { min: 40, max: 70 },
@@ -99,6 +99,8 @@ const EXTRA_STATS: SurvGearStat[] = ["might", "maxHp", "armor", "regen", "cooldo
 export const SURV_RARITY_MUL = [1, 1.4, 1.9, 2.6, 3.4];
 export const SURV_RARITY_COUNT = 5;
 export const SURV_RARITY_MAX = 4;
+/** +projectiles a weapon can roll at a difficulty */
+export const survAmountRange = (d: number): [number, number] => (d >= 8 ? [5, 6] : d >= 4 ? [3, 4] : [1, 2]);
 /** how much a stat grows with the difficulty the item dropped at: +15% a level (×2.5 at 10) */
 export const survDiffStatMul = (d: number) => 1 + 0.15 * Math.max(0, d);
 
@@ -197,7 +199,8 @@ export function survRollRarity(rand: () => number, diff: number, luck = 0): numb
 
 function rollStat(rand: () => number, stat: SurvGearStat, rarity: number, diff: number): number {
   const s = SURV_GEAR_STATS[stat];
-  if (stat === "amount") return 1;
+  // +projectiles: weapons only, by the difficulty it dropped at: 0–3 → 1–2, 4–7 → 3–4, 8+ → 5–6
+  if (stat === "amount") return survAmountRange(diff)[0] + (rand() < 0.5 ? 0 : 1);
   if (isUniquePower(stat)) {
     const k = 10 ** (s.dec ?? 0);
     if (stat === "mVolley") return 1;
@@ -221,11 +224,12 @@ export function survRollItem(rand: () => number, baseId: string, rarity: number,
     s.push([stat, rollStat(rand, stat, r, diff)]);
   }
   if (r >= 3) {
-    // ✦ every legendary item: one unique power, sometimes +1 projectile too
+    // ✦ every legendary item: one unique power
     const u = SURV_UNIQUE_POWERS[Math.floor(rand() * SURV_UNIQUE_POWERS.length)]!;
     s.push([u, rollStat(rand, u, r, diff)]);
-    if (r === 3 && rand() < 0.2) s.push(["amount", 1]);
   }
+  // 🎯 +projectiles only on weapons (rare 15%, legendary 30%, mythic 50%)
+  if (base.slot === "weapon" && r >= 2 && rand() < [0, 0, 0.15, 0.3, 0.5][r]!) s.push(["amount", rollStat(rand, "amount", r, diff)]);
   if (r === 4) {
     // ✧ a mythic item: a mythic power on top
     const m = SURV_MYTHIC_POWERS[Math.floor(rand() * SURV_MYTHIC_POWERS.length)]!;
@@ -259,7 +263,8 @@ export function survGearStats(items: SurvItem[] | undefined, worn: Partial<Recor
     const it = items?.find((i) => i.id === worn?.[slot]);
     if (!it || used.has(it.id) || !survItemFits(it, hero, slot)) continue;
     used.add(it.id);
-    for (const [k, v] of it.s) out[k] = (out[k] ?? 0) + v;
+    // +projectiles count from the weapon only (2026-12-01)
+    for (const [k, v] of it.s) if (k !== "amount" || slot === "weapon") out[k] = (out[k] ?? 0) + v;
   }
   return out;
 }
@@ -270,7 +275,7 @@ export function cleanSurvGearStats(v: unknown): Partial<Record<SurvGearStat, num
   for (const k of Object.keys(SURV_GEAR_STATS) as SurvGearStat[]) {
     const x = (v as Record<string, unknown>)[k];
     // ten items, legendary at difficulty 10 ≈ 15 × 2.6 × 1.6 each
-    if (typeof x === "number" && Number.isFinite(x) && x > 0) out[k] = Math.min(k === "amount" ? 3 : isUniquePower(k) ? 200 : 600, x);
+    if (typeof x === "number" && Number.isFinite(x) && x > 0) out[k] = Math.min(k === "amount" ? 6 : isUniquePower(k) ? 200 : 600, x);
   }
   return out;
 }
