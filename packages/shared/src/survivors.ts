@@ -400,6 +400,8 @@ export interface SurvRunResultDTO extends SurvListsDTO {
   /** (2026-11-27+) items this game brought home, gold from items that didn't fit, difficulty newly opened */
   newItems?: SurvItem[];
   salvaged?: number;
+  /** items over the per-game cap (the commonest ones) that were not kept */
+  lootCut?: number;
   newDiff?: number;
   /** 🔍 what the difficulty check saw on a mission run (asked = what the client sent) */
   diffInfo?: { asked: unknown; played: number; open: number; won: boolean; wonSent: boolean; seconds: number };

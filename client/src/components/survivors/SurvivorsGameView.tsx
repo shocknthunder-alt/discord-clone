@@ -2905,6 +2905,7 @@ ${PASSIVES[id].desc} (на ниво)`}>
               return <div className="poe-side">{itemView(it)}</div>;
             })()}
           </div>
+          {result.lootCut ? <small className="sv-dim">Над лимита за една игра: {result.lootCut} обикновени предмета не се взеха</small> : null}
           {result.salvaged ? <small className="sv-dim">Торбата е пълна: най-слабите са рециклирани за {result.salvaged} ✨ прах</small> : null}
         </div>
       )}

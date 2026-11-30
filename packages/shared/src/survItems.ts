@@ -307,7 +307,9 @@ export const survDiffOpen = (diffs: Partial<Record<SurvMapId, number>> | undefin
 /** gold multiplier of a difficulty */
 export const survDiffGold = (d: number) => 1 + 0.25 * d;
 /** most items a game may bring home (the server's sanity ceiling) */
-export const survLootCap = (bosses: number, seconds: number, won: boolean) => bosses * 2 + Math.floor(seconds / 150) + 3 + (won ? 3 : 0);
+/** most items one game may bring home (the rarest are kept first); was bosses×2 + s/150 + 3 until 2026-11-30 —
+ *  hordes past level 25 drop far more than that */
+export const survLootCap = (bosses: number, seconds: number, won: boolean) => bosses * 3 + Math.floor(seconds / 20) + 6 + (won ? 3 : 0);
 
 /* ───────────── 👕 what the gear looks like on the hero ───────────── */
 

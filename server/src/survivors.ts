@@ -315,9 +315,13 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
     }
   }
   // 🎒 items: the client says how many and how rare, the server rolls them (and caps both)
-  const loot = (Array.isArray(b.loot) ? (b.loot as unknown[]) : [])
+  // the rarest first: past the cap the COMMON ones are dropped (it used to keep the first ones picked up, so the
+  // mythics of a long endless game, found late, vanished — 2026-11-30)
+  const lootAll = (Array.isArray(b.loot) ? (b.loot as unknown[]) : [])
     .filter((x): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 4)
-    .slice(0, survLootCap(bosses, seconds, won));
+    .sort((x, y) => y - x);
+  const loot = lootAll.slice(0, survLootCap(bosses, seconds, won));
+  const lootCut = lootAll.length - loot.length;
   const newItems: SurvItem[] = [];
   for (const r of loot) {
     const it = survRollDrop(Math.random, hero, r, diff, newItemId());
@@ -382,6 +386,7 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
     newAchievements: newAchievements.map((a) => a.id),
     newItems: newItems.filter((it) => items.some((x) => x.id === it.id)),
     salvaged,
+    ...(lootCut > 0 ? { lootCut } : {}),
     ...(newDiff ? { newDiff } : {}),
     ...(diffInfo ? { diffInfo } : {}),
     ...(await lists(ch.serverId, userId)),
