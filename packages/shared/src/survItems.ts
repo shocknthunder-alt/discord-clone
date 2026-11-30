@@ -341,13 +341,14 @@ export const isSurvPet = (v: unknown): v is SurvPetId => typeof v === "string" &
 /* ───────────── ♻️ recycling → ✨ dust → ⚒️ crafting (2026-11-27) ───────────── */
 
 /** dust from recycling an item (by rarity, a bit more for harder difficulties) */
-export const survSalvageDust = (item: SurvItem) => Math.round([1, 3, 8, 20, 60][item.r]! * (1 + 0.1 * item.d));
+// (2026-12-01) twice as much dust
+export const survSalvageDust = (item: SurvItem) => Math.round([2, 6, 16, 40, 120][item.r]! * (1 + 0.1 * item.d));
 /** crafting: pick a kind of thing, pay dust, get one of a random rarity (better tiers cost more) */
 export const SURV_CRAFT: { cost: number; weights: [number, number, number, number, number] }[] = [
   // (2026-11-30) three times cheaper
-  { cost: 10, weights: [56, 33, 10, 1, 0] },
-  { cost: 30, weights: [0, 58, 37, 5, 0] },
-  { cost: 80, weights: [0, 0, 85, 14, 1] },
+  { cost: 8, weights: [56, 33, 10, 1, 0] },
+  { cost: 24, weights: [0, 58, 37, 5, 0] },
+  { cost: 60, weights: [0, 0, 70, 25, 5] },
 ];
 export const SURV_ITEM_KINDS: SurvItemKind[] = ["weapon", "helmet", "shoulders", "armor", "gloves", "pants", "boots", "amulet", "ring"];
 export function survRollCraft(rand: () => number, hero: SurvHeroId, kind: SurvItemKind, tier: number, diff: number, id: string): SurvItem | null {

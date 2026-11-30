@@ -2058,7 +2058,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                   <span>
                     → <b className="sv-dust">+{recItems.reduce((x, it) => x + survSalvageDust(it), 0)} ✨</b>
                   </span>
-                  <small className="sv-dim">обикновен 1 · магически 3 · рядък 8 · уникален 20 · митичен 60 (+10% на ниво трудност)</small>
+                  <small className="sv-dim">обикновен 2 · магически 6 · рядък 16 · уникален 40 · митичен 120 (+10% на ниво трудност)</small>
                   <button className="sv-big" disabled={!recItems.length} onClick={() => salvage(recItems)}>
                     ♻️ Рециклирай
                   </button>
@@ -2338,7 +2338,10 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             <div className="sv-loadout">
               <div className="sv-weapons">
                 {me_?.weapons.map((w) => (
-                  <div key={w.id} className={`sv-slot ${w.evo ? "evo" : ""}`} title={w.evo ? WEAPONS[w.id].evo.name : `${WEAPONS[w.id].name} ${w.lvl}`}>
+                  <div key={w.id} className={`sv-slot ${w.evo ? "evo" : ""}`} data-tip={w.evo ? `🌟 ${WEAPONS[w.id].evo.name}
+${WEAPONS[w.id].evo.desc}` : `${WEAPONS[w.id].name} — ниво ${w.lvl}/8
+${WEAPONS[w.id].desc}
+🌟 на ниво 8 + ${PASSIVES[WEAPONS[w.id].evo.passive].name} → ${WEAPONS[w.id].evo.name}`}>
                     <img src={weaponIcon(w.id)} alt="" />
                     <span>{w.evo ? "🌟" : w.lvl}</span>
                   </div>
@@ -2347,7 +2350,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               <div className="sv-weapons">
                 {me_ &&
                   (Object.entries(me_.passives) as [PassiveId, number][]).map(([id, l]) => (
-                    <div key={id} className="sv-slot small" title={`${PASSIVES[id].name} ${l}`}>
+                    <div key={id} className="sv-slot small" data-tip={`${PASSIVES[id].name} — ниво ${l}/${PASSIVES[id].max}
+${PASSIVES[id].desc} (на ниво)`}>
                       <i>{pIcon(id)}</i>
                       <span>{l}</span>
                     </div>
@@ -2356,7 +2360,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               {me_ && Object.keys(me_.gifts ?? {}).length > 0 && (
                 <div className="sv-weapons">
                   {(Object.entries(me_.gifts ?? {}) as [GiftId, number][]).map(([id, l]) => (
-                    <div key={id} className="sv-slot small gift" title={`${GODS[GIFTS[id].god].name}: ${GIFTS[id].name} ${l} — ${GIFTS[id].desc(l)}`} style={{ ["--god" as string]: GODS[GIFTS[id].god].color }}>
+                    <div key={id} className="sv-slot small gift" data-tip={`${GODS[GIFTS[id].god].name}: ${GIFTS[id].name} ${l} — ${GIFTS[id].desc(l)}`} style={{ ["--god" as string]: GODS[GIFTS[id].god].color }}>
                       <i>{GIFTS[id].icon}</i>
                       <span>{l}</span>
                     </div>
@@ -2368,14 +2372,14 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                   {COMBO_IDS.filter((c) => comboTier(me_.weapons, c) > 0).map((c) => {
                     const t = comboTier(me_.weapons, c);
                     return (
-                      <div key={c} className="sv-slot small combo" title={`🔗 ${COMBOS[c].name} ${TIER_ROMAN[t]} — ${COMBOS[c].desc(t)}`}>
+                      <div key={c} className="sv-slot small combo" data-tip={`🔗 ${COMBOS[c].name} ${TIER_ROMAN[t]} — ${COMBOS[c].desc(t)}`}>
                         <i>{COMBOS[c].icon}</i>
                         <span>{TIER_ROMAN[t]}</span>
                       </div>
                     );
                   })}
                   {(Object.entries(me_.tempers ?? {}) as [TemperId, number][]).map(([id, n]) => (
-                    <div key={id} className="sv-slot small temper" title={`${TEMPERS[id].name} ×${n}`}>
+                    <div key={id} className="sv-slot small temper" data-tip={`${TEMPERS[id].name} ×${n}\n${TEMPERS[id].desc} всяка (всяка следваща малко по-слаба)`}>
                       <i>{TEMPERS[id].icon}</i>
                       <span>{n}</span>
                     </div>
@@ -2385,7 +2389,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               {me_ && (me_.relics?.length ?? 0) > 0 && (
                 <div className="sv-weapons">
                   {me_.relics.map((id) => (
-                    <div key={id} className="sv-slot small relic" title={`💎 ${RELICS[id].name} — ${RELICS[id].desc}`}>
+                    <div key={id} className="sv-slot small relic" data-tip={`💎 ${RELICS[id].name} — ${RELICS[id].desc}`}>
                       <i>{RELICS[id].icon}</i>
                     </div>
                   ))}

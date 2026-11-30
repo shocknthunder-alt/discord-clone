@@ -83,6 +83,10 @@ test.describe("🧟 Шмиркленд", () => {
     expect(Number(await fxa.inputValue())).toBeLessThan(0.2);
     await fxa.fill("1");
     await a.page.locator(".sv-settings button", { hasText: "Затвори" }).click();
+    // the weapons / passives up top tell what they do on hover
+    await a.page.locator(".sv-loadout .sv-slot").first().hover();
+    await a.page.waitForTimeout(150);
+    await a.page.locator(".sv-game").screenshot({ path: "explore/surv-hud-tip.png" });
     await expect(a.page.locator(".sv-settings")).toHaveCount(0);
 
     // pause
@@ -416,12 +420,12 @@ test.describe("🧟 Шмиркленд", () => {
       await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/equip`, { hero: "strahil", slot: k, item: it.id });
     }
 
-    // ⚒️ crafting: not enough dust → refused; recycle a pile (keep what Баткан wears), then craft a ring for 10
+    // ⚒️ crafting: not enough dust → refused; recycle a pile (keep what Баткан wears), then craft a ring for 8
     await expect(api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/craft`, { hero: "strahil", kind: "ring", tier: 2 })).rejects.toThrow();
     const keep = new Set(Object.values(((await api(bo.token, "GET", `/text-channels/${textChannel.id}/survivors`)).profile.gear.strahil ?? {}) as Record<string, string>));
     const pile = all.filter((it) => !keep.has(it.id)).slice(0, 30).map((it) => it.id);
     let prof = (await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/salvage`, { items: pile })).profile;
-    for (let i = 0; i < 8 && prof.dust < 10; i++) {
+    for (let i = 0; i < 8 && prof.dust < 8; i++) {
       await api(bo.token, "POST", url, { ...base, mission: false, loot: Array(14).fill(3) });
       const p2 = (await api(bo.token, "GET", `/text-channels/${textChannel.id}/survivors`)).profile;
       const k2 = new Set(Object.values((p2.gear.strahil ?? {}) as Record<string, string>));
@@ -429,7 +433,7 @@ test.describe("🧟 Шмиркленд", () => {
     }
     const cr = await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/craft`, { hero: "strahil", kind: "ring", tier: 0 });
     expect(["srebaren", "venchalen", "rubin", "pechat", "zmiya"]).toContain(cr.item.b);
-    expect(cr.profile.dust).toBe(prof.dust - 10);
+    expect(cr.profile.dust).toBe(prof.dust - 8);
 
     // 🔒 a run saved while an item is put on at the same moment: nothing is lost (one change at a time per person)
     {
