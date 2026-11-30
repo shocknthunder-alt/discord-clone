@@ -143,7 +143,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   pishtov: {
     id: "pishtov",
     name: "Пищов",
-    desc: "Стреля право напред, накъдето вървиш.",
+    desc: "Старинен пищов — стреля по най-близкия враг.",
     base: { dmg: 16, cd: 1, amount: 1, area: 1, speed: 700, pierce: 1, dur: 1.2 },
     ups: [{ amount: 1 }, { dmg: 6 }, { pierce: 1 }, { cd: 0.15 }, { amount: 1 }, { dmg: 8 }, { pierce: 2 }],
     evo: { passive: "brojenitsa", name: "Хайдушка пушка", desc: "Стреля на осем страни наведнъж." },
@@ -270,7 +270,7 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
   detelina: { id: "detelina", name: "Четирилистна детелина", icon: "🍀", desc: "+4% критичен удар, по-добри сандъци", max: 5 },
   kozhuh: { id: "kozhuh", name: "Кожух", icon: "🧥", desc: "−1 щета от всеки удар", max: 5 },
   chasovnik: { id: "chasovnik", name: "Пясъчен часовник", icon: "⏳", desc: "+10% продължителност и скорост на снарядите", max: 5 },
-  sirene: { id: "sirene", name: "Бяло сирене", icon: "🧀", desc: "+10% опит", max: 5 },
+  sirene: { id: "sirene", name: "Бяло сирене", icon: "⬜", desc: "+10% опит", max: 5 },
   med: { id: "med", name: "Пита мед", icon: "🍯", desc: "+25% шанс за злато от враговете", max: 5 },
   lukanka: { id: "lukanka", name: "Луканка", icon: "🥓", desc: "+15% щети по босове и елитни", max: 5 },
 };
@@ -493,7 +493,26 @@ export const BOSS_HARD: EnemyId[] = ["wolfking", "chuma", "zmey", "hala", "vampk
 export const BOSS_ORDER: EnemyId[] = [...BOSS_EASY, ...BOSS_HARD];
 
 /** 💀 spells the bosses cast on top of their own attacks */
-export type BossMove = "leap" | "firering" | "meteors" | "shield" | "summon" | "nova" | "spiral" | "blink" | "wall" | "acid";
+export type BossMove =
+  | "leap"
+  | "firering"
+  | "meteors"
+  | "shield"
+  | "summon"
+  | "nova"
+  | "spiral"
+  | "blink"
+  | "wall"
+  | "acid"
+  // (2026-11-30) more kinds, so every boss can have its own
+  | "barrage"
+  | "dash3"
+  | "pull"
+  | "root"
+  | "drain"
+  | "trail"
+  | "clones"
+  | "quake";
 export const BOSS_MOVE_DESC: Record<BossMove, string> = {
   leap: "скача върху теб (червен кръг на земята)",
   firering: "обръч от огън се свива към теб — претъркаляй се през него",
@@ -505,7 +524,52 @@ export const BOSS_MOVE_DESC: Record<BossMove, string> = {
   blink: "изчезва и се появява до теб с кръг от снаряди",
   wall: "стена от снаряди с една пролука",
   acid: "отровни локви падат около теб (зелени кръгове)",
+  barrage: "залп от своите снаряди право към теб",
+  dash3: "три бързи щурма един след друг (червени линии)",
+  pull: "придърпва те към себе си — тичай настрани",
+  root: "кръг на земята: хване ли те, едва се движиш 2 с",
+  drain: "изсмуква живот от теб и се лекува",
+  trail: "оставя отровна диря след себе си",
+  clones: "вика свои двойници / слуги",
+  quake: "три вълни камъни падат около него",
 };
+/** what each boss calls when it summons / clones (its own kind of helpers), and what its barrage throws */
+export const BOSS_SUMMON: Partial<Record<EnemyId, EnemyId>> = {
+  karak: "skeleton",
+  chuma: "rat",
+  wolfking: "wolf",
+  vampking: "bat",
+  ghostking: "ghost",
+  swampking: "blatnik",
+  kukerchief: "kuker",
+  mimic: "rat",
+  mora: "witch",
+  samqueen: "yuda",
+  lamia: "spider",
+  zmey: "firespirit",
+  hala: "raven",
+  ispolin: "zombie",
+  bearking: "wolf",
+  gorskicar: "wolf",
+  blatnamaika: "blatnik",
+};
+export const BOSS_CLONE: Partial<Record<EnemyId, EnemyId>> = {
+  mora: "witch",
+  samqueen: "yuda",
+  vampking: "vampire",
+  ghostking: "ghost",
+  karak: "werewolf",
+};
+/** ☠️ from difficulty 4 on, each level gives every boss one more trick (on top of its own spells) */
+export const DIFF_MECHANICS: { from: number; name: string; desc: string }[] = [
+  { from: 4, name: "😡 Ранна ярост", desc: "побеснява още при 70% живот" },
+  { from: 5, name: "🛡️ Свита", desc: "на всеки 15 с вика двама елитни помощници" },
+  { from: 6, name: "🧱 Щит при 50%", desc: "веднъж: щит за 6 с и взрив около себе си" },
+  { from: 7, name: "⚡ Двойни магии", desc: "магиите идват два пъти по-често" },
+  { from: 8, name: "☠️ Отровна следа", desc: "постоянно оставя отрова по пътя си" },
+  { from: 9, name: "💀 Възраждане", desc: "веднъж се изправя с 35% живот" },
+  { from: 10, name: "🔥 Пъкъл", desc: "още по-бързи магии и снаряди" },
+];
 /** ☠️ each difficulty level teaches every boss one more spell, in this order (missing ones only) */
 export const DIFF_MOVES: BossMove[] = ["nova", "wall", "meteors", "spiral", "summon", "firering", "acid", "blink", "leap", "shield"];
 export const DIFF_SPELL_NAMES: Record<BossMove, string> = {
@@ -519,13 +583,21 @@ export const DIFF_SPELL_NAMES: Record<BossMove, string> = {
   blink: "☠️ Сянка",
   wall: "☠️ Стената",
   acid: "☠️ Отровен дъжд",
+  barrage: "☠️ Залп",
+  dash3: "☠️ Щурм",
+  pull: "☠️ Придърпване",
+  root: "☠️ Вкопаване",
+  drain: "☠️ Изсмукване",
+  trail: "☠️ Отровна диря",
+  clones: "☠️ Слуги",
+  quake: "☠️ Земетръс",
 };
 export const DIFF_NAMES = ["Нормално", "Трудно I", "Трудно II", "Трудно III", "Кошмар I", "Кошмар II", "Кошмар III", "Пъкъл I", "Пъкъл II", "Пъкъл III", "Пъкъл IV"];
 /** what a difficulty does (shown in the menu) */
 export const diffText = (d: number) =>
   d === 0
     ? "Обичайната игра (вече не е лесна)."
-    : `Врагове +${30 * d}% живот, +${15 * d}% щети, +${18 * d}% повече и по-бързи, още елитни; босовете +${30 * d}% живот и знаят ${d} нови магии${d >= 3 ? ", побесняват при 70%" : ""}. Награда: ×${(1 + 0.25 * d).toFixed(2)} злато, повече и по-редки предмети.`;
+    : `Врагове +${30 * d}% живот, +${15 * d}% щети, +${18 * d}% повече и по-бързи, още елитни; босовете +${30 * d}% живот, ${d <= 3 ? `${2 + d} от петте си магии` : `всичките си 5 магии и ${d - 3} нови механики`}${d >= 3 ? ", побесняват при 70%" : ""}. Награда: ×${(1 + 0.25 * d).toFixed(2)} злато, повече и по-редки предмети.`;
 
 /* ───────────── 🎒 gear texts ───────────── */
 
@@ -640,30 +712,41 @@ export const GEAR_STAT_TEXT: Record<string, (v: number) => string> = {
   skillDmg: (v) => `+${v}% сила на умението`,
   skillCd: (v) => `−${v}% време за умението`,
   heroWeapon: (v) => `+${v}% щети на основното оръжие`,
-  amount: () => `+1 снаряд`,
+  amount: (v) => `+${v} снаряд${v > 1 ? "а" : ""}${v > 2 ? " (броят се до 2)" : ""}`,
+  uDashBolt: (v) => `✦ претъркулването мята ${v} мълнии`,
+  uKillNova: (v) => `✦ всеки 12-и убит враг избухва (${v} мощ)`,
+  uLastStand: (v) => `✦ под 25% живот: ${v} с неуязвим и двойни щети (веднъж на 60 с)`,
+  uFireSteps: (v) => `✦ оставяш огнени стъпки (${v} щети/с)`,
+  uBurnAura: (v) => `✦ враговете до теб горят (${v} щети/с)`,
+  uCritHeal: (v) => `✦ критичните удари лекуват ${v} живот`,
+  uFullHp: (v) => `✦ +${v}% щети, докато си над 80% живот`,
+  uThorns: (v) => `✦ който те удари, поема ${v}× щетите`,
+  uGoldKill: (v) => `✦ ${v}% от убитите пускат монета`,
 };
 
 /** every boss has its own two spells (with its own names) */
+/** every boss: its own five spells (with its own names). Normal difficulty = the first two, each of difficulty 1 / 2 / 3
+ *  adds the next one; the final giants keep their three */
 export const BOSS_SPELLS: Partial<Record<EnemyId, [BossMove, string][]>> = {
-  karak: [["leap", "⤴️ Скок от гроба"], ["summon", "⚰️ Гробищна свита"]],
-  mora: [["spiral", "🌀 Кошмарна спирала"], ["blink", "💤 Сънна стъпка"]],
-  lamia: [["acid", "🐍 Отровна слюнка"], ["wall", "🐉 Опашка-стена"]],
-  kukerchief: [["nova", "🔔 Звънът на хлопките"], ["firering", "🔥 Кукерски огнен кръг"]],
-  zmey: [["meteors", "☄️ Огнен дъжд"], ["firering", "🔥 Огнен обръч"]],
-  hala: [["wall", "🌪️ Буреносен фронт"], ["spiral", "🌀 Вихрушка"]],
-  chuma: [["acid", "☠️ Чумав облак"], ["summon", "🐀 Плъхове от мазето"]],
-  wolfking: [["leap", "🐺 Вълчи скок"], ["nova", "🌕 Вой към луната"]],
-  vampking: [["blink", "🦇 Кървава мъгла"], ["shield", "🩸 Кървав щит"]],
-  ispolin: [["meteors", "🪨 Канари"], ["nova", "💥 Земетръс"]],
-  samqueen: [["spiral", "💫 Самодивско хоро"], ["shield", "🌸 Венец от билки"]],
-  swampking: [["wall", "🌊 Тинеста вълна"], ["shield", "🪵 Тинеста броня"]],
-  ghostking: [["blink", "👻 През стените"], ["summon", "💀 Свитата на мъртвите"]],
-  bearking: [["leap", "🐻 Мечи скок"], ["shield", "🧥 Дебела кожа"]],
-  mimic: [["leap", "🦷 Захлопване"], ["summon", "📦 Сандъчета"]],
-  velikan: [["meteors", "🪨 Скалите на Балкана"], ["leap", "⛰️ Стъпката на великана"], ["nova", "💥 Удар в земята"]],
-  gorskicar: [["summon", "🐺 Горската свита"], ["wall", "🌲 Стена от дървета"], ["leap", "🦌 Скок през гората"]],
-  blatnamaika: [["acid", "🫧 Тинести мехури"], ["spiral", "🌀 Водовъртеж"], ["summon", "🐸 Децата на блатото"]],
-  ledenvelikan: [["firering", "❄️ Леден обръч"], ["meteors", "🧊 Ледени късове"], ["wall", "🌨️ Виелица"]],
+  karak: [["leap", "⤴️ Скок от гроба"], ["summon", "⚰️ Гробищна свита"], ["dash3", "🐾 Бяг в нощта"], ["trail", "🌑 Черна диря"], ["clones", "🐺 Върколаци"]],
+  mora: [["spiral", "🌀 Кошмарна спирала"], ["blink", "💤 Сънна стъпка"], ["clones", "👥 Сънни двойници"], ["root", "🕸️ Сънна парализа"], ["barrage", "💀 Кошмари"]],
+  lamia: [["acid", "🐍 Отровна слюнка"], ["wall", "🐉 Опашка-стена"], ["barrage", "🔥 Огнено дихание"], ["trail", "🐍 Слузеста диря"], ["summon", "🕷️ Паешко гнездо"]],
+  kukerchief: [["nova", "🔔 Звънът на хлопките"], ["firering", "🔥 Кукерски огнен кръг"], ["summon", "👹 Кукерска дружина"], ["dash3", "🔔 Кукерски бяг"], ["quake", "🥁 Тропот"]],
+  zmey: [["meteors", "☄️ Огнен дъжд"], ["firering", "🔥 Огнен обръч"], ["barrage", "🔥 Огнено дихание"], ["dash3", "🐲 Пикиране"], ["summon", "🔥 Огнени духове"]],
+  hala: [["wall", "🌪️ Буреносен фронт"], ["spiral", "🌀 Вихрушка"], ["pull", "🌪️ Смерч"], ["barrage", "🌀 Вихри"], ["meteors", "🧊 Градушка"]],
+  chuma: [["acid", "☠️ Чумав облак"], ["summon", "🐀 Плъхове от мазето"], ["trail", "☠️ Чумава диря"], ["root", "🤒 Треска"], ["drain", "🩸 Изсмукване"]],
+  wolfking: [["leap", "🐺 Вълчи скок"], ["nova", "🌕 Вой към луната"], ["summon", "🐺 Глутницата"], ["dash3", "🐺 Вълчи бяг"], ["root", "🦷 Захапка"]],
+  vampking: [["blink", "🦇 Кървава мъгла"], ["shield", "🩸 Кървав щит"], ["drain", "🩸 Изпиване"], ["summon", "🦇 Ято прилепи"], ["clones", "🧛 Вампирски слуги"]],
+  ispolin: [["meteors", "🪨 Канари"], ["nova", "💥 Удар в земята"], ["quake", "💥 Земетръс"], ["dash3", "🦣 Тичане"], ["barrage", "🪨 Хвърля скали"]],
+  samqueen: [["spiral", "💫 Самодивско хоро"], ["shield", "🌸 Венец от билки"], ["clones", "💃 Самодиви"], ["root", "🌿 Омагьосване"], ["pull", "🎶 Песента на самодивите"]],
+  swampking: [["wall", "🌊 Тинеста вълна"], ["shield", "🪵 Тинеста броня"], ["summon", "🐸 Блатници"], ["root", "🌿 Тиня до колене"], ["trail", "🫧 Тинеста диря"]],
+  ghostking: [["blink", "👻 През стените"], ["summon", "💀 Свитата на мъртвите"], ["clones", "👻 Призраци"], ["drain", "💀 Студен допир"], ["root", "⛓️ Вериги"]],
+  bearking: [["leap", "🐻 Мечи скок"], ["shield", "🧥 Дебела кожа"], ["dash3", "🐻 Мечи бяг"], ["quake", "🐾 Тропот"], ["nova", "🐻 Рев"]],
+  mimic: [["leap", "🦷 Захлопване"], ["summon", "📦 Сандъчета"], ["pull", "👅 Езикът"], ["barrage", "🪙 Фалшиви монети"], ["dash3", "🦷 Подскоци"]],
+  velikan: [["meteors", "🪨 Скалите на Балкана"], ["leap", "⛰️ Стъпката на великана"], ["nova", "💥 Удар в земята"], ["quake", "⛰️ Свлачище"], ["barrage", "🪨 Хвърля скали"]],
+  gorskicar: [["summon", "🐺 Горската свита"], ["wall", "🌲 Стена от дървета"], ["leap", "🦌 Скок през гората"], ["root", "🌿 Корени"], ["dash3", "🦌 Тичане през гората"]],
+  blatnamaika: [["acid", "🫧 Тинести мехури"], ["spiral", "🌀 Водовъртеж"], ["summon", "🐸 Децата на блатото"], ["pull", "🌀 Въртоп"], ["trail", "🫧 Тинеста диря"]],
+  ledenvelikan: [["firering", "❄️ Леден обръч"], ["meteors", "🧊 Ледени късове"], ["wall", "🌨️ Виелица"], ["root", "🧊 Замръзване"], ["quake", "🧊 Ледена лавина"]],
 };
 
 /** the final giants of the missions (one per map) */

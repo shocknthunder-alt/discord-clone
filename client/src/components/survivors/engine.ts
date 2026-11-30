@@ -10,6 +10,8 @@ import {
   MAPS,
   MISSION_ALTARS,
   MISSION_SECONDS,
+  BOSS_SUMMON,
+  BOSS_CLONE,
   PET_PICKS,
   hordeOver,
   DIFF_MOVES,
@@ -179,6 +181,18 @@ export const PK = {
   chalk: 31,
 } as const;
 
+const FINAL_BOSSES_SET = new Set<string>(["velikan", "gorskicar", "blatnamaika", "ledenvelikan"]);
+/** what each boss throws in its barrage */
+const BOSS_SHOT: Partial<Record<EnemyId, number>> = {
+  lamia: 12,
+  zmey: 12,
+  hala: 28,
+  ispolin: 30,
+  velikan: 30,
+  mora: 13,
+  mimic: 12,
+  vampking: 29,
+};
 /** enemy projectiles that stay where they are and hurt everyone standing in them */
 const ZONES = new Set<number>([PK.poison, PK.tornado]);
 /** our things that never hit anything themselves */
@@ -303,6 +317,11 @@ export interface Player extends RPlayer {
   tempers: Partial<Record<TemperId, number>>;
   /** 💀 the death recap: damage taken by source, the last hits, what finished you */
   recap: { by: Record<string, number>; last: { s: string; d: number; t: number }[]; killer: string };
+  /** 🕸️ rooted by a boss (moves at 30%) */
+  rootT: number;
+  /** ✦ unique-power timers */
+  lastStandT: number;
+  uniqT: number;
   /** 🐾 what the pet is flying to */
   petTgt: Gem | null;
   petT: number;
@@ -355,6 +374,10 @@ export interface Enemy extends REnemy {
   stay: boolean;
   /** bosses: the extra-move timer, the shield, the move being wound up */
   exT: number;
+  /** ☠️ difficulty mechanics: the escort timer, flags (1 = the 50% shield used, 2 = came back once), trail timer */
+  mechT: number;
+  mechF: number;
+  trailT: number;
   shieldT: number;
   moves: BossMove[];
   pending: { move: BossMove; t: number; x: number; y: number } | null;
@@ -670,6 +693,9 @@ export class World {
         look: s.look ?? "",
         pet: s.pet && PET_PICKS[s.pet] ? { k: s.pet, x: 0, y: 0, face: 1 } : null,
         petTgt: null,
+        lastStandT: 0,
+        rootT: 0,
+        uniqT: 0,
         recap: { by: {}, last: [], killer: "" },
         petT: 0,
         loot: [],
@@ -786,7 +812,8 @@ export class World {
     s.crit += gr("crit") / 100;
     s.xp += gr("xp") / 100;
     s.greed += gr("greed") / 100;
-    s.amount += Math.min(1, gr("amount"));
+    // +projectiles from gear count up to 2 (it was capped at 1 — two "+1 снаряд" items gave only one)
+    s.amount += Math.min(2, gr("amount"));
     // 🔨 tempers
     const te = (id: TemperId) => temperEff(p.tempers?.[id] ?? 0) * TEMPERS[id].per;
     s.might += te("might");
@@ -923,18 +950,20 @@ export class World {
       poisonD: 0,
       poisonBy: -1,
       exT: 5,
+      mechT: 15,
+      mechF: 0,
+      trailT: 0,
       shieldT: 0,
       moves: [],
       pending: null,
     };
     if (e.boss) {
       // two extra moves, fixed per kind of boss (so you can learn them)
-      e.moves = (BOSS_SPELLS[type] ?? [["nova", ""], ["summon", ""]]).map((m) => m[0]);
-      // ☠️ every difficulty level teaches the bosses one more spell
-      for (const m of DIFF_MOVES) {
-        if (e.moves.length >= 2 + this.diff) break;
-        if (!e.moves.includes(m)) e.moves.push(m);
-      }
+      // its own spells: the first two, + one per difficulty level (1, 2, 3); the giants know all of theirs
+      const own = (BOSS_SPELLS[type] ?? [["nova", ""], ["summon", ""]]).map((m) => m[0]);
+      const giant = !!FINAL_BOSSES_SET.has(type);
+      e.moves = own.slice(0, giant ? 3 + Math.min(2, this.diff) : Math.min(own.length, 2 + this.diff));
+      e.mechT = 15;
     }
     this.enemies.push(e);
     return e;
@@ -1226,8 +1255,10 @@ export class World {
       if (Math.random() < 0.05 + p.st.luck * 0.4 + p.st.crit) {
         d *= critMul;
         crit = true;
+        if (p.gear.uCritHeal) this.heal(p, p.gear.uCritHeal);
       }
       if (p.st.slayer && (e.boss || e.elite)) d *= 1 + p.st.slayer;
+      if (p.gear.uFullHp && p.hp > p.maxHp * 0.8) d *= 1 + p.gear.uFullHp / 100;
       const vp = p.gifts.veles_poison ?? 0;
       if (vp && e.type !== "altar") {
         e.poisonT = 3;
@@ -1399,6 +1430,21 @@ export class World {
     this.stepRelics(p, dt);
   }
 
+  /** ✦ unique powers that run by themselves */
+  private stepUniques(p: Player, dt: number) {
+    p.lastStandT = Math.max(0, p.lastStandT - dt);
+    const g = p.gear;
+    if (!g.uFireSteps && !g.uBurnAura) return;
+    p.uniqT -= dt;
+    if (p.uniqT > 0) return;
+    p.uniqT = 0.4;
+    const grow = 1 + this.wave * 0.08;
+    if (g.uFireSteps && p.moving) this.addProj(p, PK.fire, p.x, p.y + 8, 0, 0, { dmg: g.uFireSteps * 0.4 * p.st.might * grow, pierce: 999, life: 1.8, r: 28, hitCd: 0.4, weapon: -6 });
+    if (g.uBurnAura) {
+      for (const e of this.within(p.x, p.y, 125 * p.st.area)) if (e.type !== "pot") this.hurt(e, g.uBurnAura * 0.4 * p.st.might * grow, p, 0, 0, 0, 1, -6);
+    }
+  }
+
   /** 🐾 the pet flies to the richest spot of things it fetches (many close together beats one near), pulls in all it
    *  passes over, and sends them to you */
   private stepPet(p: Player, dt: number) {
@@ -1536,6 +1582,15 @@ export class World {
   }
 
   private kill(e: Enemy, p: Player | null) {
+    if (e.boss && this.diff >= 9 && !(e.mechF & 2) && e !== this.finalBoss && e.type !== "altar") {
+      e.mechF |= 2;
+      e.dead = false;
+      e.hp = e.maxHp * 0.35;
+      e.shieldT = 2;
+      this.fx.push([FX.banner, `💀 ${ENEMIES[e.type].name} се изправя отново!`, 1]);
+      this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), 160, 7]);
+      return;
+    }
     if (e.poisonT > 0 && this.plague.length < 60 && e.type !== "pot") {
       for (const q of this.players) {
         if (q.hero === "stana" && q.buffs.herbs > 0 && dist2(q.x, q.y, e.x, e.y) < 330 * 330) {
@@ -1583,6 +1638,9 @@ export class World {
     if (p) {
       p.kills++;
       if (p.relics.includes("wolfking") && p.kills % 10 === 0) this.heal(p, p.maxHp * 0.04);
+      // ✦ unique powers
+      if (p.gear.uKillNova && p.kills % 12 === 0) this.explode(p, e.x, e.y, 110 * p.st.area, this.skillDmg(p, p.gear.uKillNova), 3, -6);
+      if (p.gear.uGoldKill && Math.random() < p.gear.uGoldKill / 100) this.gems.push({ x: e.x + 6, y: e.y, k: GK.coin, v: 1, mag: false, sp: 0 });
     }
     this.streak++;
     this.streakT = 2.5;
@@ -1799,6 +1857,15 @@ export class World {
       this.fx.push([FX.revive, this.players.indexOf(p)]);
       return;
     }
+    if (p.gear.uLastStand && p.lastStandT <= 0 && p.hp - d < p.maxHp * 0.25) {
+      // ✦ last stand: a few seconds untouchable, hitting twice as hard
+      p.lastStandT = 60;
+      p.invulnT = p.gear.uLastStand;
+      p.buffs.might = Math.max(p.buffs.might, p.gear.uLastStand);
+      this.refreshStats(p);
+      this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 50), "✦ Последен отпор!", "#e0782c"]);
+      return;
+    }
     if (p.relics.includes("zmey") && !p.heartUsed && p.hp - d <= 0) {
       p.heartUsed = true;
       p.hp = p.maxHp * 0.5;
@@ -2011,6 +2078,7 @@ export class World {
     if (b.herbs > 0) this.heal(p, p.maxHp * 0.05 * dt);
     this.stepGifts(p, dt);
     this.stepPet(p, dt);
+    this.stepUniques(p, dt);
     const dashing = p.dashT > 0;
 
     if (!p.remote && inp) {
@@ -2043,7 +2111,8 @@ export class World {
         p.lastSkill = inp.skill;
         this.castSkill(p);
       }
-      const sp = BASE_SPEED * p.st.speed;
+      p.rootT = Math.max(0, p.rootT - dt);
+      const sp = BASE_SPEED * p.st.speed * (p.rootT > 0 ? 0.3 : 1);
       if (p.dashT > 0) {
         p.dashT -= dt;
         p.x += p.dvx * dt;
@@ -2191,6 +2260,16 @@ export class World {
   /** skill damage: might + grows with the wave (enemies get tougher every wave) */
   /** ⚡ Гръмовен скок */
   private dashEnd(p: Player) {
+    if (p.gear.uDashBolt) {
+      const hit = new Set<number>();
+      for (let i = 0; i < Math.round(p.gear.uDashBolt); i++) {
+        const t = this.nearest(p.x, p.y, 420, hit);
+        if (!t) break;
+        hit.add(t.id);
+        this.fx.push([FX.bolt, Math.round(p.x), Math.round(p.y - 10), Math.round(t.x), Math.round(t.y)]);
+        this.hurt(t, this.skillDmg(p, 30), p, 0, 0, 0, 2, -6);
+      }
+    }
     if (p.relics.includes("karak")) this.explode(p, p.x, p.y, 120 * p.st.area, this.skillDmg(p, 30), 3, -4, 0.3);
     const l = p.gifts.perun_dash ?? 0;
     if (!l) return;
@@ -2453,7 +2532,12 @@ export class World {
     for (const p of this.players) {
       if (p.dead || p.gone) continue;
       const rr = e.r + PLAYER_R - 4;
-      if (dist2(p.x, p.y, e.x, e.y) < rr * rr) this.hurtPlayer(p, e.dmg, this.nameOf(e));
+      if (dist2(p.x, p.y, e.x, e.y) < rr * rr) {
+        const was = p.invulnT;
+        this.hurtPlayer(p, e.dmg, this.nameOf(e));
+        // ✦ thorns: whoever bites you gets it back
+        if (p.gear.uThorns && was <= 0 && p.invulnT > 0) this.hurt(e, e.dmg * p.gear.uThorns * p.st.might, p, 0, 0, 0, 1, -6);
+      }
     }
   }
 
@@ -2490,7 +2574,25 @@ export class World {
   private bossExtras(e: Enemy, tgt: Player, dt: number): boolean {
     e.shieldT = Math.max(0, e.shieldT - dt);
     e.shield = e.shieldT > 0;
-    if (!e.rage && e.hp < e.maxHp * (this.diff >= 3 ? 0.7 : 0.5)) {
+    const D = this.diff;
+    // ☠️ difficulty mechanics
+    if (D >= 5 && (e.mechT -= dt) <= 0) {
+      e.mechT = 15;
+      const t = BOSS_SUMMON[e.type] ?? "zombie";
+      for (let i = 0; i < 2; i++) this.spawn(t, e.x + rand(-80, 80), e.y + rand(-80, 80), { elite: true });
+      this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - e.r - 30), "🛡️ Свита!", "#ff8a6a"]);
+    }
+    if (D >= 6 && !(e.mechF & 1) && e.hp < e.maxHp * 0.5) {
+      e.mechF |= 1;
+      e.shieldT = 6;
+      this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), 200, 7]);
+      for (const p of this.alive) if (dist2(p.x, p.y, e.x, e.y) < 200 * 200) this.hurtPlayer(p, e.dmg, `${this.nameOf(e)} — щит`);
+    }
+    if ((D >= 8 || (e.pending?.move === "trail")) && (e.trailT -= dt) <= 0) {
+      e.trailT = e.pending?.move === "trail" ? 0.3 : 0.6;
+      this.enemyShot(e, 0, 0, 0, PK.poison, 8, e.pending?.move === "trail" ? 3.5 : 2.5);
+    }
+    if (!e.rage && e.hp < e.maxHp * (D >= 4 ? 0.7 : 0.5)) {
       e.rage = true;
       e.speed *= 1.35;
       this.fx.push([FX.banner, `😡 ${ENEMIES[e.type].name} побесня!`, 1]);
@@ -2500,6 +2602,61 @@ export class World {
     if (e.pending) {
       const pm = e.pending;
       pm.t -= dt;
+      if (pm.move === "dash3") {
+        // three quick charges: aim (0.45 s, a line) → dash (0.3 s), three times
+        pm.y -= dt;
+        if ((pm.x >= 6 && pm.y <= 0) || pm.t < -1) {
+          e.pending = null;
+          return false;
+        }
+        if (pm.y <= 0) {
+          if (pm.x % 2 === 0) {
+            const dx = tgt.x - e.x;
+            const dy = tgt.y - e.y;
+            const l = Math.hypot(dx, dy) || 1;
+            e.tx = dx / l;
+            e.ty = dy / l;
+            this.marks.push({ kind: MK.charge, x: e.x, y: e.y, r: e.r, p: 0, t: 0.45, a: Math.atan2(dy, dx) });
+            pm.y = 0.45;
+          } else pm.y = 0.3;
+          pm.x++;
+        }
+        if (pm.x % 2 === 0 && pm.x > 0) {
+          e.x += e.tx * 720 * dt;
+          e.y += e.ty * 720 * dt;
+        }
+        return true;
+      }
+      if (pm.move === "pull") {
+        // drags you in — run sideways
+        for (const p of this.alive) {
+          const d = Math.hypot(e.x - p.x, e.y - p.y);
+          if (p.remote || d > 560 || d < e.r + 20) continue;
+          p.x += ((e.x - p.x) / d) * 150 * dt;
+          p.y += ((e.y - p.y) / d) * 150 * dt;
+        }
+        if (Math.random() < dt * 12) this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), 90, 6]);
+        if (pm.t > 0) return false;
+        e.pending = null;
+        return false;
+      }
+      if (pm.move === "trail") {
+        if (pm.t > 0) return false;
+        e.pending = null;
+        return false;
+      }
+      if (pm.move === "root") {
+        if (pm.t > 0) return false;
+        e.pending = null;
+        this.fx.push([FX.boom, Math.round(pm.x), Math.round(pm.y), 75, 6]);
+        for (const p of this.alive) {
+          if (dist2(p.x, p.y, pm.x, pm.y) > (75 + PLAYER_R) ** 2) continue;
+          p.rootT = 2;
+          this.hurtPlayer(p, e.dmg * 0.5, `${this.nameOf(e)} — вкопаване`);
+          this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 40), "🕸️", "#c8a8ff"]);
+        }
+        return false;
+      }
       if (pm.move === "spiral") {
         // stands and spins arms of shots (x = angle, y = shot timer)
         pm.y -= dt;
@@ -2543,7 +2700,7 @@ export class World {
     e.exT -= dt;
     if (e.exT > 0) return false;
     // the first bosses cast less often (you learn them first)
-    e.exT = ((e.rage ? 4 : 6.5) + rand(0, 1.5) + (this.wave <= 10 ? 2.5 : 0)) * (1 - 0.035 * this.diff);
+    e.exT = ((e.rage ? 4 : 6.5) + rand(0, 1.5) + (this.wave <= 10 ? 2.5 : 0)) * (D >= 7 ? 0.5 : 1) * (D >= 10 ? 0.7 : 1);
     const spells = BOSS_SPELLS[e.type] ?? [];
     const move = pickOne(e.moves);
     const name = spells.find((m) => m[0] === move)?.[1] || DIFF_SPELL_NAMES[move] || "💥";
@@ -2613,7 +2770,9 @@ export class World {
         e.shieldT = e.rage ? 5 : 4;
         return false;
       case "summon": {
-        const mix = this.waveMix.length ? this.waveMix : (["zombie"] as EnemyId[]);
+        // its own kind of helpers (wolves for the wolf king, rats for the plague…)
+        const own = BOSS_SUMMON[e.type];
+        const mix = own ? [own] : this.waveMix.length ? this.waveMix : (["zombie"] as EnemyId[]);
         const n = Math.round((6 + this.wave * 0.3) * (1 + 0.4 * (this.pf - 1)));
         for (let i = 0; i < n; i++) {
           const a = (i / n) * Math.PI * 2;
@@ -2621,6 +2780,63 @@ export class World {
         }
         return false;
       }
+      case "barrage": {
+        // a fan of its own shots straight at you
+        const kind = BOSS_SHOT[e.type] ?? PK.eball;
+        const n = e.rage ? 9 : 7;
+        const base = Math.atan2(tgt.y - e.y, tgt.x - e.x);
+        for (let i = 0; i < n; i++) {
+          const a = base + (i - (n - 1) / 2) * 0.13;
+          this.enemyShot(e, Math.cos(a), Math.sin(a), (kind === PK.tornado ? 150 : 250) * (D >= 10 ? 1.25 : 1), kind, kind === PK.rock ? 16 : 13);
+        }
+        return false;
+      }
+      case "dash3":
+        e.pending = { move, t: 3, x: 0, y: 0 };
+        return true;
+      case "pull":
+        e.pending = { move, t: 1.8, x: 0, y: 0 };
+        this.marks.push({ kind: MK.nova, x: e.x, y: e.y, r: 560, p: 0, t: 1.8, a: 1.8 });
+        return false;
+      case "root":
+        e.pending = { move, t: 0.9, x: tgt.x, y: tgt.y };
+        this.marks.push({ kind: MK.leap, x: tgt.x, y: tgt.y, r: 75, p: 0, t: 0.9, a: 0.9 });
+        return false;
+      case "drain": {
+        // a red beam: hurts you and heals it
+        let best: Player | null = null;
+        for (const p of this.alive) if (dist2(p.x, p.y, e.x, e.y) < 460 * 460 && (!best || dist2(p.x, p.y, e.x, e.y) < dist2(best.x, best.y, e.x, e.y))) best = p;
+        if (!best) return false;
+        this.fx.push([FX.bolt, Math.round(e.x), Math.round(e.y), Math.round(best.x), Math.round(best.y)]);
+        this.fx.push([FX.boom, Math.round(best.x), Math.round(best.y), 50, 7]);
+        this.hurtPlayer(best, e.dmg * 0.9, `${this.nameOf(e)} — изсмукване`);
+        e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.03);
+        return false;
+      }
+      case "trail":
+        e.pending = { move, t: 4, x: 0, y: 0 };
+        return false;
+      case "clones": {
+        const t = BOSS_CLONE[e.type] ?? BOSS_SUMMON[e.type] ?? "ghost";
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2;
+          this.spawn(t, e.x + Math.cos(a) * 90, e.y + Math.sin(a) * 90, { elite: true });
+        }
+        this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), 110, 7]);
+        return false;
+      }
+      case "quake":
+        // three rings of falling rocks around it, one after another
+        for (let k = 0; k < 3; k++) {
+          const R = 130 + k * 120;
+          const n = 8 + k * 4;
+          for (let i = 0; i < n; i++) {
+            const a = (i / n) * Math.PI * 2 + k * 0.3;
+            const t = 0.9 + k * 0.45;
+            this.marks.push({ kind: MK.hail, x: e.x + Math.cos(a) * R, y: e.y + Math.sin(a) * R, r: 44, p: 0, t, a: t });
+          }
+        }
+        return false;
     }
     return false;
   }
@@ -3231,11 +3447,19 @@ export class World {
           break;
         }
         case "pishtov": {
+          // aims at the nearest enemy (it used to shoot only where you walk); several bullets go to the next nearest ones
           const dirs = w.evo ? 8 : 1;
           const sp = s.speed * p.st.projSpeed;
+          const aimed: number[] = [];
+          const used = new Set<number>();
+          for (let i = 0; i < amount; i++) {
+            const t = this.nearest(p.x, p.y, 650, used);
+            if (t) used.add(t.id);
+            aimed.push(t ? Math.atan2(t.y - p.y, t.x - p.x) : face + (i - (amount - 1) / 2) * 0.12);
+          }
           for (let d = 0; d < dirs; d++) {
             for (let i = 0; i < amount; i++) {
-              const a = face + (d / dirs) * Math.PI * 2 + (i - (amount - 1) / 2) * 0.12;
+              const a = aimed[i]! + (d / dirs) * Math.PI * 2;
               this.addProj(p, PK.bullet, p.x, p.y, Math.cos(a) * sp, Math.sin(a) * sp, { dmg, pierce: s.pierce + (w.evo ? 3 : 0), life: s.dur * p.st.duration, r: 6 * area, knock: 30, weapon: wi });
             }
           }

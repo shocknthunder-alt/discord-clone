@@ -2354,3 +2354,35 @@
   border-color: rgba(255, 90, 70, 0.6);
   color: #ff8a7a;
 }
+
+.poe-mod.uniq {
+  color: #e0782c;
+  font-weight: 600;
+}
+/* a hover box (not pinned) hides its buttons — click the item to use them */
+.poe-pop:not(.pinned) .poe-btns {
+  display: none;
+}
+.sv-picon {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+  object-fit: contain;
+}
+.sv-card-emoji .sv-picon {
+  width: 44px;
+  height: 44px;
+}
+.sv-mechs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.sv-mechs span {
+  padding: 2px 7px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 90, 70, 0.45);
+  background: rgba(60, 10, 8, 0.5);
+  font-size: 11.5px;
+}

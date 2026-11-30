@@ -446,6 +446,12 @@ test.describe("🧟 Шмиркленд", () => {
     await b.page.locator(".sv-gear-heroes button").nth(4).click();
     await expect(b.page.locator(".sv-doll-slot:not(.empty)")).toHaveCount(used.size);
     await expect(b.page.locator(".sv-doll-slot.s-weapon")).not.toHaveClass(/empty/);
+    // hover an item → its details (no buttons); click → pinned with the buttons
+    await b.page.locator(".poe-cell").nth(1).hover();
+    await expect(b.page.locator(".poe-pop:not(.pinned) .poe-tip")).toBeVisible();
+    await b.page.screenshot({ path: "explore/surv-gear-hover2.png" });
+    await b.page.mouse.move(5, 5);
+    await expect(b.page.locator(".poe-pop")).toHaveCount(0);
     // click an item → its details right under it
     await b.page.locator(".poe-cell").first().click();
     await expect(b.page.locator(".poe-pop .poe-tip")).toBeVisible();
@@ -475,6 +481,8 @@ test.describe("🧟 Шмиркленд", () => {
     await b.page.locator(".sv-tabs button", { hasText: "Наръчник" }).click();
     await expect(b.page.locator(".sv-guide-card")).toHaveCount(10 + 18);
     await b.page.screenshot({ path: "explore/surv-guide.png" });
+    await b.page.locator(".sv-guide-card", { hasText: "Тебешири в три цвята" }).scrollIntoViewIfNeeded();
+    await b.page.screenshot({ path: "explore/surv-guide2.png" });
     await b.page.locator(".sv-tabs button", { hasText: "Игра" }).click();
     await b.page.locator(".sv-hero").nth(4).click().catch(() => {});
     await b.page.locator(".sv-diff", { hasText: "2" }).click();

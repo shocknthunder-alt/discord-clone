@@ -39,6 +39,7 @@ import {
   survItemFits,
   survSalvageDust,
   survLookKey,
+  isUniquePower,
   SURV_CRAFT,
   SURV_ITEM_KINDS,
   type SurvItemKind,
@@ -49,7 +50,7 @@ import { http } from "../../api/http";
 import { getSocket } from "../../socket/socket";
 import { useAuthStore } from "../../store/authStore";
 import { survMusic } from "../blocks/music";
-import { HORDE_FROM, PET_TEXT, hordeOver } from "./content";
+import { DIFF_MECHANICS, HORDE_FROM, PET_TEXT, hordeOver } from "./content";
 import { DIFF_NAMES, GEAR_STAT_TEXT, ITEM_FLAVOUR, ITEM_TEXT, KIND_TEXT, RARITY, SLOT_ICON, SLOT_TEXT, diffText } from "./content";
 import { COMBO_SHORT } from "./content";
 import { COMBOS, COMBO_IDS, TEMPERS, TIER_ROMAN, comboTier, combosOf, type TemperId } from "./content";
@@ -69,7 +70,12 @@ function canWebGL2(): boolean {
   }
 }
 import { survSound } from "./sounds";
-import { enemyIcon, heroIcon, heroSprite, itemIcon, petIcon, weaponIcon } from "./sprites";
+import { enemyIcon, heroIcon, heroSprite, itemIcon, passiveIcon, petIcon, weaponIcon } from "./sprites";
+/** a passive's icon: a picture where the emoji is wrong (бяло сирене), else the emoji */
+const pIcon = (id: PassiveId) => {
+  const url = passiveIcon(id);
+  return url ? <img className="sv-picon" src={url} alt="" /> : PASSIVES[id].icon;
+};
 import "./survivors.css";
 
 /** 🧟 Шмиркленд — the screen of a "survivors" channel: menu (heroes, curses, shop, top lists, co-op
@@ -180,7 +186,9 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   /** the item under the mouse (the end screen shows it) */
   const [hoverItem, setHoverItem] = useState<string | null>(null);
   /** the item clicked: its details pop up right under it */
-  const [popItem, setPopItem] = useState<{ id: string; x: number; y: number; up: boolean } | null>(null);
+  const [popItem, setPopItem] = useState<{ id: string; x: number; y: number; up: boolean; pinned?: boolean } | null>(null);
+  /** the mouse is over the details box (moving onto it keeps it open) */
+  const popHoverRef = useRef(false);
   /** ♻️ recycling: picking items to break into dust */
   /** the gear tab's three parts */
   const [gearView, setGearView] = useState<"equip" | "recycle" | "forge">("equip");
@@ -1274,7 +1282,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           </div>
           <div className="poe-sep" />
           {it.s.map(([k, v], i) => (
-            <div key={i} className={`poe-mod ${i === 0 ? "implicit" : ""}`}>
+            <div key={i} className={`poe-mod ${i === 0 ? "implicit" : ""} ${isUniquePower(k) ? "uniq" : ""}`}>
               {GEAR_STAT_TEXT[k]?.(v) ?? k}
             </div>
           ))}
@@ -1296,8 +1304,14 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       className={`poe-cell r${it.r} ${on ? "on" : ""} ${worn ? "worn" : ""} ${picked ? "picked" : ""}`}
       style={{ ["--rc" as string]: RARITY[it.r]!.color }}
       onClick={(e) => click(e.currentTarget)}
-      onMouseEnter={() => setHoverItem(it.id)}
-      onMouseLeave={() => setHoverItem((h) => (h === it.id ? null : h))}
+      onMouseEnter={(e) => {
+        setHoverItem(it.id);
+        hoverIn(it.id, e.currentTarget);
+      }}
+      onMouseLeave={() => {
+        setHoverItem((h) => (h === it.id ? null : h));
+        hoverOut(it.id);
+      }}
       draggable
       onDragStart={(e) => {
         dragRef.current = it.id;
@@ -1314,11 +1328,18 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     </button>
   );
   /** open an item's details right under (or over) the element clicked */
-  const popAt = (id: string, el: HTMLElement) => {
-    if (popItem?.id === id) return setPopItem(null);
+  /** details next to an item: on hover (pinned = false) or on a click (pinned, so its buttons can be used) */
+  const popAt = (id: string, el: HTMLElement, pinned = true) => {
+    if (pinned && popItem?.id === id && popItem.pinned) return setPopItem(null);
     const r = el.getBoundingClientRect();
     const up = r.bottom + 330 > window.innerHeight;
-    setPopItem({ id, x: Math.max(8, Math.min(window.innerWidth - 328, r.left + r.width / 2 - 160)), y: up ? r.top - 6 : r.bottom + 6, up });
+    setPopItem({ id, x: Math.max(8, Math.min(window.innerWidth - 328, r.left + r.width / 2 - 160)), y: up ? r.top - 6 : r.bottom + 6, up, pinned });
+  };
+  const hoverIn = (id: string, el: HTMLElement) => {
+    if (!popItem?.pinned) popAt(id, el, false);
+  };
+  const hoverOut = (id: string) => {
+    window.setTimeout(() => setPopItem((p) => (p && !p.pinned && p.id === id && !popHoverRef.current ? null : p)), 140);
   };
   const petAction = (pet: string | null) =>
     http
@@ -1435,7 +1456,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                   </span>
                   <b>+</b>
                   <span className={pv ? "own" : ""}>
-                    <i>{PASSIVES[W.evo.passive].icon}</i> {PASSIVES[W.evo.passive].name}
+                    <i>{pIcon(W.evo.passive)}</i> {PASSIVES[W.evo.passive].name}
                     {pv ? <em>✔</em> : null}
                   </span>
                 </div>
@@ -1582,6 +1603,15 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             </div>
             <div className={`sv-diff-info d${Math.min(3, Math.ceil(diffNow / 3))}`}>
               <b>{DIFF_NAMES[diffNow]}</b> — {diffText(diffNow)}
+              {diffNow >= 4 && (
+                <div className="sv-mechs">
+                  {DIFF_MECHANICS.filter((m) => m.from <= diffNow).map((m) => (
+                    <span key={m.from} title={m.desc}>
+                      {m.name}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
             <h3>
               Проклятия <span className="sv-dim">(по-трудно, повече злато: ×{goldMul.toFixed(2)})</span>
@@ -1845,6 +1875,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               className={`sv-doll-slot s-${slot} ${gearSlot === slot ? "on" : ""} ${it ? `r${it.r}` : "empty"}`}
               style={it ? { ["--rc" as string]: RARITY[it.r]!.color } : undefined}
               onClick={(e) => (it ? popAt(it.id, e.currentTarget) : setGearSlot(gearSlot === slot ? null : slot))}
+              onMouseEnter={(e) => it && hoverIn(it.id, e.currentTarget)}
+              onMouseLeave={() => it && hoverOut(it.id)}
               onDragOver={(e) => {
                 const d = dragged();
                 dropOk(e, !!d && survItemFits(d, gh, slot));
@@ -1979,7 +2011,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                     {bag.map((it) => itemCell(it, popItem?.id === it.id, wornIds.has(it.id), (el) => popAt(it.id, el)))}
                     {!bag.length && <div className="sv-dim sv-empty">Празно. Повали бос и вземи раницата 🎒 — или изкови нещо в ⚒️ Ковачницата.</div>}
                   </div>
-                  <small className="sv-dim">Влачи предмет върху героя или в слот · цъкни предмет, за да видиш какво дава · ✔ = носи се</small>
+                  <small className="sv-dim">Посочи предмет — какво дава · цъкни — Сложи / ♻️ · влачи върху героя или в слот · ✔ = носи се</small>
                 </div>
               </div>
             )}
@@ -2109,7 +2141,15 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             )}
 
             {pop && popItem && (
-              <div className={`poe-pop ${popItem.up ? "up" : ""}`} style={{ left: popItem.x, top: popItem.y }}>
+              <div
+                className={`poe-pop ${popItem.up ? "up" : ""} ${popItem.pinned ? "pinned" : ""}`}
+                style={{ left: popItem.x, top: popItem.y }}
+                onMouseEnter={() => (popHoverRef.current = true)}
+                onMouseLeave={() => {
+                  popHoverRef.current = false;
+                  setPopItem((p) => (p && !p.pinned ? null : p));
+                }}
+              >
                 {itemView(
                   pop,
                   <div className="poe-btns">
@@ -2192,7 +2232,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                 className="sv-beast"
                 title={
                   ENEMIES[id].boss
-                    ? `бос — магии:\n${(BOSS_SPELLS[id] ?? []).map(([m, n]) => `${n}: ${BOSS_MOVE_DESC[m]}`).join("\n")}${isRelic(id) ? `\n💎 може да изпусне: ${RELICS[id].name} — ${RELICS[id].desc}` : ""}`
+                    ? `бос — магии:\n${(BOSS_SPELLS[id] ?? []).map(([m, n], i) => `${n}${i >= 2 ? ` (трудност ${i - 1}+)` : ""}: ${BOSS_MOVE_DESC[m]}`).join("\n")}${isRelic(id) ? `\n💎 може да изпусне: ${RELICS[id].name} — ${RELICS[id].desc}` : ""}`
                     : `от ${ENEMIES[id].from < 100 ? `${ENEMIES[id].from} мин` : "събитие"}`
                 }
               >
@@ -2307,7 +2347,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                 {me_ &&
                   (Object.entries(me_.passives) as [PassiveId, number][]).map(([id, l]) => (
                     <div key={id} className="sv-slot small" title={`${PASSIVES[id].name} ${l}`}>
-                      <i>{PASSIVES[id].icon}</i>
+                      <i>{pIcon(id)}</i>
                       <span>{l}</span>
                     </div>
                   ))}
@@ -2534,7 +2574,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                 ) : o.kind === "weapon" ? (
                   <img src={weaponIcon(o.id)} alt="" />
                 ) : (
-                  <span className="sv-card-emoji">{o.kind === "passive" ? PASSIVES[o.id].icon : o.kind === "temper" ? TEMPERS[o.id].icon : o.kind === "gold" ? "🪙" : "🍞"}</span>
+                  <span className="sv-card-emoji">{o.kind === "passive" ? pIcon(o.id) : o.kind === "temper" ? TEMPERS[o.id].icon : o.kind === "gold" ? "🪙" : "🍞"}</span>
                 )}
                 {o.kind !== "gift" && (
                   <>
@@ -2564,7 +2604,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                     const hasP = (me_?.passives[ev.passive] ?? 0) > 0;
                     return (
                       <div className="sv-hl evo" title={ev.desc}>
-                        🌟 8 + <b className={hasP ? "own" : ""}>{PASSIVES[ev.passive].icon} {PASSIVES[ev.passive].name}</b> → <b>{ev.name}</b>
+                        🌟 8 + <b className={hasP ? "own" : ""}>{pIcon(ev.passive)} {PASSIVES[ev.passive].name}</b> → <b>{ev.name}</b>
                       </div>
                     );
                   })()}
@@ -2673,8 +2713,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             const total = endInfo.dmg.reduce((a, [, x]) => a + x, 0) || 1;
             return (
               <div key={wi} className="sv-dmg-row">
-                {id ? <img src={weaponIcon(id)} alt="" /> : <i>{wi === -3 ? "⚡" : wi === -4 ? "💎" : wi === -5 ? "🔗" : "✨"}</i>}
-                <span>{id ? WEAPONS[id].name : wi === -3 ? "Дарове от боговете" : wi === -4 ? "Реликви" : wi === -5 ? "Съчетания" : "Умение и други"}</span>
+                {id ? <img src={weaponIcon(id)} alt="" /> : <i>{wi === -3 ? "⚡" : wi === -4 ? "💎" : wi === -5 ? "🔗" : wi === -6 ? "✦" : "✨"}</i>}
+                <span>{id ? WEAPONS[id].name : wi === -3 ? "Дарове от боговете" : wi === -4 ? "Реликви" : wi === -5 ? "Съчетания" : wi === -6 ? "Уникални сили" : "Умение и други"}</span>
                 <div className="sv-dmg-bar">
                   <div style={{ width: `${(v / endInfo.dmg[0]![1]) * 100}%` }} />
                 </div>

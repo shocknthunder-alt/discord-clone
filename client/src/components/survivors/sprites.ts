@@ -2771,7 +2771,7 @@ const iconCache = new Map<string, string>();
 export function weaponIcon(id: string): string {
   const hit = iconCache.get(id);
   if (hit) return hit;
-  const kind = { tebeshir: PK.chalk, tsarvul: PK.tsarvul, prase: PK.pig, kobilitsa: PK.kob, banitsa: PK.banitsa, rakia: PK.bottle, martenitsa: PK.mart, pishtov: PK.bullet, bradva: PK.axe, kazan: PK.cauldron, krik: PK.jack, plashilo: PK.scarecrow }[id];
+  const kind = { tebeshir: PK.chalk, tsarvul: PK.tsarvul, prase: PK.pig, kobilitsa: PK.kob, banitsa: PK.banitsa, rakia: PK.bottle, martenitsa: PK.mart, bradva: PK.axe, kazan: PK.cauldron, krik: PK.jack, plashilo: PK.scarecrow }[id];
   const cv = document.createElement("canvas");
   cv.width = 64;
   cv.height = 64;
@@ -2784,7 +2784,29 @@ export function weaponIcon(id: string): string {
     c.translate(32, 32);
     c.scale(2, 2);
     c.lineCap = "round";
-    if (id === "tesla") {
+    if (id === "pishtov") {
+      // an old flintlock pistol (кремъклийка): long brass-bound barrel, curved wooden grip, the cock and the flint
+      poly(c, [-15, -7, 11, -7, 12, -3, -15, -3], "#4a4e56", OUT, 1);
+      line(c, [-14, -6, 10, -6], "rgba(255,255,255,0.35)", 0.8);
+      ell(c, -15, -5, 1.4, 2.2, "#22252a");
+      rr(c, -8, -8, 3, 6, 0.8, "#c9a54a", OUT, 0.7);
+      rr(c, 3, -8, 3, 6, 0.8, "#c9a54a", OUT, 0.7);
+      c.beginPath();
+      c.moveTo(6, -3);
+      c.quadraticCurveTo(10, 2, 9, 12);
+      c.lineTo(15, 13);
+      c.quadraticCurveTo(17, 4, 13, -4);
+      c.closePath();
+      c.fillStyle = "#7a4a22";
+      c.fill();
+      c.strokeStyle = OUT;
+      c.lineWidth = 1;
+      c.stroke();
+      ell(c, 12, 12, 3.2, 2.2, "#c9a54a", OUT, 0.7);
+      line(c, [9, -3, 6, 4, 2, 4], "#3a3d44", 1.2);
+      poly(c, [9, -7, 7, -12, 10, -12, 11, -7], "#3a3d44", OUT, 0.7);
+      ell(c, 8.5, -12.2, 1.4, 1, "#bfb8a8");
+    } else if (id === "tesla") {
       // a coil with a spark
       for (let i = 0; i < 5; i++) ell(c, 0, 8 - i * 4, 8 - i * 0.6, 2.4, i % 2 ? "#c98a3a" : "#e0a650", OUT, 1);
       ell(c, 0, -14, 4, 4, "#bfe8ff", "#4aa8ff", 1.2);
@@ -3071,6 +3093,40 @@ export function petIcon(kind: string): string {
   cv.width = sp.width;
   cv.height = sp.height;
   cv.getContext("2d")!.drawImage(sp, 0, 0);
+  const url = cv.toDataURL();
+  iconCache.set(key, url);
+  return url;
+}
+
+/* ───────────── passive pictures that have no good emoji ───────────── */
+
+/** бяло сирене: a white brick in brine (the 🧀 emoji is a yellow cheese) */
+export function passiveIcon(id: string): string | null {
+  if (id !== "sirene") return null;
+  const key = `passive:${id}`;
+  const hit = iconCache.get(key);
+  if (hit) return hit;
+  const cv = document.createElement("canvas");
+  cv.width = 64;
+  cv.height = 64;
+  const c = cv.getContext("2d")!;
+  c.translate(32, 34);
+  c.scale(2, 2);
+  // brine
+  ell(c, 0, 8, 14, 4.5, "rgba(190,215,225,0.55)", "rgba(120,150,170,0.6)", 0.8);
+  // the brick: top, front, side
+  poly(c, [-11, -3, 3, -7, 12, -3, -2, 1], "#fbfbf6", OUT, 1);
+  poly(c, [-11, -3, -2, 1, -2, 10, -11, 6], "#ecece4", OUT, 1);
+  poly(c, [-2, 1, 12, -3, 12, 6, -2, 10], "#dcdcd2", OUT, 1);
+  for (const [x, y] of [
+    [-7, 2],
+    [-5, 6],
+    [3, 3],
+    [7, 1],
+    [8, 5],
+    [-1, -3],
+  ] as [number, number][])
+    ell(c, x, y, 0.8, 0.7, "rgba(150,150,140,0.5)");
   const url = cv.toDataURL();
   iconCache.set(key, url);
   return url;

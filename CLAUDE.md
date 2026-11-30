@@ -304,7 +304,16 @@ Owner pronouns unknown: use they/them.
   (solo) or the settings panel with "Напусни играта" (co-op / spectator).
   Balance 2026-11-27: `xpFor` = 1.5·(6 + 10L + 0.6L²) (~level 15 by wave 7, was 28); every boss beaten = hordes +8% hp /
   +5% dmg (`bossGrow`, uses `World.bosses`, wave bosses too). Elite chests: min(25%, 10% + luck·0.15), at most 1 a wave
-  (2 from wave 15, `eliteChests`) — it was 35% + luck. Никола starts with 🖍️ ТЕБЕШИР (`tebeshir`, PK.chalk 31: thrown at
+  (2 from wave 15, `eliteChests`) — it was 35% + luck.
+  2026-11-30: BOSSES have five OWN spells each (`BOSS_SPELLS`; normal = first 2, difficulty 1/2/3 add the 3rd/4th/5th;
+  giants 3 + up to 2) incl. new kinds `barrage` (own shot `BOSS_SHOT`), `dash3`, `pull`, `root` (`Player.rootT`, 30% speed;
+  host-local players only), `drain`, `trail`, `clones` (`BOSS_CLONE` elites), `quake`; summons use `BOSS_SUMMON` (own
+  kind). Difficulty 4..10 add `DIFF_MECHANICS` one each: rage at 70%, escort every 15 s, shield at 50%, casts twice as
+  often, poison trail, comes back once at 35% (`mechF`), Пъкъл (faster). Legendary items ~2× rarer but each has a ✦ UNIQUE
+  POWER (`SURV_UNIQUE_POWERS`: dash bolts, kill nova, last stand, fire steps, burn aura, crit heal, full-hp damage, thorns,
+  gold from kills; engine hooks + `stepUniques`; damage index -6). Gear +projectiles count up to 2 (was capped at 1).
+  Пищов aims at the nearest enemies, new flintlock icon. Item details on HOVER (`.poe-pop` unpinned, no buttons), click =
+  pinned with Сложи / ♻️. Бяло сирене has a drawn white-brick icon (`passiveIcon` + `pIcon`). Никола starts with 🖍️ ТЕБЕШИР (`tebeshir`, PK.chalk 31: thrown at
   the nearest, bounces to the nearest not-hit enemy, pierce 3 = 2 bounces, evo +3 and a dust puff); Тесла stays a card with
   fewer jumps (base 2, max 4 +1 at 6, evo ×1.5, more damage). Мартеница pierce 2 (one bounce) and homes on enemies it hasn't
   hit (`nearest(…, q.hits)`). Item `bobina` = Показалката на даскала. 📖 Наръчник tab + in the pause (`guide(mine, passives)`):
@@ -411,7 +420,8 @@ Owner pronouns unknown: use they/them.
 ## Gotchas learned
 - Render free plan sleeps after ~15 min idle (first visitor waited ~20 s for the server list): `.github/workflows/keep-awake.yml`
   pings `/health` every 10 min (744 h/month < 750 free); AppShell shows the cached server list at once (localStorage
-  `serversCache:<userId>`) and a "⏳ Сървърът се събужда…" toast after 3 s.
+  `serversCache:<userId>`) and a "⏳ Сървърът се събужда…" toast after 3 s. Also a cron on the Hetzner box
+  (`/etc/cron.d/shmirka-keepalive`, curl every 5 min) — the reliable one.
 - Don't touch `updatedAt` of music state without folding elapsed time into `positionSeconds` (restart bug).
 - `videoTrack.contentHint = "detail"` forces screencast mode (low fps) — keep "motion" for games/video.
 - Older deployed clients keep talking to the shared server: change it additively.
