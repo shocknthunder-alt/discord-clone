@@ -352,8 +352,29 @@ export default function AppShell() {
   }, [token]);
 
   useEffect(() => {
+    // The list from last time shows at once (the server on the free plan can take ~20 s to wake up);
+    // the real one replaces it when it comes. Kept per account.
+    const uid = useAuthStore.getState().user?.id;
+    const cacheKey = uid ? `serversCache:${uid}` : null;
+    if (cacheKey) {
+      try {
+        const cached = JSON.parse(localStorage.getItem(cacheKey) ?? "null");
+        if (Array.isArray(cached) && cached.length && !useServerStore.getState().servers.length) setServers(cached);
+      } catch {
+        /* a broken cache is just ignored */
+      }
+    }
+    let answered = false;
+    const slow = window.setTimeout(() => {
+      if (!answered) showHotkeyToast(tr("⏳ Сървърът се събужда… (до 30 с)", "⏳ The server is waking up… (up to 30 s)"));
+    }, 3000);
     fetchServers()
-      .then(setServers)
+      .then((list) => {
+        answered = true;
+        window.clearTimeout(slow);
+        setServers(list);
+        if (cacheKey) localStorage.setItem(cacheKey, JSON.stringify(list));
+      })
       .catch(console.error)
       // Came in through an invite link: join that server and open it.
       .then(() => joinPendingInvite())

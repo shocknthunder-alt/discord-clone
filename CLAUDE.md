@@ -409,6 +409,9 @@ Owner pronouns unknown: use they/them.
 5. Rename project "discord-clone" → "Шмирка" eventually (owner wants it, not urgent).
 
 ## Gotchas learned
+- Render free plan sleeps after ~15 min idle (first visitor waited ~20 s for the server list): `.github/workflows/keep-awake.yml`
+  pings `/health` every 10 min (744 h/month < 750 free); AppShell shows the cached server list at once (localStorage
+  `serversCache:<userId>`) and a "⏳ Сървърът се събужда…" toast after 3 s.
 - Don't touch `updatedAt` of music state without folding elapsed time into `positionSeconds` (restart bug).
 - `videoTrack.contentHint = "detail"` forces screencast mode (low fps) — keep "motion" for games/video.
 - Older deployed clients keep talking to the shared server: change it additively.
