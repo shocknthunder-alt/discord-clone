@@ -388,7 +388,7 @@ Owner pronouns unknown: use they/them.
   🎯 MISSION mode (`World(…, {map, mission})`): 5 `altar` enemies (капища; guards wake on the first hit), each one = a
   gods'-gifts card round for everyone → portal (`MK.portal` 7, stand in it 4 s) → the map's giant (`FINAL_BOSSES`: velikan,
   gorskicar, blatnamaika, ledenvelikan, own AI cases) → `won` → over after 4 s; after `MISSION_SECONDS` (12 min) the giant
-  comes by itself (+40% hp). Server: run `map/mission/won` (won only if ≥ 180 s), `missions` in SurvivorProfile.extra, win gold
+  comes by itself (+40% hp). Server: run `map/mission/won` (won only if ≥ 60 s; was 180 until strong builds won in 2:02), `missions` in SurvivorProfile.extra, win gold
   `winGold` (×2 first time), achievements mission1 / missionAll. ⚡ GODS' GIFTS (`GIFTS`, 4 gods × 4, levels 1–3): Перун
   lightning / crit chains / dash thunder / storm when hit, Велес poison (enemy `poisonT`, net bit 15) / bloom / skin / fang,
   Мокош veil (`veilN`, player flag 32) / water / thread / harvest, Дажбог flare / burn / wheel / dawn; 3 gifts of one god =

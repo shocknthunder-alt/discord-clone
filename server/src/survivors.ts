@@ -289,8 +289,8 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
   const tasks = Math.min(wave, int(b.tasks, 5000) ?? 0);
   const bossTypes = strList(b.bossTypes, (x) => /^[a-z]{2,16}$/.test(x)).slice(0, 40);
   const map: SurvMapId | null = isSurvMap(b.map) ? b.map : null;
-  // a mission can't be won in under 3 minutes (5 sanctuaries + a giant)
-  const won = b.won === true && b.mission === true && !!map && seconds >= 180;
+  // a mission can't be won in under a minute (5 sanctuaries + a portal + a giant); 3 minutes was too much for strong builds (2:02 wins, 2026-11-30)
+  const won = b.won === true && b.mission === true && !!map && seconds >= 60;
 
   const userId = req.userId!;
   const before = await profileOf(userId);

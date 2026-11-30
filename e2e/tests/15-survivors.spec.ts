@@ -315,7 +315,7 @@ test.describe("🧟 Шмиркленд", () => {
       .toBe(true);
     await expect(a.page.locator(".sv-boss")).toContainText("Великанът Балкан");
     await w(a.page, (x) => {
-      x.t = Math.max(x.t, 200); // the server wants 3+ minutes for a mission
+      x.t = Math.max(x.t, 200); // the server wants 1+ minute for a mission
       x.hurt(x.finalBoss, 1e9, x.players[0]);
     });
     await expect
