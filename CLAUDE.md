@@ -433,6 +433,9 @@ Owner pronouns unknown: use they/them.
   Orbiting weapons buffed (2026-12-02): кобилица 2 from the start, orbit 150×area, r 26, dmg 18; кошер 3 bees, roam 480,
   circle 95; кавал dmg 10, dur 2.2; чесън aura 140 base, dmg 18. New looks in render.ts (kob swoosh + water + trail, bee
   streaks, notes glow/dance, garlic edge + waves). Cards + HUD tooltips show "⚔️ X → Y щети на удар" (`dmgLine`, base values).
+  Weapon damage by range (2026-12-02, owner): `WEAPON_RANGE` melee (сърп 26, гайда 15, чесън 20, кобилица 22, гири 26) hit
+  hard, ranged multi-hit (кавал 7, кошер 7, мартеница 7, Тесла 12, пищов 13, тебешир 11, цървул 10) less; `RANGE_TEXT` on cards.
+  Texts: ⚡ "оръжията стрелят по-често" = weapon cooldown only, 🔮 "умението (Q/E)" = hero skill; `weaponUpText` shows before → after.
   Kept game input bug: `synced` WeakMap lines the world's lastDash/lastSkill up with the view's counters (e2e 16).
   Stream (2026-12-02): `SfuMediaManager.startEncoderGuard` — media-source frames rise but framesEncoded doesn't for ~4 s = the GPU
   encoder hung (a friend saw 2 s then black) → `forceCpu` + saved setting "cpu" + `refreshScreenVideo`; no frames at all in

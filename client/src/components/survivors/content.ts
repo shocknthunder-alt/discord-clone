@@ -71,8 +71,8 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: "tsarvul",
     name: "Цървул",
     desc: "Хвърля се по най-близкия враг и се връща при теб като бумеранг. Минава през всички.",
-    base: { dmg: 12, cd: 1.6, amount: 1, area: 1, speed: 380, pierce: 999, dur: 1 },
-    ups: [{ dmg: 5 }, { amount: 1 }, { area: 0.2 }, { dmg: 6 }, { amount: 1 }, { cd: 0.3 }, { dmg: 10 }],
+    base: { dmg: 10, cd: 1.6, amount: 1, area: 1, speed: 380, pierce: 999, dur: 1 },
+    ups: [{ dmg: 4 }, { amount: 1 }, { area: 0.2 }, { dmg: 5 }, { amount: 1 }, { cd: 0.3 }, { dmg: 8 }],
     evo: { passive: "galoshi", name: "Цървулена вихрушка", desc: "Цървули летят на всички страни, по-големи и по-силни." },
   },
   prase: {
@@ -87,8 +87,8 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: "tesla",
     name: "Тесла",
     desc: "Намотка, която пуска светкавица — прескача от враг на враг.",
-    base: { dmg: 16, cd: 1.8, amount: 1, area: 1, speed: 0, pierce: 2, dur: 0 },
-    ups: [{ dmg: 8 }, { pierce: 1 }, { amount: 1 }, { dmg: 8 }, { cd: 0.3 }, { pierce: 1 }, { amount: 1, dmg: 10 }],
+    base: { dmg: 12, cd: 1.8, amount: 1, area: 1, speed: 0, pierce: 2, dur: 0 },
+    ups: [{ dmg: 6 }, { pierce: 1 }, { amount: 1 }, { dmg: 6 }, { cd: 0.3 }, { pierce: 1 }, { amount: 1, dmg: 8 }],
     evo: { passive: "kafe", name: "Кулата на Тесла", desc: "Още светкавици, повече скокове и мълнии от небето." },
   },
   kobilitsa: {
@@ -96,16 +96,16 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     name: "Кобилица",
     desc: "Големи кобилици се въртят в широк кръг около теб и помитат всичко наоколо.",
     // (2026-12-02, owner: the orbiting ones were weak) wider circle, bigger, harder, out more of the time
-    base: { dmg: 18, cd: 3.2, amount: 2, area: 1, speed: 3.2, pierce: 999, dur: 4 },
-    ups: [{ amount: 1 }, { area: 0.25 }, { dmg: 10 }, { amount: 1 }, { dur: 1.5 }, { speed: 0.3, dmg: 6 }, { dmg: 14 }],
+    base: { dmg: 22, cd: 3.2, amount: 2, area: 1, speed: 3.2, pierce: 999, dur: 4 },
+    ups: [{ amount: 1 }, { area: 0.25 }, { dmg: 12 }, { amount: 1 }, { dur: 1.5 }, { speed: 0.3, dmg: 8 }, { dmg: 16 }],
     evo: { passive: "kozhuh", name: "Хоро от кобилици", desc: "Не спират да се въртят и са двойно повече." },
   },
   gaida: {
     id: "gaida",
     name: "Гайда",
     desc: "Звукова вълна от теб навън: удря и отблъсква.",
-    base: { dmg: 8, cd: 2.4, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0.45 },
-    ups: [{ area: 0.2 }, { dmg: 5 }, { cd: 0.3 }, { area: 0.2 }, { dmg: 6 }, { cd: 0.3 }, { dmg: 8 }],
+    base: { dmg: 15, cd: 2.4, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0.45 },
+    ups: [{ area: 0.2 }, { dmg: 7 }, { cd: 0.3 }, { area: 0.2 }, { dmg: 9 }, { cd: 0.3 }, { dmg: 12 }],
     evo: { passive: "kiselo", name: "Каба гайда", desc: "Огромни вълни, които и забавят враговете." },
   },
   banitsa: {
@@ -120,7 +120,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: "chesan",
     name: "Чесън",
     desc: "Вампирите го мразят: широк облак около теб вреди на всеки, който влезе в него.",
-    base: { dmg: 18, cd: 0.5, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0 },
+    base: { dmg: 20, cd: 0.5, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0 },
     ups: [{ area: 0.2 }, { dmg: 9 }, { cd: 0.07 }, { area: 0.2 }, { dmg: 11 }, { cd: 0.07 }, { area: 0.25, dmg: 8 }],
     evo: { passive: "boza", name: "Венец от чесън", desc: "По-голям и те лекува, докато има врагове в него." },
   },
@@ -137,24 +137,24 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     name: "Мартеница",
     desc: "Пижо и Пенда сами гонят най-близките врагове.",
     // (2026-11-27: one extra bounce from the start — after a hit it goes on to the next enemy)
-    base: { dmg: 9, cd: 1.3, amount: 1, area: 1, speed: 300, pierce: 2, dur: 3 },
-    ups: [{ amount: 1 }, { dmg: 4 }, { amount: 1 }, { cd: 0.2 }, { dmg: 5 }, { amount: 1 }, { pierce: 1 }],
+    base: { dmg: 7, cd: 1.3, amount: 1, area: 1, speed: 300, pierce: 2, dur: 3 },
+    ups: [{ amount: 1 }, { dmg: 3 }, { amount: 1 }, { cd: 0.2 }, { dmg: 4 }, { amount: 1 }, { pierce: 1 }],
     evo: { passive: "detelina", name: "Баба Марта", desc: "Рояк мартеници, пробиват и удрят тройно при критичен удар." },
   },
   pishtov: {
     id: "pishtov",
     name: "Пищов",
     desc: "Старинен пищов — стреля по най-близкия враг.",
-    base: { dmg: 16, cd: 1, amount: 1, area: 1, speed: 700, pierce: 1, dur: 1.2 },
-    ups: [{ amount: 1 }, { dmg: 6 }, { pierce: 1 }, { cd: 0.15 }, { amount: 1 }, { dmg: 8 }, { pierce: 2 }],
+    base: { dmg: 13, cd: 1, amount: 1, area: 1, speed: 700, pierce: 1, dur: 1.2 },
+    ups: [{ amount: 1 }, { dmg: 5 }, { pierce: 1 }, { cd: 0.15 }, { amount: 1 }, { dmg: 6 }, { pierce: 2 }],
     evo: { passive: "brojenitsa", name: "Хайдушка пушка", desc: "Стреля на осем страни наведнъж." },
   },
   sarp: {
     id: "sarp",
     name: "Сърп",
     desc: "Широк замах пред теб — коси всичко наблизо.",
-    base: { dmg: 15, cd: 1.25, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0.2 },
-    ups: [{ dmg: 6 }, { area: 0.2 }, { amount: 1 }, { dmg: 8 }, { cd: 0.2 }, { area: 0.2 }, { dmg: 12 }],
+    base: { dmg: 26, cd: 1.25, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0.2 },
+    ups: [{ dmg: 9 }, { area: 0.2 }, { amount: 1 }, { dmg: 12 }, { cd: 0.2 }, { area: 0.2 }, { dmg: 18 }],
     evo: { passive: "lukanka", name: "Жетварска коса", desc: "Замахът обикаля целия кръг около теб." },
   },
   bradva: {
@@ -169,16 +169,16 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: "kaval",
     name: "Кавал",
     desc: "Ноти излитат на спирала около теб и стигат далеч.",
-    base: { dmg: 10, cd: 0.3, amount: 1, area: 1, speed: 300, pierce: 2, dur: 2.2 },
-    ups: [{ dmg: 3 }, { amount: 1 }, { pierce: 1 }, { dmg: 4 }, { cd: 0.06 }, { amount: 1 }, { dmg: 6, pierce: 1 }],
+    base: { dmg: 7, cd: 0.3, amount: 1, area: 1, speed: 300, pierce: 2, dur: 2.2 },
+    ups: [{ dmg: 2 }, { amount: 1 }, { pierce: 1 }, { dmg: 3 }, { cd: 0.06 }, { amount: 1 }, { dmg: 4, pierce: 1 }],
     evo: { passive: "sirene", name: "Вълшебният кавал", desc: "Две спирали, нотите пробиват по трима." },
   },
   kosher: {
     id: "kosher",
     name: "Кошер",
     desc: "Рояк пчели кръжи около теб и жили враговете надалеч.",
-    base: { dmg: 9, cd: 0.45, amount: 3, area: 1, speed: 280, pierce: 999, dur: 0 },
-    ups: [{ amount: 1 }, { dmg: 4 }, { amount: 1 }, { speed: 0.25 }, { dmg: 5 }, { amount: 2 }, { dmg: 7 }],
+    base: { dmg: 7, cd: 0.45, amount: 3, area: 1, speed: 280, pierce: 999, dur: 0 },
+    ups: [{ amount: 1 }, { dmg: 3 }, { amount: 1 }, { speed: 0.25 }, { dmg: 3 }, { amount: 2 }, { dmg: 5 }],
     evo: { passive: "rozovo", name: "Царицата майка", desc: "Двойно повече пчели, ужилените забавят." },
   },
   kazan: {
@@ -194,16 +194,16 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: "krik",
     name: "Гири",
     desc: "Мята гира по враговете — пада, смачква и зашеметява наоколо, после отскача към следващия враг (до 3 пъти).",
-    base: { dmg: 22, cd: 2.2, amount: 1, area: 1, speed: 0, pierce: 3, dur: 0.5 },
-    ups: [{ dmg: 8 }, { area: 0.2 }, { amount: 1 }, { dmg: 10 }, { cd: 0.4 }, { area: 0.2 }, { amount: 1 }],
+    base: { dmg: 26, cd: 2.2, amount: 1, area: 1, speed: 0, pierce: 3, dur: 0.5 },
+    ups: [{ dmg: 9 }, { area: 0.2 }, { amount: 1 }, { dmg: 12 }, { cd: 0.4 }, { area: 0.2 }, { amount: 1 }],
     evo: { passive: "kiselo", name: "Чугунени гири", desc: "Двойно повече и по-големи гири, всяко падане тресе земята по-широко и зашеметява по-дълго." },
   },
   tebeshir: {
     id: "tebeshir",
     name: "Тебешир",
     desc: "Хвърля тебешир по най-близкия враг — отскача още към двама.",
-    base: { dmg: 13, cd: 1.15, amount: 1, area: 1, speed: 560, pierce: 3, dur: 2 },
-    ups: [{ dmg: 5 }, { amount: 1 }, { pierce: 1 }, { cd: 0.15 }, { dmg: 7 }, { amount: 1 }, { dmg: 10, pierce: 1 }],
+    base: { dmg: 11, cd: 1.15, amount: 1, area: 1, speed: 560, pierce: 3, dur: 2 },
+    ups: [{ dmg: 4 }, { amount: 1 }, { pierce: 1 }, { cd: 0.15 }, { dmg: 6 }, { amount: 1 }, { dmg: 8, pierce: 1 }],
     evo: { passive: "sirene", name: "Тебешири в три цвята", desc: "Отскача двойно повече и всеки удар вдига облак тебеширен прах." },
   },
   plashilo: {
@@ -217,6 +217,13 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
 };
 
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
+/** ⚔️ close combat (you must be near: hits hard) / 🏹 from afar, many hits (less per hit) / 💥 thrown blasts in between */
+export const WEAPON_RANGE: Record<WeaponId, "melee" | "ranged" | "mid"> = {
+  sarp: "melee", gaida: "melee", chesan: "melee", kobilitsa: "melee", krik: "melee",
+  kaval: "ranged", kosher: "ranged", martenitsa: "ranged", tesla: "ranged", pishtov: "ranged", tebeshir: "ranged", tsarvul: "ranged",
+  prase: "mid", banitsa: "mid", rakia: "mid", bradva: "mid", kazan: "mid", plashilo: "mid",
+};
+export const RANGE_TEXT = { melee: "⚔️ Близък бой — силни удари", ranged: "🏹 Отдалеч — много, но по-слаби удари", mid: "💥 Хвърля се — среден обхват" } as const;
 
 /** Stats of a weapon at a level (1..8), before the player's own stats. */
 export function weaponStats(id: WeaponId, level: number): WStats {
@@ -239,15 +246,25 @@ export function weaponStats(id: WeaponId, level: number): WStats {
 export function weaponUpText(id: WeaponId, nextLevel: number): string {
   const u = WEAPONS[id].ups[nextLevel - 2];
   if (!u) return "";
+  const a = weaponStats(id, nextLevel - 1);
+  const b = weaponStats(id, nextLevel);
+  const n = (v: number) => (Math.round(v * 100) / 100).toString();
   const parts: string[] = [];
-  if (u.dmg) parts.push(`+${u.dmg} щети`);
-  if (u.amount) parts.push(`+${u.amount} брой`);
-  if (u.area) parts.push(`+${Math.round(u.area * 100)}% размер`);
-  if (u.cd) parts.push(`по-бързо с ${u.cd} с`);
-  if (u.pierce) parts.push(id === "tesla" ? `+${u.pierce} скока` : id === "krik" ? `+${u.pierce} отскок` : `+${u.pierce} пробив`);
-  if (u.dur) parts.push(`+${u.dur} с време`);
-  if (u.speed) parts.push(`+${Math.round(u.speed * 100)}% скорост`);
-  return parts.join(", ");
+  if (u.dmg) parts.push(`+${u.dmg} щети на удар`);
+  if (u.amount) parts.push(id === "kosher" ? `+${u.amount} пчели` : `+${u.amount} снаряд${u.amount > 1 ? "а" : ""} (${a.amount} → ${b.amount})`);
+  if (u.area) parts.push(`атаката е ${Math.round(u.area * 100)}% по-голяма (по-широк обхват)`);
+  if (u.cd)
+    parts.push(
+      id === "kobilitsa"
+        ? `⚡ излизат по-често (почивка ${n(a.cd)} → ${n(b.cd)} с)`
+        : id === "chesan" || id === "kosher"
+          ? `⚡ удря по-често (на всеки ${n(a.cd)} → ${n(b.cd)} с)`
+          : `⚡ стреля по-често (на всеки ${n(a.cd)} → ${n(b.cd)} с)`,
+    );
+  if (u.pierce) parts.push(id === "tesla" ? `+${u.pierce} скок на мълнията` : id === "krik" ? `+${u.pierce} отскок` : `минава през +${u.pierce} враг`);
+  if (u.dur) parts.push(id === "kobilitsa" ? `въртят се ${u.dur} с по-дълго` : `действа ${u.dur} с по-дълго`);
+  if (u.speed) parts.push(id === "kobilitsa" ? `въртят се ${Math.round(u.speed * 100)}% по-бързо` : `снарядите летят ${Math.round(u.speed * 100)}% по-бързо`);
+  return parts.join(" · ");
 }
 
 /* ───────────── passives ───────────── */
@@ -261,20 +278,20 @@ export interface PassiveDef {
 }
 
 export const PASSIVES: Record<PassiveId, PassiveDef> = {
-  salata: { id: "salata", name: "Шопска салата", icon: "🥗", desc: "+15% живот", max: 5 },
-  boza: { id: "boza", name: "Боза", icon: "🥤", desc: "+0.25 живот в секунда", max: 5 },
-  kafe: { id: "kafe", name: "Кафе", icon: "☕", desc: "оръжията презареждат с 8% по-бързо", max: 5 },
-  galoshi: { id: "galoshi", name: "Галоши", icon: "👢", desc: "+10% бързина", max: 5 },
-  kiselo: { id: "kiselo", name: "Кисело мляко", icon: "🥛", desc: "+10% размер на атаките", max: 5 },
-  lyutenitsa: { id: "lyutenitsa", name: "Лютеница", icon: "🌶️", desc: "+10% щети", max: 5 },
-  brojenitsa: { id: "brojenitsa", name: "Броеница", icon: "📿", desc: "+1 снаряд на всяко оръжие", max: 2 },
-  rozovo: { id: "rozovo", name: "Розово масло", icon: "🌹", desc: "+30% обхват за събиране", max: 5 },
-  detelina: { id: "detelina", name: "Четирилистна детелина", icon: "🍀", desc: "+4% критичен удар, по-добри сандъци", max: 5 },
-  kozhuh: { id: "kozhuh", name: "Кожух", icon: "🧥", desc: "−1 щета от всеки удар", max: 5 },
-  chasovnik: { id: "chasovnik", name: "Пясъчен часовник", icon: "⏳", desc: "+10% продължителност и скорост на снарядите", max: 5 },
-  sirene: { id: "sirene", name: "Бяло сирене", icon: "⬜", desc: "+10% опит", max: 5 },
-  med: { id: "med", name: "Пита мед", icon: "🍯", desc: "+25% шанс за злато от враговете", max: 5 },
-  lukanka: { id: "lukanka", name: "Луканка", icon: "🥓", desc: "+15% щети по босове и елитни", max: 5 },
+  salata: { id: "salata", name: "Шопска салата", icon: "🥗", desc: "+15% максимален живот.", max: 5 },
+  boza: { id: "boza", name: "Боза", icon: "🥤", desc: "Възстановяваш +0.25 живот в секунда.", max: 5 },
+  kafe: { id: "kafe", name: "Кафе", icon: "☕", desc: "⚡ Оръжията стрелят 8% по-често (по-кратко време между атаките). Не засяга умението на героя.", max: 5 },
+  galoshi: { id: "galoshi", name: "Галоши", icon: "👢", desc: "Движиш се с 10% по-бързо.", max: 5 },
+  kiselo: { id: "kiselo", name: "Кисело мляко", icon: "🥛", desc: "Атаките стават 10% по-големи (по-широк обхват).", max: 5 },
+  lyutenitsa: { id: "lyutenitsa", name: "Лютеница", icon: "🌶️", desc: "+10% щети за всички оръжия и умения.", max: 5 },
+  brojenitsa: { id: "brojenitsa", name: "Броеница", icon: "📿", desc: "+1 снаряд за всяко оръжие (още един цървул, куршум, кобилица…).", max: 2 },
+  rozovo: { id: "rozovo", name: "Розово масло", icon: "🌹", desc: "Вдигаш кристали, злато и храна от 30% по-далеч.", max: 5 },
+  detelina: { id: "detelina", name: "Четирилистна детелина", icon: "🍀", desc: "+4% шанс за критичен удар (двойни щети) и по-добри неща от сандъците.", max: 5 },
+  kozhuh: { id: "kozhuh", name: "Кожух", icon: "🧥", desc: "+1 броня: всеки удар по теб е с 1 по-слаб.", max: 5 },
+  chasovnik: { id: "chasovnik", name: "Пясъчен часовник", icon: "⏳", desc: "Атаките траят 10% по-дълго, а снарядите летят 10% по-бързо (и по-далеч).", max: 5 },
+  sirene: { id: "sirene", name: "Бяло сирене", icon: "⬜", desc: "+10% опит — вдигаш нива по-бързо.", max: 5 },
+  med: { id: "med", name: "Пита мед", icon: "🍯", desc: "Враговете пускат злато с 25% по-често.", max: 5 },
+  lukanka: { id: "lukanka", name: "Луканка", icon: "🥓", desc: "+15% щети по босове и елитни врагове.", max: 5 },
 };
 
 export const PASSIVE_IDS = Object.keys(PASSIVES) as PassiveId[];
@@ -321,7 +338,7 @@ export const HEROES: Record<SurvHeroId, HeroDef> = {
     name: "Никола",
     title: "Даскалът по физика",
     weapon: "tebeshir",
-    bonus: "+10% размер на атаките",
+    bonus: "атаките са 10% по-големи",
     stats: { area: 0.1 },
     skill: { name: "Верижна мълния", desc: "4 секунди мълнии скачат от враг на враг — 14 вериги по 9 скока, последната е двойна и удря 18.", cd: 20, quote: "Ток и жициии — AC/DC!" },
     look: { body: "#eef0f2", trim: "#2a3550", hat: "#d8d8d8", skin: "#f1cfac" },
@@ -351,7 +368,7 @@ export const HEROES: Record<SurvHeroId, HeroDef> = {
     name: "Вела",
     title: "Самодивата",
     weapon: "martenitsa",
-    bonus: "+15% бързина, +30% събиране",
+    bonus: "+15% бързина, +30% обхват за вдигане",
     stats: { speed: 0.15, magnet: 0.3 },
     skill: { name: "Самодивско хоро", desc: "Замразява враговете наоколо за 5 секунди — замразените поемат двойни щети.", cd: 20, quote: "Хоро, самодиви — замръзни!" },
     look: { body: "#f4f1ff", trim: "#7ad1a0", hat: "#f2d36b", skin: "#f6dcc6" },
@@ -371,7 +388,7 @@ export const HEROES: Record<SurvHeroId, HeroDef> = {
     name: "Митьо Крика",
     title: "Културистът",
     weapon: "krik",
-    bonus: "оръжията с 8% по-бързо",
+    bonus: "⚡ оръжията стрелят 8% по-често",
     stats: { cooldown: 0.08 },
     skill: { name: "Нацепин!", desc: "Напомпва се за 8 с: става двойно по-голям, +100% щети, огромни гири, поема половин щети и нищо не може да го дръпне или вкопае.", cd: 20, quote: "НАЦЕПИИИН! Сутрин, обед, вечер — Нацепин!" },
     look: { body: "#d4202a", trim: "#ffffff", hat: "#2a1d14", skin: "#d8956a" },
@@ -754,21 +771,21 @@ export const SLOT_TEXT = {
 /** an empty slot shows this */
 export const SLOT_ICON: Record<string, string> = { weapon: "⚔️", helmet: "🪖", shoulders: "🦺", armor: "🧥", gloves: "🧤", pants: "👖", boots: "🥾", amulet: "📿", ring1: "💍", ring2: "💍" };
 export const GEAR_STAT_TEXT: Record<string, (v: number) => string> = {
-  might: (v) => `+${v}% щети`,
-  maxHp: (v) => `+${v}% живот`,
-  armor: (v) => `+${v} броня`,
-  regen: (v) => `+${v} живот/с`,
-  cooldown: (v) => `+${v}% презареждане`,
-  area: (v) => `+${v}% обхват`,
-  speed: (v) => `+${v}% бързина`,
-  magnet: (v) => `+${v}% събиране`,
-  luck: (v) => `+${v}% късмет`,
-  crit: (v) => `+${v}% крит`,
+  might: (v) => `+${v}% щети (всичко)`,
+  maxHp: (v) => `+${v}% максимален живот`,
+  armor: (v) => `+${v} броня (всеки удар по теб е с ${v} по-слаб)`,
+  regen: (v) => `+${v} живот в секунда`,
+  cooldown: (v) => `⚡ оръжията стрелят ${v}% по-често`,
+  area: (v) => `+${v}% размер на атаките`,
+  speed: (v) => `+${v}% бързина на движение`,
+  magnet: (v) => `+${v}% обхват за вдигане`,
+  luck: (v) => `+${v}% късмет (критични удари, по-добри сандъци и предмети)`,
+  crit: (v) => `+${v}% шанс за критичен удар (двойни щети)`,
   xp: (v) => `+${v}% опит`,
   greed: (v) => `+${v}% злато`,
-  skillDmg: (v) => `+${v}% сила на умението`,
-  skillCd: (v) => `−${v}% време за умението`,
-  heroWeapon: (v) => `+${v}% щети на основното оръжие`,
+  skillDmg: (v) => `🔮 умението (Q/E) удря с ${v}% по-силно`,
+  skillCd: (v) => `🔮 умението (Q/E) се зарежда ${v}% по-бързо`,
+  heroWeapon: (v) => `+${v}% щети на оръжието на героя`,
   amount: (v) => `+${Math.min(4, v)} снаряд${v > 1 ? "а" : ""} (само от оръжие)`,
   uDashBolt: (v) => `✦ претъркулването мята ${v} мълнии`,
   uKillNova: (v) => `✦ всеки 12-и убит враг избухва (${v} мощ)`,
@@ -929,11 +946,11 @@ export const GIFT_MAX = 3;
 export type TemperId = "might" | "hp" | "haste" | "crit" | "area" | "speed";
 export const TEMPERS: Record<TemperId, { name: string; icon: string; desc: string; per: number }> = {
   might: { name: "Закалка: Сила", icon: "💪", desc: "+5% щети", per: 0.05 },
-  hp: { name: "Закалка: Живот", icon: "❤️", desc: "+6% живот", per: 0.06 },
-  haste: { name: "Закалка: Бързи ръце", icon: "⚡", desc: "+3% по-бързо презареждане", per: 0.03 },
-  crit: { name: "Закалка: Око", icon: "🎯", desc: "+3% критичен удар", per: 0.03 },
-  area: { name: "Закалка: Размах", icon: "🌀", desc: "+5% обхват на атаките", per: 0.05 },
-  speed: { name: "Закалка: Крака", icon: "🏃", desc: "+3% бързина", per: 0.03 },
+  hp: { name: "Закалка: Живот", icon: "❤️", desc: "+6% максимален живот", per: 0.06 },
+  haste: { name: "Закалка: Бързи ръце", icon: "⚡", desc: "⚡ оръжията стрелят 3% по-често", per: 0.03 },
+  crit: { name: "Закалка: Око", icon: "🎯", desc: "+3% шанс за критичен удар (двойни щети)", per: 0.03 },
+  area: { name: "Закалка: Размах", icon: "🌀", desc: "+5% размер на атаките", per: 0.05 },
+  speed: { name: "Закалка: Крака", icon: "🏃", desc: "+3% бързина на движение", per: 0.03 },
 };
 export const TEMPER_IDS = Object.keys(TEMPERS) as TemperId[];
 /** stacks → effective stacks (each one is worth a bit less): 10 → 8, 20 → 13, 40 → 20 */
@@ -1035,7 +1052,7 @@ export const RELICS: Record<RelicId, { name: string; icon: string; desc: string 
   wolfking: { name: "Зъбът на Вълчия цар", icon: "🐺", desc: "+20% бързина; всяко 10-о убийство лекува 4%" },
   vampking: { name: "Короната на Цар Вампир", icon: "🧛", desc: "2% от щетите ти те лекуват" },
   ispolin: { name: "Юмрукът на Исполина", icon: "👊", desc: "+20% сила, +10% живот" },
-  samqueen: { name: "Венецът на Самодивската царица", icon: "🌸", desc: "+12% по-бързо презареждане, +0.5 живот/с" },
+  samqueen: { name: "Венецът на Самодивската царица", icon: "🌸", desc: "⚡ оръжията стрелят 12% по-често, +0.5 живот в секунда" },
   swampking: { name: "Тинята на Блатния цар", icon: "🟢", desc: "враговете около теб са забавени" },
   kukerchief: { name: "Звънецът на Кукерския вожд", icon: "🔔", desc: "на всеки 6 с звън отблъсква и удря всичко наоколо" },
   ghostking: { name: "Плащът на Таласъмския цар", icon: "👻", desc: "+1 снаряд за всички оръжия" },
@@ -1060,7 +1077,7 @@ export const GIFTS: Record<GiftId, { god: GodId; name: string; icon: string; des
   mokosh_veil: { god: "mokosh", name: "Пелената на Мокош", icon: "🧶", desc: (l) => `на всеки ${14 - 2 * l} с пелена поема един удар` },
   mokosh_water: { god: "mokosh", name: "Жива вода", icon: "💧", desc: (l) => `+${(0.4 * l).toFixed(1)} живот/с, всяко ново ниво лекува ${8 * l}%` },
   mokosh_thread: { god: "mokosh", name: "Нишката на съдбата", icon: "🧵", desc: (l) => `+${8 * l}% късмет, +${15 * l}% злато` },
-  mokosh_harvest: { god: "mokosh", name: "Жътва", icon: "🌾", desc: (l) => `+${10 * l}% опит, +${15 * l}% събиране` },
+  mokosh_harvest: { god: "mokosh", name: "Жътва", icon: "🌾", desc: (l) => `+${10 * l}% опит, +${15 * l}% обхват за вдигане` },
   dazh_flare: { god: "dazhbog", name: "Слънчев изблик", icon: "🌞", desc: (l) => `на всеки ${6 - l} с огнен взрив около теб (${20 + 18 * l} щети)` },
   dazh_burn: { god: "dazhbog", name: "Изгаряне", icon: "🔥", desc: (l) => `${10 * l}% от убитите избухват в пламъци` },
   dazh_wheel: { god: "dazhbog", name: "Слънчево колело", icon: "☸️", desc: (l) => `+${8 * l}% размер на атаките, +${8 * l}% скорост на снарядите` },
@@ -1074,9 +1091,9 @@ export const RUNE_TEXT: Record<SurvRuneId, { name: string; glyph: string; desc: 
   sila: { name: "Руна на силата", glyph: "ᛏ", desc: (l) => `+${6 * l}% щети` },
   zhivot: { name: "Руна на живота", glyph: "ᛒ", desc: (l) => `+${10 * l}% живот` },
   barzina: { name: "Руна на вятъра", glyph: "ᚱ", desc: (l) => `+${4 * l}% бързина` },
-  vreme: { name: "Руна на времето", glyph: "ᛃ", desc: (l) => `оръжията с ${4 * l}% по-бързо` },
-  kasmet: { name: "Руна на късмета", glyph: "ᚷ", desc: (l) => `+${6 * l}% късмет` },
-  magnit: { name: "Руна на привличането", glyph: "ᛟ", desc: (l) => `+${15 * l}% събиране` },
+  vreme: { name: "Руна на времето", glyph: "ᛃ", desc: (l) => `⚡ оръжията стрелят ${4 * l}% по-често` },
+  kasmet: { name: "Руна на късмета", glyph: "ᚷ", desc: (l) => `+${6 * l}% късмет (критични удари, по-добри сандъци)` },
+  magnit: { name: "Руна на привличането", glyph: "ᛟ", desc: (l) => `+${15 * l}% обхват за вдигане` },
   opit: { name: "Руна на мъдростта", glyph: "ᚨ", desc: (l) => `+${5 * l}% опит` },
   zlato: { name: "Руна на златото", glyph: "ᚠ", desc: (l) => `+${10 * l}% злато` },
   perun: { name: "Перунова руна", glyph: "⚡", desc: (l) => `започваш с дар от Перун (ниво ${l})` },
@@ -1157,18 +1174,18 @@ export const CURSE_TEXT: Record<SurvCurseId, { name: string; icon: string; desc:
 /* ───────────── the gold shop ───────────── */
 
 export const META_TEXT: Record<SurvMetaKey, { name: string; icon: string; per: string }> = {
-  might: { name: "Сила", icon: "💪", per: "+5% щети" },
-  health: { name: "Здраве", icon: "❤️", per: "+10% живот" },
-  armor: { name: "Броня", icon: "🛡️", per: "+1 броня" },
-  regen: { name: "Възстановяване", icon: "💚", per: "+0.2 живот/с" },
-  speed: { name: "Бързина", icon: "👟", per: "+5% бързина" },
-  magnet: { name: "Магнит", icon: "🧲", per: "+20% събиране" },
-  wisdom: { name: "Мъдрост", icon: "📖", per: "+5% опит" },
-  luck: { name: "Късмет", icon: "🍀", per: "+10% късмет" },
-  haste: { name: "Сръчност", icon: "⚡", per: "−3% презареждане" },
-  revival: { name: "Второ раждане", icon: "🕯️", per: "веднъж ставаш след смърт" },
-  reroll: { name: "Пак!", icon: "🎲", per: "+1 ново теглене на картите" },
-  greed: { name: "Алчност", icon: "🪙", per: "+10% злато" },
+  might: { name: "Сила", icon: "💪", per: "+5% щети на ниво (оръжия и умение)" },
+  health: { name: "Здраве", icon: "❤️", per: "+10% максимален живот на ниво" },
+  armor: { name: "Броня", icon: "🛡️", per: "+1 броня на ниво (всеки удар по теб е с 1 по-слаб)" },
+  regen: { name: "Възстановяване", icon: "💚", per: "+0.2 живот в секунда на ниво" },
+  speed: { name: "Бързина", icon: "👟", per: "+5% бързина на движение на ниво" },
+  magnet: { name: "Магнит", icon: "🧲", per: "+20% обхват за вдигане на кристали и злато на ниво" },
+  wisdom: { name: "Мъдрост", icon: "📖", per: "+5% опит на ниво" },
+  luck: { name: "Късмет", icon: "🍀", per: "+10% късмет на ниво (критични удари, по-добри сандъци и предмети)" },
+  haste: { name: "Сръчност", icon: "⚡", per: "⚡ оръжията стрелят 3% по-често на ниво (не е умението на героя)" },
+  revival: { name: "Второ раждане", icon: "🕯️", per: "веднъж на игра ставаш след смърт" },
+  reroll: { name: "Пак!", icon: "🎲", per: "+1 ново теглене на картите за ниво (🎲)" },
+  greed: { name: "Алчност", icon: "🪙", per: "+10% злато в края на играта на ниво" },
 };
 
 /** 🎨 skins: a palette for the clothes, or a tint over the whole hero */

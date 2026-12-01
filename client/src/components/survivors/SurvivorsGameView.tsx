@@ -54,7 +54,7 @@ import { survMusic } from "../blocks/music";
 import { DIFF_MECHANICS, HORDE_FROM, PET_TEXT, hordeOver } from "./content";
 import { MYTHIC_FLAVOUR } from "./content";
 import { DIFF_NAMES, GEAR_STAT_TEXT, ITEM_FLAVOUR, ITEM_TEXT, KIND_TEXT, RARITY, SLOT_ICON, SLOT_TEXT, diffText } from "./content";
-import { COMBO_SHORT, BOSS_ULT, BOSS_TOTEMS, ULT_DESC, weaponStats, type WeaponId as WId } from "./content";
+import { COMBO_SHORT, BOSS_ULT, BOSS_TOTEMS, ULT_DESC, weaponStats, WEAPON_RANGE, RANGE_TEXT, type WeaponId as WId } from "./content";
 
 /** ⚔️ a weapon's damage for the cards / tooltips: "18 → 28 щети на удар · ×2" (before the hero's bonuses) */
 function dmgLine(id: WId, lvl: number, only = false) {
@@ -1607,11 +1607,13 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                   {sel.title} {sel.name}
                 </b>
                 <div>
-                  <img className="sv-wicon" src={weaponIcon(sel.weapon)} alt="" /> {WEAPONS[sel.weapon].name} — {WEAPONS[sel.weapon].desc}
+                  <img className="sv-wicon" src={weaponIcon(sel.weapon)} alt="" /> <b>Оръжие:</b> {WEAPONS[sel.weapon].name} — {WEAPONS[sel.weapon].desc} <span className="sv-dim">({dmgLine(sel.weapon, 1, true)})</span>
                 </div>
-                <div>✨ {sel.bonus}</div>
                 <div>
-                  🎯 <b>{sel.skill.name}</b> (Q/E, {sel.skill.cd} с): {sel.skill.desc}
+                  ✨ <b>Бонус:</b> {sel.bonus}
+                </div>
+                <div>
+                  🔮 <b>Умение — {sel.skill.name}</b> (бутон Q или E, зарежда се {sel.skill.cd} с): {sel.skill.desc}
                 </div>
               </div>
             </div>
@@ -2494,7 +2496,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                   <div key={w.id} className={`sv-slot ${w.evo ? "evo" : ""}`} data-tip={w.evo ? `🌟 ${WEAPONS[w.id].evo.name}
 ${WEAPONS[w.id].evo.desc}` : `${WEAPONS[w.id].name} — ниво ${w.lvl}/8
 ${WEAPONS[w.id].desc}
-${dmgLine(w.id, w.lvl, true)}
+${dmgLine(w.id, w.lvl, true)} · ${RANGE_TEXT[WEAPON_RANGE[w.id]]}
 🌟 на ниво 8 + ${PASSIVES[WEAPONS[w.id].evo.passive].name}${me_.passives[WEAPONS[w.id].evo.passive] ? " ✔" : " ✘"} → ${WEAPONS[w.id].evo.name}${combosOf(w.id).map((c) => { const C = COMBOS[c]; const other = C.a === w.id ? C.b : C.a; return `
 🔗 4 + ${WEAPONS[other].name} 4${me_.weapons.some((x) => x.id === other) ? " ✔" : ""} → ${C.name} · ${COMBO_SHORT[c] ?? ""}`; }).join("")}`}>
                     <img src={weaponIcon(w.id)} alt="" />
@@ -2506,7 +2508,8 @@ ${dmgLine(w.id, w.lvl, true)}
                 {me_ &&
                   (Object.entries(me_.passives) as [PassiveId, number][]).map(([id, l]) => (
                     <div key={id} className="sv-slot small" data-tip={`${PASSIVES[id].name} — ниво ${l}/${PASSIVES[id].max}
-${PASSIVES[id].desc} (на ниво)${WEAPON_IDS.filter((wid) => WEAPONS[wid].evo.passive === id).map((wid) => `
+${PASSIVES[id].desc}
+(всяко ниво дава толкова — сега ×${l})${WEAPON_IDS.filter((wid) => WEAPONS[wid].evo.passive === id).map((wid) => `
 🌟 + ${WEAPONS[wid].name} 8${me_.weapons.some((x) => x.id === wid) ? " ✔" : ""} → ${WEAPONS[wid].evo.name}`).join("")}`}>
                       <i>{pIcon(id)}</i>
                       <span>{l}</span>
@@ -2677,7 +2680,8 @@ ${PASSIVES[id].desc} (на ниво)${WEAPON_IDS.filter((wid) => WEAPONS[wid].ev
                 <span>💨</span>
                 {me_.dashCd > 0 && <i style={{ height: `${(me_.dashCd / 2.2) * 100}%` }} />}
               </button>
-              <button className={`sv-ability big ${me_.skillCd <= 0 ? "ready" : ""}`} onClick={() => inputRef.current.skill++} onPointerDown={(e) => e.stopPropagation()} title={`${HEROES[me_.hero].skill.name} (Q/E)`}>
+              <button className={`sv-ability big ${me_.skillCd <= 0 ? "ready" : ""}`} onClick={() => inputRef.current.skill++} onPointerDown={(e) => e.stopPropagation()} title={`🔮 ${HEROES[me_.hero].skill.name} (Q/E) — зарежда се ${HEROES[me_.hero].skill.cd} с
+${HEROES[me_.hero].skill.desc}`}>
                 <span>✨</span>
                 <small>{HEROES[me_.hero].skill.name}</small>
                 {me_.skillCd <= 0 && <em className="sv-key">Q</em>}
@@ -2761,7 +2765,7 @@ ${PASSIVES[id].desc} (на ниво)${WEAPON_IDS.filter((wid) => WEAPONS[wid].ev
                           ? WEAPONS[o.id].desc
                           : weaponUpText(o.id, o.lvl)
                         : o.kind === "passive"
-                          ? PASSIVES[o.id].desc
+                          ? `${PASSIVES[o.id].desc} (за всяко ниво, до ${PASSIVES[o.id].max})`
                           : o.kind === "temper"
                             ? `${TEMPERS[o.id].desc} (безкрайно, всяка следваща малко по-слаба)`
                             : o.kind === "gold"
@@ -2773,6 +2777,7 @@ ${PASSIVES[id].desc} (на ниво)${WEAPON_IDS.filter((wid) => WEAPONS[wid].ev
                 {o.kind === "weapon" && (
                   <div className="sv-card-dmg" title="без бонусите на героя (сила, предмети, дарове)">
                     {dmgLine(o.id, o.lvl)}
+                    <small className={`sv-range ${WEAPON_RANGE[o.id]}`}>{RANGE_TEXT[WEAPON_RANGE[o.id]]}</small>
                   </div>
                 )}
                 {/* one short line each: what + what (levels) → what you get · what it does */}
