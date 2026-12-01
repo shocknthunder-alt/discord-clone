@@ -2232,6 +2232,26 @@ const ENEMY_DRAW0: Record<Exclude<EnemyId, "altar" | "velikan" | "gorskicar" | "
       }
     },
   },
+  totem: {
+    // 🗿 a carved wooden pole with three faces and a glowing eye on top
+    w: 50,
+    h: 92,
+    draw: (c) => {
+      ell(c, 0, 40, 18, 5, "rgba(0,0,0,0.3)");
+      rr(c, -12, -34, 24, 76, 5, "#7a5230", OUT, 2);
+      rr(c, -12, -34, 9, 76, 4, "rgba(0,0,0,0.18)");
+      for (const y of [-20, 2, 24]) {
+        line(c, [-12, y + 9, 12, y + 9], "rgba(30,18,8,0.7)", 1.5);
+        ell(c, -5, y - 2, 3, 2.2, "#1b120c");
+        ell(c, 5, y - 2, 3, 2.2, "#1b120c");
+        line(c, [-5, y + 4, 5, y + 4], "#1b120c", 2);
+      }
+      poly(c, [-18, -34, 18, -34, 10, -44, -10, -44], "#9a6a3a", OUT, 1.8);
+      ell(c, 0, -46, 7, 7, "#7affd2", OUT, 1.5);
+      ell(c, 0, -46, 3, 3, "#ffffff");
+      for (const s of [-1, 1]) poly(c, [s * 12, -28, s * 22, -40, s * 20, -24], "#c9a53a", OUT, 1.2);
+    },
+  },
   ghostking: {
     w: 90,
     h: 110,

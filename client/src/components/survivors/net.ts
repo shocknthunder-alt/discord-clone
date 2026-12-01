@@ -55,7 +55,7 @@ export interface Snapshot {
   tasksDone: number;
   bestStreak: number;
   bossTypes: string[];
-  boss: { type: string; hp: number; max: number } | null;
+  boss: { type: string; hp: number; max: number; phase?: number } | null;
   choosing: boolean;
   /** uids still picking */
   waiting: string[];
@@ -77,7 +77,9 @@ interface Wire {
   m: number[];
   pl: unknown[];
   h: number[]; // level xp xpNext kills gold bosses wave waveT breakT waveLeft waveTotal streak
-  b: [string, number, number] | null;
+  b: [string, number, number, number?] | null;
+  /** 💀 (2026-12-01, optional) arena x y r (r 0 = none), dark ×100, fog ×100, then casts as x y p×100 i×100 */
+  u?: number[];
   c: [number, string[]];
   bl: string | null;
   tk?: [string, number, number, number] | null;
@@ -189,7 +191,7 @@ export function encodeSnapshot(w: World, fx: Fx[], withGems: boolean): Wire {
     m,
     pl,
     h: [w.level, Math.round(w.xp * 10) / 10, w.xpNext, w.kills, w.gold, w.bosses, w.wave, Math.round(w.waveT * 10) / 10, Math.round(w.breakT * 10) / 10, w.waveLeft, w.waveTotal, w.streak],
-    b: w.boss && !w.boss.dead ? [w.boss.type, Math.max(0, Math.round(w.boss.hp)), Math.round(w.boss.maxHp)] : null,
+    b: w.boss && !w.boss.dead ? [w.boss.type, Math.max(0, Math.round(w.boss.hp)), Math.round(w.boss.maxHp), w.boss.phase] : null,
     c: [w.choosing ? 1 : 0, w.choosing ? w.players.filter((x) => !x.gone && !w.picked.has(x.uid)).map((x) => x.uid) : []],
     bl: w.blessing?.id ?? null,
     tk: w.task ? [w.task.text, Math.floor(w.task.progress), w.task.target, w.task.state] : null,
@@ -197,6 +199,9 @@ export function encodeSnapshot(w: World, fx: Fx[], withGems: boolean): Wire {
     ac: [w.tasksDone, Math.max(w.bestStreak, w.streak), [...w.bossTypes]],
     ...(w.mission ? { ms: [w.altarsLeft, w.missionView!.total, w.missionView!.phase, Math.round(w.missionView!.tLeft), w.won ? 1 : 0] as [number, number, number, number, number] } : {}),
     o: w.over ? 1 : 0,
+    ...(w.arena || w.darkT > 0 || w.fogT > 0 || w.casts.length
+      ? { u: [w.arena ? Math.round(w.arena.x - ox) : 0, w.arena ? Math.round(w.arena.y - oy) : 0, w.arena ? Math.round(w.arena.r) : 0, Math.round(w.dark * 100), Math.round(w.fog * 100), ...w.casts.flatMap((k) => [Math.round(k.x - ox), Math.round(k.y - oy), Math.round(k.p * 100), Math.round(k.i * 100)])] }
+      : {}),
     fx: outFx,
   };
 }
@@ -288,7 +293,18 @@ export function decodeSnapshot(raw: unknown, prevGems: RGem[]): Snapshot | null 
   });
   const [level, xp, xpNext, kills, gold, bosses, wave, waveT, breakT, waveLeft, waveTotal, streak] = w.h;
   return {
-    view: { t: w.t, players, enemies, projs, gems, marks },
+    view: {
+      t: w.t,
+      players,
+      enemies,
+      projs,
+      gems,
+      marks,
+      arena: w.u && w.u[2] ? { x: w.u[0]! + ox, y: w.u[1]! + oy, r: w.u[2] } : null,
+      dark: w.u ? (w.u[3] ?? 0) / 100 : 0,
+      fog: w.u ? (w.u[4] ?? 0) / 100 : 0,
+      casts: w.u ? Array.from({ length: Math.floor((w.u.length - 5) / 4) }, (_, i) => ({ x: w.u![5 + i * 4]! + ox, y: w.u![6 + i * 4]! + oy, p: w.u![7 + i * 4]! / 100, i: w.u![8 + i * 4]! / 100 })) : [],
+    },
     level: level!,
     xp: xp!,
     xpNext: xpNext!,
@@ -306,7 +322,7 @@ export function decodeSnapshot(raw: unknown, prevGems: RGem[]): Snapshot | null 
     tasksDone: w.ac?.[0] ?? 0,
     bestStreak: w.ac?.[1] ?? 0,
     bossTypes: w.ac?.[2] ?? [],
-    boss: w.b ? { type: w.b[0], hp: w.b[1], max: w.b[2] } : null,
+    boss: w.b ? { type: w.b[0], hp: w.b[1], max: w.b[2], phase: w.b[3] ?? 1 } : null,
     choosing: w.c?.[0] === 1,
     waiting: w.c?.[1] ?? [],
     blessing: w.bl,

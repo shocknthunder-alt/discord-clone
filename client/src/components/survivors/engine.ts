@@ -40,6 +40,8 @@ import {
   WAVE_THEMES,
   type TaskKind,
   BOSS_SPELLS,
+  BOSS_ULT,
+  BOSS_TOTEMS,
   type BossMove,
   ENEMIES,
   ENEMY_IDS,
@@ -143,6 +145,11 @@ export interface RView {
   projs: RProj[];
   gems: RGem[];
   marks: RMark[];
+  /** 💀 boss fights v2: the arena ring, the darkness / poison fog (0..1), the interruptible casts */
+  arena?: { x: number; y: number; r: number } | null;
+  dark?: number;
+  fog?: number;
+  casts?: { x: number; y: number; p: number; i: number }[];
 }
 
 /** projectile kinds (small ints: they go over the network) */
@@ -207,6 +214,25 @@ const BOSS_SHOT: Partial<Record<EnemyId, number>> = {
 };
 /** enemy projectiles that stay where they are and hurt everyone standing in them */
 const ZONES = new Set<number>([PK.poison, PK.tornado, PK.mustache]);
+/** 💀 boss fights v2: the arena, the interrupt (share of max hp to deal during a cast), the hit cap, the gap
+ *  between two spells, when a long fight makes it cast faster */
+const ARENA_R = 760;
+const INTERRUPT = 0.06;
+const BOSS_HIT_CAP = 0.35;
+const SPELL_GAP = 1.5;
+const TIME_RAGE = 90;
+/** a hit from any boss (its name is in the source) */
+const BOSS_SRC = new RegExp(
+  Object.values(ENEMIES)
+    .filter((d) => d.boss)
+    .map((d) => d.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|"),
+);
+/** how long each spell's danger stays on the ground (at most two at once) */
+const HAZ: Record<BossMove, number> = {
+  leap: 1.3, firering: 3, meteors: 2.2, shield: 0, summon: 0, nova: 1.4, spiral: 3, blink: 1.2, wall: 5, acid: 2.6,
+  barrage: 2, dash3: 4, pull: 2.6, root: 1.2, drain: 0, trail: 4, clones: 0, quake: 2.4, mustache: 4.5, mark: 3.2, share: 3.2,
+};
 /** Крали Марко's mustache: how far the two halves reach, how long it spins up (no harm yet) */
 const MUSTACHE_R = 125;
 const MUSTACHE_WIND = 0.7;
@@ -220,7 +246,7 @@ export const GK = { blue: 0, green: 1, red: 2, coin: 3, food: 4, magnet: 5, ches
 /** 🎒 an item pickup is k = GK.item + rarity (10..13) */
 export const isItemGem = (k: number) => k >= GK.item && k <= GK.item + 4;
 /** map marks */
-export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8 } as const;
+export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12 } as const;
 
 export type { BossMove };
 
@@ -406,6 +432,40 @@ export interface Enemy extends REnemy {
   shieldT: number;
   moves: BossMove[];
   pending: { move: BossMove; t: number; x: number; y: number } | null;
+  /** 💀 boss fights v2: phase 1..3, invulnerable (phase change), dizzy (takes ×2), seconds in the fight */
+  phase: number;
+  invT: number;
+  dizzyT: number;
+  fightT: number;
+  /** the third phase's big move: next one in, the running one */
+  ultT: number;
+  ult: Ult | null;
+  /** when its hazards end (at most 2 at once), and when it last cast */
+  hz: number[];
+  lastCast: number;
+  /** when it last touched a player / when its charge began (a miss = dizzy) */
+  hitT: number;
+  chargeT0: number;
+  /** a totem / a mimic decoy: whose (boss id) */
+  totemOf: number;
+  decoyOf: number;
+  /** co-op moves: the mark on a player / the shared circle */
+  coop: { k: "mark" | "share"; t: number; pi: number; x: number; y: number; m: Mark } | null;
+}
+
+/** a boss's third-phase move: cast (an interruptible bar), then it runs for t seconds */
+export interface Ult {
+  k: "sweep" | "dark" | "safe" | "decoy" | "rockfall" | "bullethell" | "stampede";
+  cast: number;
+  castMax: number;
+  castDmg: number;
+  t: number;
+  s: number;
+  n: number;
+  a: number;
+  /** safe circles (x, y, …), the burst timer */
+  pts: number[];
+  b: number;
 }
 
 export interface Proj extends RProj {
@@ -615,6 +675,26 @@ export class World {
   private streakT = 0;
 
   boss: Enemy | null = null;
+  /** 💀 the boss arena (a ring of stones you can't leave while a boss lives), the darkness / poison fog of an ult */
+  arena: { x: number; y: number; r: number } | null = null;
+  darkT = 0;
+  fogT = 0;
+  /** the bosses' interruptible casts, for the bars over their heads */
+  get casts(): { x: number; y: number; p: number; i: number }[] {
+    const out: { x: number; y: number; p: number; i: number }[] = [];
+    for (const e of this.enemies) {
+      const u = e.ult;
+      if (!e.boss || e.dead || !u || u.cast <= 0) continue;
+      out.push({ x: e.x, y: e.y - ENEMIES[e.type].r - 52, p: 1 - u.cast / u.castMax, i: Math.min(1, u.castDmg / (e.maxHp * INTERRUPT)) });
+    }
+    return out;
+  }
+  get dark() {
+    return Math.min(1, this.darkT * 2);
+  }
+  get fog() {
+    return Math.min(1, this.fogT * 2);
+  }
   /** 🎯 this wave's task, and how many were done */
   task: Task | null = null;
   tasksDone = 0;
@@ -900,9 +980,45 @@ export class World {
     const w = this.w;
     return 1.3 * (1 + w * 0.27 + w * w * 0.019) * (1 + 0.5 * (this.pf - 1)) * (this.curses.has("evileye") ? 1.5 : 1) * this.mapDef.hpMul * this.giftHp() * this.diffHp() * this.hordeHp() * this.bossGrow() * this.bossGrow();
   }
-  /** 💀 each boss beaten: the hordes +5% hp (+3% damage) — bosses come every 3rd wave (was 5th with +8% / +5%) */
+  /** 💀 each boss beaten: the hordes +3% hp (+2% damage) — bosses come every 2nd wave (was 5th with +8% / +5%) */
   private bossGrow() {
-    return 1 + 0.05 * this.bosses;
+    return 1 + 0.03 * this.bosses;
+  }
+  /** 💀 boss fights v2: bosses +30% hp, +5% more a difficulty level */
+  private bossHpX() {
+    return 1.3 * (1 + 0.05 * this.diff);
+  }
+  /** a ring of stones round the players while a boss lives */
+  private openArena(x?: number, y?: number) {
+    const ps = this.alive.length ? this.alive : this.players.filter((p) => !p.gone);
+    if (!ps.length) return;
+    const cx = x ?? ps.reduce((s, p) => s + p.x, 0) / ps.length;
+    const cy = y ?? ps.reduce((s, p) => s + p.y, 0) / ps.length;
+    this.arena = { x: cx, y: cy, r: ARENA_R };
+    this.fx.push([FX.text, Math.round(cx), Math.round(cy - 120), "🪨 Арената се затваря!", "#ffcf6a"]);
+  }
+  private stepArena(dt: number) {
+    this.darkT = Math.max(0, this.darkT - dt);
+    this.fogT = Math.max(0, this.fogT - dt);
+    const A = this.arena;
+    if (!A) return;
+    if (!this.enemies.some((e) => e.boss && !e.dead && e.type !== "altar")) {
+      this.arena = null;
+      this.darkT = 0;
+      this.fogT = 0;
+      return;
+    }
+    const keep = (o: { x: number; y: number }, r: number) => {
+      const dx = o.x - A.x;
+      const dy = o.y - A.y;
+      const d = Math.hypot(dx, dy);
+      if (d > A.r - r) {
+        o.x = A.x + (dx / d) * (A.r - r);
+        o.y = A.y + (dy / d) * (A.r - r);
+      }
+    };
+    for (const p of this.players) if (!p.gone && !p.dead) keep(p, PLAYER_R + 4);
+    for (const e of this.enemies) if (e.boss && !e.dead) keep(e, ENEMIES[e.type].r * 0.6);
   }
   /** 🔥 after level 25: +4% hp a level (+2.5% damage, see dmgMul) */
   private hordeHp() {
@@ -923,7 +1039,7 @@ export class World {
     return (1 + 0.05 * lv) * (1 + 0.005 * gear);
   }
   private dmgMul() {
-    return 1.2 * (1 + this.w * 0.13) * this.mapDef.dmgMul * (1 + 0.15 * this.diff) * (1 + 0.025 * hordeOver(this.level)) * (1 + 0.03 * this.bosses);
+    return 1.2 * (1 + this.w * 0.13) * this.mapDef.dmgMul * (1 + 0.15 * this.diff) * (1 + 0.025 * hordeOver(this.level)) * (1 + 0.02 * this.bosses);
   }
   private speedMul() {
     return (1.08 + Math.min(0.55, this.w * 0.022)) * (this.curses.has("wolves") ? 1.25 : 1) * (1 + 0.025 * this.diff);
@@ -992,6 +1108,19 @@ export class World {
       shieldT: 0,
       moves: [],
       pending: null,
+      phase: 1,
+      invT: 0,
+      dizzyT: 0,
+      fightT: 0,
+      ultT: 0,
+      ult: null,
+      hz: [],
+      lastCast: -99,
+      hitT: -99,
+      chargeT0: 0,
+      totemOf: -1,
+      decoyOf: -1,
+      coop: null,
     };
     if (e.boss) {
       // two extra moves, fixed per kind of boss (so you can learn them)
@@ -1055,10 +1184,11 @@ export class World {
         const type = this.nextBossType();
         const [x, y] = this.spawnPoint(undefined, 600);
         const hp = 1.9 * ENEMIES[type].hp * (1 + 0.13 * w) * this.mapDef.hpMul * this.giftHp() * this.diffHp() * this.hordeHp() * (1 + 0.6 * this.bossCycle) * (1 + 0.7 * (this.pf - 1)) * (this.curses.has("evileye") ? 1.3 : 1) * (count > 1 ? 0.8 : 1);
-        const b = this.spawn(type, x, y, { boss: true, hp });
+        const b = this.spawn(type, x, y, { boss: true, hp: hp * this.bossHpX() });
         this.waveBosses.push(b);
         this.boss = b;
       }
+      this.openArena();
       const dark = this.bossCycle > 0 ? "Тъмен " : "";
       this.fx.push([FX.banner, `⚠️ Вълна ${w}: ${this.waveBosses.map((b) => dark + ENEMIES[b.type].name).join(" и ")}!`, 1]);
       this.fx.push([FX.wave, w, 1]);
@@ -1317,7 +1447,20 @@ export class World {
       this.fx.push([FX.banner, "🗿 Пазителите на капището се събуждат!", 0]);
     }
     if (e.affix >= 0 && AFFIXES[e.affix] === "armored") d *= 0.5;
+    if (e.boss && e.invT > 0) return;
+    if (e.dizzyT > 0) d *= 2;
     if (e.shieldT > 0) d *= 0.2;
+    if (e.boss && e.ult) {
+      const u = e.ult;
+      if (u.cast > 0) {
+        u.castDmg += d;
+        if (u.castDmg >= e.maxHp * INTERRUPT) this.interrupt(e);
+      } else if (u.k === "decoy" && u.n === 0) {
+        // 📦 found the real one
+        u.castDmg += d;
+        if (u.castDmg >= e.maxHp * 0.03) this.decoyFound(e);
+      }
+    }
     if (this.shatterT > 0 && e.frozenT > 0) d *= 2;
     if (p) {
       p.dmgBy[wi] = (p.dmgBy[wi] ?? 0) + Math.min(d, Math.max(0, e.hp));
@@ -1631,6 +1774,17 @@ export class World {
   }
 
   private kill(e: Enemy, p: Player | null) {
+    if (e.decoyOf >= 0) {
+      e.dead = true;
+      this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), 80, 5]);
+      this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - 40), "📦 Фалшив!", "#ff8a6a"]);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        this.enemyShot({ x: e.x, y: e.y, type: "mimic" }, Math.cos(a), Math.sin(a), 180, PK.eball, 12);
+      }
+      for (let i = 0; i < 5; i++) this.spawn("rat", e.x + rand(-40, 40), e.y + rand(-40, 40));
+      return;
+    }
     if (e.boss && this.diff >= 9 && !(e.mechF & 2) && e !== this.finalBoss && e.type !== "altar") {
       e.mechF |= 2;
       e.dead = false;
@@ -1718,7 +1872,7 @@ export class World {
       this.bossLoot(e);
       this.gems.push({ x: e.x - 30, y: e.y + 10, k: GK.food, v: 0, mag: false, sp: 0 });
       this.dropGem(e.x + 20, e.y, e.xp);
-      if (Math.random() < 0.5 + 0.04 * this.diff + 0.02 * hordeOver(this.level)) this.dropItem(e.x + 30, e.y + 30, p);
+      if (Math.random() < 0.35 + 0.04 * this.diff + 0.02 * hordeOver(this.level)) this.dropItem(e.x + 30, e.y + 30, p);
       if (e.type === "mimic") {
         // 📦 the mimic's belly: chests, items and gold
         for (let i = 0; i < 3; i++) this.gems.push({ x: e.x + rand(-70, 70), y: e.y + rand(-70, 70), k: GK.chest, v: 0, mag: false, sp: 0 });
@@ -1843,7 +1997,8 @@ export class World {
     // it rises a bit away from the portal (you stand in the portal — it used to land right on you and hit at once),
     // and takes 2.5 s to get up: no touching, no spells
     const ang = Math.random() * Math.PI * 2;
-    const b = this.spawn(type, x + Math.cos(ang) * 420, y + Math.sin(ang) * 420, { boss: true, hp });
+    const b = this.spawn(type, x + Math.cos(ang) * 420, y + Math.sin(ang) * 420, { boss: true, hp: hp * this.bossHpX() });
+    this.openArena(x, y);
     b.stunT = 2.5;
     b.exT = 5;
     b.ai = 3.5;
@@ -1899,6 +2054,7 @@ export class World {
     }
     let d = Math.max(1, dmg - p.st.armor);
     if (p.skillT > 0 && (p.hero === "strahil" || p.hero === "mitko")) d *= 0.5;
+    if (BOSS_SRC.test(src)) d = Math.min(d, p.maxHp * BOSS_HIT_CAP);
     if (p.gifts.perun_storm && p.gT.storm <= 0) {
       p.gT.storm = 1.2;
       this.strike(p, p.x, p.y, 320, 3 + p.gifts.perun_storm, (20 + 15 * p.gifts.perun_storm) * p.st.might);
@@ -2055,6 +2211,7 @@ export class World {
     this.stepProjs(dt);
     this.stepGems(dt);
     this.stepMarks(dt);
+    this.stepArena(dt);
 
     if (this.enemies.some((e) => e.dead)) this.enemies = this.enemies.filter((e) => !e.dead);
     if (this.projs.some((q) => q.dead)) this.projs = this.projs.filter((q) => !q.dead);
@@ -2411,6 +2568,11 @@ export class World {
       }
       e.frozenT = Math.max(0, e.frozenT - dt);
       e.stunT = Math.max(0, e.stunT - dt);
+      if (e.boss) {
+        e.dizzyT = Math.max(0, e.dizzyT - dt);
+        e.invT = Math.max(0, e.invT - dt);
+        if (e.invT > 0) e.shield = true;
+      }
       e.ccRes = Math.max(0, e.ccRes - dt * 0.22);
       e.slowT = Math.max(0, e.slowT - dt);
       if (e.chronoT > 0 && (e.chronoT -= dt) <= 0) e.chronoK = 0;
@@ -2561,6 +2723,7 @@ export class World {
       if (p.dead || p.gone) continue;
       const rr = e.r + PLAYER_R - 4;
       if (dist2(p.x, p.y, e.x, e.y) < rr * rr) {
+        e.hitT = this.t;
         this.hurtPlayer(p, e.dmg, this.nameOf(e));
       }
     }
@@ -2596,10 +2759,387 @@ export class World {
   }
 
   /** the boss's two extra moves + rage under half health; true = busy (skip its normal attacks this frame) */
+  /* ───────── 💀 boss fights v2 (2026-12-01) ───────── */
+
+  /** a warning time: shorter on higher difficulties, never under 0.6 s */
+  private tele(t: number) {
+    return Math.max(0.6, t * (1 - 0.03 * this.diff));
+  }
+
+  /** it missed (a charge / leap that hit nobody): stands dazed and takes double damage */
+  private dizzy(e: Enemy, t: number) {
+    if (e.invT > 0 || e.dead) return;
+    e.stunT = Math.max(e.stunT, t);
+    e.dizzyT = Math.max(e.dizzyT, t);
+    this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - ENEMIES[e.type].r - 30), "😵 Замаян! ×2 щети", "#ffe27a"]);
+  }
+
+  /** a roar: 2 s untouchable, the ground is cleared, it learns more */
+  private nextPhase(e: Enemy, ph: number) {
+    e.phase = ph;
+    e.invT = 2;
+    e.pending = null;
+    e.hz = [];
+    this.clearHazards();
+    this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), 160, 7]);
+    const name = ENEMIES[e.type].name;
+    if (ph === 2) {
+      const own = (BOSS_SPELLS[e.type] ?? []).map((m) => m[0]);
+      const next = own.find((m) => !e.moves.includes(m));
+      if (next) e.moves.push(next);
+      this.fx.push([FX.banner, `⚠️ ${name} — фаза 2!`, 1]);
+      if (BOSS_TOTEMS.has(e.type)) {
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2 + Math.random();
+          const t = this.spawn("totem", e.x + Math.cos(a) * 260, e.y + Math.sin(a) * 260, { hp: e.maxHp * 0.035 });
+          t.totemOf = e.id;
+          t.stay = true;
+          t.speed = 0;
+          t.dmg = 0;
+        }
+        this.fx.push([FX.banner, "🗿 Тотемите го пазят — счупи ги!", 0]);
+      }
+    } else {
+      e.rage = true;
+      e.speed *= 1.35;
+      e.ultT = 2.3;
+      const u = BOSS_ULT[e.type];
+      this.fx.push([FX.banner, `😡 ${name} побесня — фаза 3${u ? `: ${u.name}` : ""}!`, 1]);
+    }
+  }
+
+  /** the bosses' dangers on the ground go away (a phase change) */
+  private clearHazards() {
+    const kinds = new Set<number>([MK.hail, MK.acid, MK.leap, MK.nova, MK.charge, MK.lane, MK.safe, MK.target, MK.share, MK.tongue]);
+    this.marks = this.marks.filter((m) => !kinds.has(m.kind));
+    for (const q of this.projs) if (q.enemy && !q.follow) q.dead = true;
+    for (const e of this.enemies) e.coop = null;
+  }
+
+  private startUlt(e: Enemy) {
+    const def = BOSS_ULT[e.type] ?? { k: "bullethell" as const, name: "💥" };
+    const castMax = Math.max(1.6, 2.5 - 0.08 * this.diff);
+    e.ult = { k: def.k, cast: castMax, castMax, castDmg: 0, t: 0, s: 0, n: 0, a: Math.random() * Math.PI * 2, pts: [], b: 0 };
+    this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - ENEMIES[e.type].r - 70), `🔮 ${def.name} — прекъсни го!`, "#c8a8ff"]);
+  }
+
+  /** you hit it hard enough during the cast: the big move fails */
+  private interrupt(e: Enemy) {
+    e.ult = null;
+    e.ultT = 16;
+    e.stunT = Math.max(e.stunT, 2.5);
+    e.dizzyT = 2.5;
+    this.fx.push([FX.banner, `💥 Прекъсна магията на ${ENEMIES[e.type].name}!`, 2]);
+    this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), 140, 2]);
+  }
+
+  /** 📦 the real mimic got hit: the fakes vanish, it's dazed */
+  private decoyFound(e: Enemy) {
+    const u = e.ult;
+    if (!u) return;
+    u.n = 1;
+    u.t = Math.min(u.t, 0.05);
+    for (const o of this.enemies) if (o.decoyOf === e.id && !o.dead) {
+      o.dead = true;
+      this.fx.push([FX.boom, Math.round(o.x), Math.round(o.y), 60, 5]);
+    }
+    this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - 60), "📦 Намерен!", "#ffe27a"]);
+    e.ult = null;
+    e.ultT = 20;
+    this.dizzy(e, 3);
+  }
+
+  /** the third phase's big move: true = busy (no other attacks meanwhile) */
+  private stepUlt(e: Enemy, tgt: Player, dt: number): boolean {
+    const u = e.ult!;
+    const name = `${this.nameOf(e)} — ${BOSS_ULT[e.type]?.name ?? "магия"}`;
+    const C = this.arena ?? { x: tgt.x, y: tgt.y };
+    if (u.cast > 0) {
+      u.cast -= dt;
+      if (u.cast <= 0) this.beginUlt(e, u, C);
+      return true;
+    }
+    u.t -= dt;
+    u.s -= dt;
+    switch (u.k) {
+      case "dark": {
+        // in the dark it hunts you and throws from the shadows
+        this.darkT = Math.max(this.darkT, 0.6);
+        const dx = tgt.x - e.x;
+        const dy = tgt.y - e.y;
+        const l = Math.hypot(dx, dy) || 1;
+        e.x += (dx / l) * e.speed * 1.05 * dt;
+        e.y += (dy / l) * e.speed * 1.05 * dt;
+        if (Math.abs(dx) > 0.15) e.face = dx < 0 ? -1 : 1;
+        if (u.s <= 0) {
+          u.s = 1.8;
+          const base = Math.atan2(dy, dx);
+          for (let i = 0; i < 5; i++) {
+            const a = base + (i - 2) * 0.2;
+            this.enemyShot(e, Math.cos(a), Math.sin(a), 200, PK.ebolt, 12);
+          }
+        }
+        break;
+      }
+      case "safe": {
+        // three rounds: light circles appear, the poison bursts everywhere else
+        this.fogT = Math.max(this.fogT, 0.15);
+        if (u.b > 0 && (u.b -= dt) <= 0) {
+          this.fogT = 0.6;
+          for (const p of this.alive) {
+            let safe = false;
+            for (let i = 0; i + 1 < u.pts.length; i += 2) if (dist2(p.x, p.y, u.pts[i]!, u.pts[i + 1]!) < 125 * 125) safe = true;
+            if (safe) continue;
+            this.hurtPlayer(p, e.dmg, name);
+            this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 70, 6]);
+          }
+        }
+        if (u.s <= 0 && u.n < 3) {
+          u.s = 3.3;
+          u.n++;
+          u.pts = [];
+          const T = this.tele(2.4);
+          for (let k = 0; k < 3; k++) {
+            let x = 0;
+            let y = 0;
+            for (let tries = 0; tries < 12; tries++) {
+              const a = Math.random() * Math.PI * 2;
+              const r = rand(120, 430);
+              x = C.x + Math.cos(a) * r;
+              y = C.y + Math.sin(a) * r;
+              let far = true;
+              for (let i = 0; i + 1 < u.pts.length; i += 2) if (dist2(x, y, u.pts[i]!, u.pts[i + 1]!) < 230 * 230) far = false;
+              if (far) break;
+            }
+            u.pts.push(x, y);
+            this.marks.push({ kind: MK.safe, x, y, r: 120, p: 0, t: T, a: T });
+          }
+          u.b = T;
+        }
+        if (u.n >= 3 && u.b <= 0) u.t = Math.min(u.t, 0.5);
+        break;
+      }
+      case "rockfall": {
+        // three waves of rocks over the whole arena: only a few spots stay clear
+        if (u.s <= 0 && u.n < 3) {
+          u.s = 1.8;
+          u.n++;
+          const N = 8;
+          const S = 150;
+          const T = this.tele(1.4);
+          const sx = Math.floor(Math.random() * (N - 1));
+          const sy = Math.floor(Math.random() * (N - 1));
+          const skip = new Set<number>([sx + sy * N, sx + 1 + sy * N, sx + (sy + 1) * N, sx + 1 + (sy + 1) * N]);
+          while (skip.size < 9) skip.add(Math.floor(Math.random() * N * N));
+          for (let i = 0; i < N; i++)
+            for (let j = 0; j < N; j++) {
+              if (skip.has(i + j * N)) continue;
+              const x = C.x + (i - (N - 1) / 2) * S;
+              const y = C.y + (j - (N - 1) / 2) * S;
+              this.marks.push({ kind: MK.hail, x, y, r: 92, p: 0, t: T, a: T });
+            }
+        }
+        break;
+      }
+      case "bullethell": {
+        // two spirals the other way round + a ring with a gap every 2 s
+        if (u.s <= 0) {
+          u.s = 0.14;
+          u.a += 0.21;
+          for (let k = 0; k < 3; k++) {
+            const a1 = u.a + (k * Math.PI * 2) / 3;
+            const a2 = -u.a * 0.8 + (k * Math.PI * 2) / 3 + 0.5;
+            this.enemyShot(e, Math.cos(a1), Math.sin(a1), 150, PK.ebolt, 11, 4);
+            this.enemyShot(e, Math.cos(a2), Math.sin(a2), 130, PK.ebolt, 11, 4);
+          }
+        }
+        if ((u.b -= dt) <= 0) {
+          u.b = 2;
+          const n = 18;
+          const gap = Math.floor(Math.random() * n);
+          for (let i = 0; i < n; i++) {
+            if (Math.abs(i - gap) <= 1 || Math.abs(i - gap) >= n - 1) continue;
+            const a = (i / n) * Math.PI * 2;
+            this.enemyShot(e, Math.cos(a), Math.sin(a), 165, PK.eball, 13, 4.5);
+          }
+        }
+        break;
+      }
+      case "stampede": {
+        // shadows run along red lanes across the arena (3 rounds)
+        if (u.s <= 0 && u.n < 3) {
+          u.s = 2;
+          u.n++;
+          const lanes = e.rage ? 4 : 3;
+          const T = this.tele(1.1);
+          for (let k = 0; k < lanes; k++) {
+            const a = Math.random() * Math.PI * 2;
+            const off = rand(-320, 320);
+            const ux = Math.cos(a);
+            const uy = Math.sin(a);
+            const x = C.x - ux * 800 - uy * off;
+            const y = C.y - uy * 800 + ux * off;
+            this.marks.push({ kind: MK.lane, x, y, r: 42, p: 0, t: T, a });
+          }
+        }
+        break;
+      }
+      case "decoy": {
+        // every chest (real or not) spits coins now and then
+        if (u.s <= 0) {
+          u.s = 1.7;
+          const from = [e, ...this.enemies.filter((o) => o.decoyOf === e.id && !o.dead)];
+          for (const o of from)
+            for (let i = 0; i < 8; i++) {
+              const a = (i / 8) * Math.PI * 2 + u.a;
+              this.enemyShot({ x: o.x, y: o.y, type: e.type }, Math.cos(a), Math.sin(a), 170, PK.eball, 12);
+            }
+          u.a += 0.4;
+        }
+        break;
+      }
+      case "sweep":
+        break;
+    }
+    if (u.t <= 0) {
+      e.ult = null;
+      e.ultT = 20;
+      for (const o of this.enemies) if (o.decoyOf === e.id && !o.dead) o.dead = true;
+    }
+    return true;
+  }
+
+  private beginUlt(e: Enemy, u: Ult, C: { x: number; y: number }) {
+    switch (u.k) {
+      case "sweep": {
+        // arms of shots from the boss across the whole arena, each with a gap; they turn slowly
+        u.t = 8.5;
+        const marko = e.type === "kralimarko";
+        const arms = marko ? 2 : 3;
+        const kind = marko ? PK.mustache : e.type === "hala" ? PK.tornado : e.type === "ledenvelikan" ? PK.ebolt : PK.eball;
+        const radii: number[] = [];
+        if (marko) for (let r = 125; r <= 690; r += 113) radii.push(r);
+        else for (let r = 90; r <= 690; r += 50) radii.push(r);
+        const w = (Math.random() < 0.5 ? -1 : 1) * 0.42;
+        for (let k = 0; k < arms; k++) {
+          const gap = marko ? 1 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * (radii.length - 5));
+          radii.forEach((R, i) => {
+            if (marko ? i === gap : i === gap || i === gap + 1) return;
+            this.enemyShot(e, 0, 0, 0, kind, 16, u.t);
+            const q = this.projs[this.projs.length - 1]!;
+            q.follow = e;
+            q.r = marko ? 44 : kind === PK.tornado ? 24 : 16;
+            q.d = [u.a + (k / arms) * Math.PI * 2, R, w, 1.1, 1];
+            q.a = q.d[0]!;
+          });
+        }
+        break;
+      }
+      case "dark":
+        u.t = 8;
+        this.darkT = 0.6;
+        break;
+      case "safe":
+        u.t = 11;
+        u.s = 0;
+        break;
+      case "rockfall":
+        u.t = 6;
+        u.s = 0;
+        break;
+      case "bullethell":
+        u.t = 7;
+        u.b = 1;
+        break;
+      case "stampede":
+        u.t = 6.5;
+        u.s = 0;
+        break;
+      case "decoy": {
+        // three chests round you, only one of them is it
+        u.t = 9;
+        u.s = 1.2;
+        const real = Math.floor(Math.random() * 3);
+        this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), 90, 5]);
+        for (let k = 0; k < 3; k++) {
+          const a = u.a + (k / 3) * Math.PI * 2;
+          const x = C.x + Math.cos(a) * 300;
+          const y = C.y + Math.sin(a) * 300;
+          if (k === real) {
+            e.x = x;
+            e.y = y;
+          } else {
+            const o = this.spawn("mimic", x, y, { hp: e.maxHp * 0.02 });
+            o.decoyOf = e.id;
+            o.stay = true;
+            o.speed = 0;
+            o.dmg = 0;
+            o.xp = 0;
+          }
+          this.fx.push([FX.boom, Math.round(x), Math.round(y), 70, 5]);
+        }
+        break;
+      }
+    }
+  }
+
+  /** 🎯 / 🤝 co-op moves: the mark follows its player, then bursts */
+  private stepCoop(e: Enemy, dt: number) {
+    const c = e.coop;
+    if (!c) return;
+    const p = this.players[c.pi];
+    if (c.k === "mark" && p && !p.dead) {
+      c.m.x = p.x;
+      c.m.y = p.y;
+      c.x = p.x;
+      c.y = p.y;
+    }
+    c.t -= dt;
+    if (c.t > 0) return;
+    e.coop = null;
+    const name = this.nameOf(e);
+    if (c.k === "mark") {
+      this.fx.push([FX.boom, Math.round(c.x), Math.round(c.y), 170, 7]);
+      for (const q of this.alive) {
+        if (dist2(q.x, q.y, c.x, c.y) > (170 + PLAYER_R) ** 2) continue;
+        this.hurtPlayer(q, q === p ? e.dmg * 0.3 : e.dmg * 1.3, `${name} — белег`);
+      }
+    } else {
+      this.fx.push([FX.boom, Math.round(c.x), Math.round(c.y), 150, 2]);
+      const inside = this.alive.filter((q) => dist2(q.x, q.y, c.x, c.y) < (150 + PLAYER_R) ** 2);
+      if (inside.length) for (const q of inside) this.hurtPlayer(q, (e.dmg * 2.4) / inside.length, `${name} — общ удар`);
+      else for (const q of this.alive) this.hurtPlayer(q, e.dmg * 1.2, `${name} — общ удар (никой не застана)`);
+    }
+  }
+
   private bossExtras(e: Enemy, tgt: Player, dt: number): boolean {
     e.shieldT = Math.max(0, e.shieldT - dt);
-    e.shield = e.shieldT > 0;
     const D = this.diff;
+    e.fightT += dt;
+    // 🗿 its totems stand: it takes 80% less (a beam from them now and then)
+    if (e.phase >= 2 && BOSS_TOTEMS.has(e.type)) {
+      const tot = this.enemies.filter((o) => o.totemOf === e.id && !o.dead);
+      if (tot.length) {
+        e.shieldT = Math.max(e.shieldT, 0.25);
+        if (Math.random() < dt * 3) {
+          const o = pickOne(tot);
+          this.fx.push([FX.bolt, Math.round(o.x), Math.round(o.y - 20), Math.round(e.x), Math.round(e.y - 20)]);
+        }
+      }
+    }
+    e.shield = e.shieldT > 0 || e.invT > 0;
+    this.stepCoop(e, dt);
+    if (!(e.mechF & 4) && e.fightT > TIME_RAGE) {
+      e.mechF |= 4;
+      this.fx.push([FX.banner, `⏳ ${ENEMIES[e.type].name} губи търпение — магиите идват по-често!`, 1]);
+    }
+    // 💀 phases: 2 at 66% (75% from difficulty 4), 3 at 33% (45%)
+    const th = D >= 4 ? [0.75, 0.45] : [0.66, 0.33];
+    if (e.phase === 1 && e.hp < e.maxHp * th[0]!) this.nextPhase(e, 2);
+    else if (e.phase === 2 && e.hp < e.maxHp * th[1]!) this.nextPhase(e, 3);
+    if (e.invT > 0) return true;
+    if (e.phase === 3 && !e.ult && !e.pending && (e.ultT -= dt) <= 0) this.startUlt(e);
+    if (e.ult) return this.stepUlt(e, tgt, dt);
     // ☠️ difficulty mechanics
     if (D >= 5 && (e.mechT -= dt) <= 0) {
       e.mechT = 15;
@@ -2617,12 +3157,6 @@ export class World {
       e.trailT = e.pending?.move === "trail" ? 0.3 : 0.6;
       this.enemyShot(e, 0, 0, 0, PK.poison, 8, e.pending?.move === "trail" ? 3.5 : 2.5);
     }
-    if (!e.rage && e.hp < e.maxHp * (D >= 4 ? 0.7 : 0.5)) {
-      e.rage = true;
-      e.speed *= 1.35;
-      this.fx.push([FX.banner, `😡 ${ENEMIES[e.type].name} побесня!`, 1]);
-      this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), 120, 7]);
-    }
     // a move being wound up (the warning mark is on the ground)
     if (e.pending) {
       const pm = e.pending;
@@ -2632,6 +3166,7 @@ export class World {
         pm.y -= dt;
         if ((pm.x >= 6 && pm.y <= 0) || pm.t < -1) {
           e.pending = null;
+          if (e.hitT < e.chargeT0) this.dizzy(e, 1.5);
           return false;
         }
         if (pm.y <= 0) {
@@ -2641,8 +3176,9 @@ export class World {
             const l = Math.hypot(dx, dy) || 1;
             e.tx = dx / l;
             e.ty = dy / l;
-            this.marks.push({ kind: MK.charge, x: e.x, y: e.y, r: e.r, p: 0, t: 0.45, a: Math.atan2(dy, dx) });
-            pm.y = 0.45;
+            const aim = this.tele(0.75);
+            this.marks.push({ kind: MK.charge, x: e.x, y: e.y, r: e.r, p: 0, t: aim, a: Math.atan2(dy, dx) });
+            pm.y = aim;
           } else pm.y = 0.3;
           pm.x++;
         }
@@ -2720,7 +3256,13 @@ export class World {
         e.x = pm.x;
         e.y = pm.y;
         this.fx.push([FX.boom, Math.round(pm.x), Math.round(pm.y), 110, 5]);
-        for (const p of this.alive) if (dist2(p.x, p.y, pm.x, pm.y) < (110 + PLAYER_R) ** 2) this.hurtPlayer(p, e.dmg * (this.wave <= 10 ? 1 : 1.3), `${this.nameOf(e)} — скок`);
+        let hit = false;
+        for (const p of this.alive)
+          if (dist2(p.x, p.y, pm.x, pm.y) < (110 + PLAYER_R) ** 2) {
+            hit = true;
+            this.hurtPlayer(p, e.dmg * (this.wave <= 10 ? 1 : 1.3), `${this.nameOf(e)} — скок`);
+          }
+        if (!hit) this.dizzy(e, 1.2);
       } else if (pm.move === "nova") {
         this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), 210, 3]);
         for (const p of this.alive) if (dist2(p.x, p.y, e.x, e.y) < (210 + PLAYER_R) ** 2) this.hurtPlayer(p, e.dmg * 1.5, `${this.nameOf(e)} — взрив`);
@@ -2740,10 +3282,19 @@ export class World {
     }
     e.exT -= dt;
     if (e.exT > 0) return false;
+    // never two spells too close together, never more than two dangers of its own at once
+    e.hz = e.hz.filter((h) => h > this.t);
+    if (this.t - e.lastCast < SPELL_GAP || e.hz.length >= 2) {
+      e.exT = 0.3;
+      return false;
+    }
     // the first bosses cast less often (you learn them first)
-    e.exT = ((e.rage ? 4 : 6.5) + rand(0, 1.5) + (this.wave <= 10 ? 2.5 : 0)) * (D >= 7 ? 0.5 : 1) * (D >= 10 ? 0.7 : 1);
+    e.exT = ((e.rage ? 4 : 6.5) + rand(0, 1.5) + (this.wave <= 10 ? 2.5 : 0)) * (D >= 7 ? 0.5 : 1) * (D >= 10 ? 0.7 : 1) * (e.fightT > TIME_RAGE ? 0.6 : 1);
     const spells = BOSS_SPELLS[e.type] ?? [];
-    const move = pickOne(e.moves);
+    const coop = this.alive.length >= 2 && e.phase >= 2 && !e.coop && Math.random() < 0.3;
+    const move: BossMove = coop ? pickOne(["mark", "share"] as BossMove[]) : pickOne(e.moves);
+    e.lastCast = this.t;
+    if (HAZ[move]) e.hz.push(this.t + HAZ[move]);
     const name = spells.find((m) => m[0] === move)?.[1] || DIFF_SPELL_NAMES[move] || "💥";
     this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - e.r - 24), `${name}!`, "#ff8a6a"]);
     switch (move) {
@@ -2754,8 +3305,9 @@ export class World {
         const a = Math.random() * Math.PI * 2;
         const x = tgt.x + Math.cos(a) * 200;
         const y = tgt.y + Math.sin(a) * 200;
-        e.pending = { move, t: 0.8, x, y };
-        this.marks.push({ kind: MK.leap, x, y, r: 80, p: 0, t: 0.8, a: 0.8 });
+        const T = this.tele(0.9);
+        e.pending = { move, t: T, x, y };
+        this.marks.push({ kind: MK.leap, x, y, r: 80, p: 0, t: T, a: T });
         return false;
       }
       case "wall": {
@@ -2785,14 +3337,31 @@ export class World {
           this.marks.push({ kind: MK.acid, x: tgt.x + rand(-200, 200), y: tgt.y + rand(-160, 160), r: 58, p: 0, t, a: t });
         }
         return false;
-      case "leap":
-        e.pending = { move, t: 1.1, x: tgt.x, y: tgt.y };
-        this.marks.push({ kind: MK.leap, x: tgt.x, y: tgt.y, r: 110, p: 0, t: 1.1, a: 1.1 });
+      case "leap": {
+        const T = this.tele(1.1);
+        e.pending = { move, t: T, x: tgt.x, y: tgt.y };
+        this.marks.push({ kind: MK.leap, x: tgt.x, y: tgt.y, r: 110, p: 0, t: T, a: T });
         return true;
-      case "nova":
-        e.pending = { move, t: 1.3, x: e.x, y: e.y };
-        this.marks.push({ kind: MK.nova, x: e.x, y: e.y, r: 210, p: 0, t: 1.3, a: 1.3 });
+      }
+      case "nova": {
+        const T = this.tele(1.3);
+        e.pending = { move, t: T, x: e.x, y: e.y };
+        this.marks.push({ kind: MK.nova, x: e.x, y: e.y, r: 210, p: 0, t: T, a: T });
         return true;
+      }
+      case "mark":
+      case "share": {
+        // 🎯 co-op: one of you is marked (get away from the others) / 🤝 a shared circle (stand in it together)
+        const ps = this.alive;
+        const pi = this.players.indexOf(pickOne(ps));
+        const p = this.players[pi]!;
+        const T = 3;
+        const m: Mark = { kind: move === "mark" ? MK.target : MK.share, x: p.x, y: p.y, r: move === "mark" ? 170 : 150, p: 0, t: T, a: T };
+        this.marks.push(m);
+        e.coop = { k: move, t: T, pi, x: p.x, y: p.y, m };
+        this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 50), move === "mark" ? "🎯 Бягай от другите!" : "🤝 Застанете тук заедно!", "#ffcf6a"]);
+        return false;
+      }
       case "firering": {
         // a ring of fire that closes in on you — dash through it
         const n = e.rage ? 30 : 24;
@@ -2833,7 +3402,8 @@ export class World {
         return false;
       }
       case "dash3":
-        e.pending = { move, t: 3, x: 0, y: 0 };
+        e.pending = { move, t: 4.2, x: 0, y: 0 };
+        e.chargeT0 = this.t;
         return true;
       case "mustache": {
         // 🥨 the two halves of the mustache spread out and spin round him (rage: 3 of them, faster, longer)
@@ -2847,7 +3417,7 @@ export class World {
           const q = this.projs[this.projs.length - 1]!;
           q.r = 44;
           q.follow = e;
-          q.d = [a0 + (i / n) * Math.PI * 2];
+          q.d = [a0 + (i / n) * Math.PI * 2, MUSTACHE_R + (e.rage ? 30 : 0), e.rage ? 7.5 : 6, MUSTACHE_WIND, 0];
           q.a = q.d[0]!;
         }
         return true;
@@ -2856,10 +3426,12 @@ export class World {
         e.pending = { move, t: 2.6, x: 0, y: 0 };
         this.marks.push({ kind: MK.nova, x: e.x, y: e.y, r: PULL_R, p: 0, t: 0.9, a: 0.9 });
         return false;
-      case "root":
-        e.pending = { move, t: 0.9, x: tgt.x, y: tgt.y };
-        this.marks.push({ kind: MK.leap, x: tgt.x, y: tgt.y, r: 75, p: 0, t: 0.9, a: 0.9 });
+      case "root": {
+        const T = this.tele(0.95);
+        e.pending = { move, t: T, x: tgt.x, y: tgt.y };
+        this.marks.push({ kind: MK.leap, x: tgt.x, y: tgt.y, r: 75, p: 0, t: T, a: T });
         return false;
+      }
       case "drain": {
         // a red beam: hurts you and heals it
         let best: Player | null = null;
@@ -2917,6 +3489,7 @@ export class World {
       if (e.state === 0 && e.ai <= 0) {
         e.state = 1;
         e.ai = 0.8;
+        e.chargeT0 = dist < 650 ? this.t : -1;
         e.tx = dx;
         e.ty = dy;
         this.marks.push({ kind: MK.charge, x: e.x, y: e.y, r: e.r, p: 0, t: 0.8, a: Math.atan2(dy, dx) });
@@ -2935,6 +3508,7 @@ export class World {
         if (e.ai <= 0) {
           e.state = 0;
           e.ai = every;
+          if (e.chargeT0 >= 0 && e.hitT < e.chargeT0) this.dizzy(e, 1.5);
         }
         return true;
       }
@@ -3670,21 +4244,22 @@ export class World {
         continue;
       }
 
-      switch (q.kind) {
-        case PK.mustache: {
-          const f = q.follow;
-          if (!f || f.dead || f.pending?.move !== "mustache") {
-            q.dead = true;
-            continue;
-          }
-          q.d[0] = (q.d[0] ?? 0) + dt * (f.rage ? 7.5 : 6);
-          const grow = Math.min(1, (q.maxLife - q.life) / MUSTACHE_WIND);
-          const R = (MUSTACHE_R + (f.rage ? 30 : 0)) * (0.35 + 0.65 * grow);
-          q.x = f.x + Math.cos(q.d[0]!) * R;
-          q.y = f.y + Math.sin(q.d[0]!) * R;
-          q.a = q.d[0]!;
-          break;
+      if (q.follow) {
+        // turns round its boss: d = [angle, radius, turn speed, spin-up seconds, 1 = the sweep ult]
+        const f = q.follow;
+        const ok = q.d[4] === 1 ? f.ult?.k === "sweep" && f.ult.cast <= 0 : f.pending?.move === "mustache";
+        if (f.dead || !ok) {
+          q.dead = true;
+          continue;
         }
+        q.d[0] = q.d[0]! + dt * q.d[2]!;
+        const grow = Math.min(1, (q.maxLife - q.life) / q.d[3]!);
+        const R = q.d[1]! * (0.35 + 0.65 * grow);
+        q.x = f.x + Math.cos(q.d[0]!) * R;
+        q.y = f.y + Math.sin(q.d[0]!) * R;
+        if (q.kind === PK.mustache) q.a = q.d[0]!;
+      } else
+      switch (q.kind) {
         case PK.tsarvul:
         case PK.bigTsarvul: {
           // out, then back to the owner
@@ -3941,13 +4516,13 @@ export class World {
           q.a = Math.min(1, (q.maxLife - q.life) / POISON_ARM);
           if (q.a < 1) continue;
         }
-        // the mustache only hurts once it has spread out
-        if (q.kind === PK.mustache && q.maxLife - q.life < MUSTACHE_WIND) continue;
+        // the mustache / sweeping arms only hurt once they have spread out
+        if (q.follow && q.maxLife - q.life < q.d[3]!) continue;
         for (const pl of this.players) {
           if (pl.dead || pl.gone) continue;
           if (dist2(pl.x, pl.y, q.x, q.y) < (q.r + PLAYER_R - 3) ** 2) {
             this.hurtPlayer(pl, q.dmg, q.src ?? "вражески снаряд");
-            if (!ZONES.has(q.kind)) {
+            if (!ZONES.has(q.kind) && !q.follow) {
               q.dead = true;
               break;
             }
@@ -4182,8 +4757,17 @@ export class World {
         m.p = 1 - m.t / 0.6;
      } else if (m.kind === MK.charge) {
         m.p = 1 - m.t / 0.8;
-      } else if (m.kind === MK.leap || m.kind === MK.nova) {
+      } else if (m.kind === MK.leap || m.kind === MK.nova || m.kind === MK.safe || m.kind === MK.target || m.kind === MK.share) {
         m.p = 1 - m.t / m.a;
+      } else if (m.kind === MK.lane) {
+        m.p = Math.min(1, 1 - m.t / 1.1);
+        if (m.t <= 0) {
+          // 🐺 a shadow runs down the lane
+          const ux = Math.cos(m.a);
+          const uy = Math.sin(m.a);
+          this.enemyShot({ x: m.x, y: m.y, type: this.boss?.type }, ux, uy, 1050, PK.eball, 18, 1.7);
+          this.projs[this.projs.length - 1]!.r = m.r * 0.85;
+        }
       } else if (m.kind === MK.acid) {
         m.p = 1 - m.t / m.a;
         if (m.t <= 0) {

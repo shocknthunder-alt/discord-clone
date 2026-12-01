@@ -54,7 +54,7 @@ import { survMusic } from "../blocks/music";
 import { DIFF_MECHANICS, HORDE_FROM, PET_TEXT, hordeOver } from "./content";
 import { MYTHIC_FLAVOUR } from "./content";
 import { DIFF_NAMES, GEAR_STAT_TEXT, ITEM_FLAVOUR, ITEM_TEXT, KIND_TEXT, RARITY, SLOT_ICON, SLOT_TEXT, diffText } from "./content";
-import { COMBO_SHORT } from "./content";
+import { COMBO_SHORT, BOSS_ULT, BOSS_TOTEMS, ULT_DESC } from "./content";
 import { COMBOS, COMBO_IDS, TEMPERS, TIER_ROMAN, comboTier, combosOf, type TemperId } from "./content";
 import { GIFTS, GODS, MAPS, RELICS, RUNE_TEXT, MISSION_ALTARS, isRelic, type GiftId } from "./content";
 import { ACH_TEXT, BOSS_MOVE_DESC, BOSS_ORDER, BOSS_SPELLS, SKIN_TEXT, BOSS_WAVE_EVERY, CURSE_TEXT, ENEMIES, HEROES, HERO_IDS, META_TEXT, PASSIVES, WAVE_SECONDS, WEAPONS, WEAPON_IDS, fmtTime, weaponUpText, type EnemyId, type PassiveId, type WeaponId } from "./content";
@@ -1064,7 +1064,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           xpNext: w.xpNext,
           kills: w.kills,
           gold: w.gold,
-          boss: w.boss && !w.boss.dead ? { name: ENEMIES[w.boss.type].name, hp: w.boss.hp, max: w.boss.maxHp } : null,
+          boss: w.boss && !w.boss.dead ? { name: ENEMIES[w.boss.type].name + (w.boss.phase > 1 ? ` · фаза ${w.boss.phase}` : ""), hp: w.boss.hp, max: w.boss.maxHp } : null,
           blessing: w.blessing?.id ?? null,
           waiting: w.choosing ? w.players.filter((p) => !p.gone && !w.picked.has(p.uid)).map((p) => p.name) : [],
           choosing: w.choosing,
@@ -1113,6 +1113,18 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               L.x += mx * sp * dt;
               L.y += my * sp * dt;
             }
+            // 🪨 the boss arena: guests can't walk out either
+            const A = s.cur.view.arena;
+            if (A) {
+              const ax = L.x - A.x;
+              const ay = L.y - A.y;
+              const d = Math.hypot(ax, ay);
+              const lim = A.r - 18;
+              if (d > lim) {
+                L.x = A.x + (ax / d) * lim;
+                L.y = A.y + (ay / d) * lim;
+              }
+            }
           }
           if (now - s.lastInput > 50 && s.partyId) {
             s.lastInput = now;
@@ -1136,7 +1148,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           xpNext: c.xpNext,
           kills: c.kills,
           gold: c.gold,
-          boss: c.boss ? { name: ENEMIES[c.boss.type as EnemyId]?.name ?? "", hp: c.boss.hp, max: c.boss.max } : null,
+          boss: c.boss ? { name: (ENEMIES[c.boss.type as EnemyId]?.name ?? "") + ((c.boss.phase ?? 1) > 1 ? ` · фаза ${c.boss.phase}` : ""), hp: c.boss.hp, max: c.boss.max } : null,
           blessing: c.blessing,
           waiting: c.waiting.map((u) => c.view.players.find((p) => p.uid === u)?.name ?? ""),
           choosing: c.choosing,
@@ -2333,13 +2345,13 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                 className="sv-beast"
                 title={
                   ENEMIES[id].boss
-                    ? `бос — магии:\n${(BOSS_SPELLS[id] ?? []).map(([m, n], i) => `${n}${i >= 2 ? ` (трудност ${i - 1}+)` : ""}: ${BOSS_MOVE_DESC[m]}`).join("\n")}${isRelic(id) ? `\n💎 може да изпусне: ${RELICS[id].name} — ${RELICS[id].desc}` : ""}`
+                    ? `бос — магии:\n${(BOSS_SPELLS[id] ?? []).map(([m, n], i) => `${n}${i >= 2 ? ` (трудност ${i - 1}+)` : ""}: ${BOSS_MOVE_DESC[m]}`).join("\n")}${BOSS_ULT[id] ? `\n💀 Фаза 3: ${BOSS_ULT[id]!.name} — ${ULT_DESC[BOSS_ULT[id]!.k]}` : ""}${BOSS_TOTEMS.has(id) ? "\n🗿 Фаза 2: вдига 3 тотема — докато стоят, поема 80% по-малко" : ""}${isRelic(id) ? `\n💎 може да изпусне: ${RELICS[id].name} — ${RELICS[id].desc}` : ""}`
                     : `от ${ENEMIES[id].from < 100 ? `${ENEMIES[id].from} мин` : "събитие"}`
                 }
               >
                 <img src={enemyIcon(id)} alt="" />
                 <span>{ENEMIES[id].name}</span>
-                {ENEMIES[id].boss && <small className="sv-spells">{(BOSS_SPELLS[id] ?? []).map(([, n]) => n).join(" · ")}</small>}
+                {ENEMIES[id].boss && <small className="sv-spells">{(BOSS_SPELLS[id] ?? []).map(([, n]) => n).join(" · ")}{BOSS_ULT[id] ? ` · 💀 ${BOSS_ULT[id]!.name}` : ""}</small>}
               </div>
             ))}
           </div>

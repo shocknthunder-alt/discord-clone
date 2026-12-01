@@ -425,6 +425,7 @@ export type EnemyId =
   | "bearking"
   | "mimic"
   | "kralimarko"
+  | "totem"
   | "altar"
   | "velikan"
   | "gorskicar"
@@ -464,7 +465,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   raven: { id: "raven", name: "Гарван", hp: 9, speed: 140, dmg: 6, r: 10, xp: 1, from: 2, ghost: true },
   spider: { id: "spider", name: "Паяк", hp: 18, speed: 118, dmg: 8, r: 12, xp: 2, from: 5 },
   firespirit: { id: "firespirit", name: "Огнен дух", hp: 30, speed: 70, dmg: 10, r: 12, xp: 3, from: 8, ranged: true, ghost: true },
-  bear: { id: "bear", name: "Мечка", hp: 180, speed: 46, dmg: 20, r: 22, xp: 9, from: 10 },
+  bear: { id: "bear", name: "Мечка", hp: 85, speed: 46, dmg: 20, r: 22, xp: 9, from: 10 },
   karak: { id: "karak", name: "Караконджул", hp: 2200, speed: 72, dmg: 20, r: 34, xp: 60, from: 999, boss: true },
   mora: { id: "mora", name: "Вещицата Мора", hp: 1600, speed: 60, dmg: 18, r: 30, xp: 80, from: 999, boss: true, ranged: true },
   lamia: { id: "lamia", name: "Ламята Спаска", hp: 2600, speed: 48, dmg: 24, r: 44, xp: 100, from: 999, boss: true, ranged: true },
@@ -487,6 +488,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   blatnamaika: { id: "blatnamaika", name: "Блатната майка", hp: 26000, speed: 40, dmg: 36, r: 58, xp: 400, from: 999, boss: true, ranged: true },
   ledenvelikan: { id: "ledenvelikan", name: "Леденият великан", hp: 32000, speed: 50, dmg: 40, r: 60, xp: 450, from: 999, boss: true, ranged: true },
   // (2026-12-01) appended at the end: ENEMY_IDS indexes go over the network
+  totem: { id: "totem", name: "Тотем", hp: 100, speed: 0, dmg: 0, r: 22, xp: 6, from: 999 },
   kralimarko: { id: "kralimarko", name: "Крали Марко", hp: 3000, speed: 70, dmg: 24, r: 38, xp: 110, from: 999, boss: true, ranged: true },
 };
 
@@ -518,7 +520,10 @@ export type BossMove =
   | "clones"
   | "quake"
   // (2026-12-01) Крали Марко
-  | "mustache";
+  | "mustache"
+  // co-op only (2+ players, from phase 2)
+  | "mark"
+  | "share";
 export const BOSS_MOVE_DESC: Record<BossMove, string> = {
   leap: "скача върху теб (червен кръг на земята)",
   firering: "обръч от огън се свива към теб — претъркаляй се през него",
@@ -539,7 +544,45 @@ export const BOSS_MOVE_DESC: Record<BossMove, string> = {
   clones: "вика свои двойници / слуги",
   quake: "три вълни камъни падат около него",
   mustache: "върти се с мустака и те гони — стой извън кръга (удря чак щом мустакът се разпери)",
+  mark: "(кооп) бележи един от вас — той да избяга от другите, взривът удря всички около него",
+  share: "(кооп) голям кръг — застанете вътре заедно, ударът се дели между всички в него",
 };
+/* ───────────── 💀 boss fights v2 (2026-12-01) ───────────── */
+/** the third phase's big move: one per boss, it needs its own answer */
+export type BossUltKind = "sweep" | "dark" | "safe" | "decoy" | "rockfall" | "bullethell" | "stampede";
+export const ULT_DESC: Record<BossUltKind, string> = {
+  sweep: "ръце от снаряди се въртят по цялата арена — тичай с пролуката или мини през нея с претъркулване",
+  dark: "пада мрак — виждаш само около себе си, а той напада от тъмното",
+  safe: "отрова залива всичко освен 3 светли кръга — влез в някой, преди да изгърми (3 пъти)",
+  decoy: "става на 3 сандъка — само единият е истинският; удари него",
+  rockfall: "скали падат навсякъде на 3 вълни — намери празните места",
+  bullethell: "две спирали от снаряди в противоположни посоки + пръстени с пролука",
+  stampede: "сенки препускат през арената по червените ивици — излез от тях",
+};
+export const BOSS_ULT: Partial<Record<EnemyId, { k: BossUltKind; name: string }>> = {
+  karak: { k: "stampede", name: "🐺 Нощен лов" },
+  mora: { k: "dark", name: "🌑 Вечна нощ" },
+  lamia: { k: "safe", name: "🐍 Отровен потоп" },
+  kukerchief: { k: "stampede", name: "🔔 Кукерско шествие" },
+  kralimarko: { k: "sweep", name: "🥨 Мустакът на юнака" },
+  zmey: { k: "sweep", name: "🔥 Огнена въртележка" },
+  hala: { k: "sweep", name: "🌪️ Вихрушка над света" },
+  chuma: { k: "safe", name: "☠️ Чумата" },
+  wolfking: { k: "stampede", name: "🐺 Глутницата препуска" },
+  vampking: { k: "bullethell", name: "🩸 Кървава луна" },
+  ispolin: { k: "rockfall", name: "🪨 Срутване" },
+  samqueen: { k: "bullethell", name: "💫 Самодивско хоро" },
+  swampking: { k: "safe", name: "🌊 Блатото прелива" },
+  ghostking: { k: "dark", name: "👻 Нощта на мъртвите" },
+  bearking: { k: "rockfall", name: "🐻 Лавина" },
+  mimic: { k: "decoy", name: "📦 Кой е истинският?" },
+  velikan: { k: "rockfall", name: "⛰️ Свлачище" },
+  gorskicar: { k: "stampede", name: "🦌 Горският бяг" },
+  blatnamaika: { k: "safe", name: "🫧 Тинен потоп" },
+  ledenvelikan: { k: "sweep", name: "❄️ Ледена буря" },
+};
+/** bosses that raise 3 totems in phase 2: while one stands, the boss takes 80% less */
+export const BOSS_TOTEMS = new Set<EnemyId>(["kukerchief", "samqueen", "swampking", "ghostking", "vampking", "gorskicar"]);
 /** what each boss calls when it summons / clones (its own kind of helpers), and what its barrage throws */
 export const BOSS_SUMMON: Partial<Record<EnemyId, EnemyId>> = {
   karak: "skeleton",
@@ -569,7 +612,7 @@ export const BOSS_CLONE: Partial<Record<EnemyId, EnemyId>> = {
 };
 /** ☠️ from difficulty 4 on, each level gives every boss one more trick (on top of its own spells) */
 export const DIFF_MECHANICS: { from: number; name: string; desc: string }[] = [
-  { from: 4, name: "😡 Ранна ярост", desc: "побеснява още при 70% живот" },
+  { from: 4, name: "😡 Ранни фази", desc: "фаза 2 и 3 идват по-рано (при 75% и 45% живот)" },
   { from: 5, name: "🛡️ Свита", desc: "на всеки 15 с вика двама елитни помощници" },
   { from: 6, name: "🧱 Щит при 50%", desc: "веднъж: щит за 6 с и взрив около себе си" },
   { from: 7, name: "⚡ Двойни магии", desc: "магиите идват два пъти по-често" },
@@ -599,6 +642,8 @@ export const DIFF_SPELL_NAMES: Record<BossMove, string> = {
   clones: "☠️ Слуги",
   quake: "☠️ Земетръс",
   mustache: "🥨 Мустакова въртележка",
+  mark: "🎯 Белег",
+  share: "🤝 Общ удар",
 };
 export const DIFF_NAMES = ["Нормално", "Трудно I", "Трудно II", "Трудно III", "Кошмар I", "Кошмар II", "Кошмар III", "Пъкъл I", "Пъкъл II", "Пъкъл III", "Пъкъл IV"];
 /** what a difficulty does (shown in the menu) */
@@ -635,7 +680,7 @@ export const MYTHIC_FLAVOUR = "Изкован, когато планините �
 export const KIND_TEXT: Record<string, string> = {
   weapon: "Оръжие",
   helmet: "Шапка",
-  shoulders: "Наплечници",
+  shoulders: "Нараменници",
   armor: "Дреха",
   gloves: "Ръкавици",
   pants: "Гащи",
@@ -674,7 +719,7 @@ export const ITEM_TEXT: Record<string, { name: string; icon: string }> = {
   kalpak: { name: "Калпак", icon: "🎩" },
   shlem: { name: "Шлем на юнак", icon: "🪖" },
   kachulka: { name: "Знахарска качулка", icon: "🧙" },
-  naplechnitsi: { name: "Кожени наплечници", icon: "🛡️" },
+  naplechnitsi: { name: "Кожени нараменници", icon: "🛡️" },
   valcha: { name: "Вълча кожа", icon: "🐺" },
   pelerina: { name: "Самодивска пелерина", icon: "🧣" },
   kovashki: { name: "Ковашки ръкавици", icon: "🧤" },
@@ -1060,7 +1105,7 @@ export const WAVE_THEMES: { name: string; mobs: EnemyId[] }[] = [
 /** 🎯 a task for the wave (not on boss waves) */
 export type TaskKind = "kill" | "nohit" | "gems" | "pots" | "elite" | "streak";
 /** every this many waves is a boss wave (from wave 25 on two bosses at once) */
-export const BOSS_WAVE_EVERY = 3;
+export const BOSS_WAVE_EVERY = 2;
 /** seconds of fighting in a wave, and the breather after it */
 export const WAVE_SECONDS = 30;
 export const WAVE_BREAK = 3;

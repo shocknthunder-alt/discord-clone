@@ -571,6 +571,41 @@ export class Renderer {
       }
     }
 
+    // 🪨 the boss arena: dark outside, a ring of stones
+    const A = v.arena;
+    if (A && onScreen(A.x, A.y, A.r + 40)) {
+      c.beginPath();
+      c.rect(x0 - 100, y0 - 100, x1 - x0 + 200, y1 - y0 + 200);
+      c.moveTo(A.x + A.r, A.y);
+      c.arc(A.x, A.y, A.r, 0, Math.PI * 2, true);
+      c.fillStyle = "rgba(10,6,4,0.45)";
+      c.fill();
+      c.beginPath();
+      c.arc(A.x, A.y, A.r, 0, Math.PI * 2);
+      c.strokeStyle = `rgba(255,120,60,${0.35 + 0.15 * Math.sin(this.clock * 3)})`;
+      c.lineWidth = 5;
+      c.stroke();
+      const n = Math.round((Math.PI * 2 * A.r) / 46);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const sx = A.x + Math.cos(a) * (A.r + 10);
+        const sy = A.y + Math.sin(a) * (A.r + 10);
+        if (!onScreen(sx, sy, 30)) continue;
+        const s = 11 + ((i * 7) % 5);
+        c.beginPath();
+        c.ellipse(sx, sy + 4, s * 1.1, s * 0.5, 0, 0, Math.PI * 2);
+        c.fillStyle = "rgba(0,0,0,0.3)";
+        c.fill();
+        c.beginPath();
+        c.ellipse(sx, sy - s * 0.3, s, s * 0.8, a, 0, Math.PI * 2);
+        c.fillStyle = i % 3 ? "#7d766c" : "#8f887c";
+        c.fill();
+        c.strokeStyle = "rgba(20,12,8,0.8)";
+        c.lineWidth = 1.5;
+        c.stroke();
+      }
+    }
+
     // marks: the shrine under everything, warnings later (above our own attacks)
     const drawMark = (m: RView["marks"][number]) => {
       if (m.kind === MK.shrine) {
@@ -639,6 +674,58 @@ export class Renderer {
         c.setLineDash([7, 5]);
         c.stroke();
         c.setLineDash([]);
+      } else if (m.kind === MK.safe) {
+        // ✚ a light circle: get IN (the poison bursts everywhere else)
+        c.beginPath();
+        c.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        c.fillStyle = `rgba(255,255,220,${0.16 + 0.12 * Math.sin(this.clock * 6)})`;
+        c.fill();
+        c.strokeStyle = "rgba(240,255,200,0.95)";
+        c.lineWidth = 4;
+        c.stroke();
+        c.beginPath();
+        c.arc(m.x, m.y, m.r + 8, -Math.PI / 2, -Math.PI / 2 + m.p * Math.PI * 2);
+        c.strokeStyle = "#ffe27a";
+        c.lineWidth = 4;
+        c.stroke();
+        c.font = "bold 22px sans-serif";
+        c.textAlign = "center";
+        c.fillStyle = "rgba(255,255,230,0.9)";
+        c.fillText("✚", m.x, m.y + 8);
+      } else if (m.kind === MK.target || m.kind === MK.share) {
+        // 🎯 the marked one runs off / 🤝 stand in it together
+        const mk = m.kind === MK.target;
+        c.beginPath();
+        c.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        c.fillStyle = mk ? `rgba(255,60,40,${0.08 + 0.2 * m.p})` : `rgba(255,210,80,${0.1 + 0.2 * m.p})`;
+        c.fill();
+        c.setLineDash(mk ? [10, 7] : []);
+        c.strokeStyle = mk ? "rgba(255,90,60,0.95)" : "rgba(255,220,110,0.95)";
+        c.lineWidth = 4;
+        c.stroke();
+        c.setLineDash([]);
+        c.beginPath();
+        c.arc(m.x, m.y, m.r * m.p, 0, Math.PI * 2);
+        c.strokeStyle = "rgba(255,255,255,0.7)";
+        c.lineWidth = 2;
+        c.stroke();
+        c.font = "bold 26px sans-serif";
+        c.textAlign = "center";
+        c.fillText(mk ? "🎯" : "🤝", m.x, m.y - m.r - 8);
+      } else if (m.kind === MK.lane) {
+        // 🐺 a lane a shadow will run down
+        const a = (m as { a?: number }).a ?? 0;
+        c.save();
+        c.translate(m.x, m.y);
+        c.rotate(a);
+        c.fillStyle = `rgba(255,30,30,${0.1 + 0.25 * m.p})`;
+        c.fillRect(0, -m.r, 1600, m.r * 2);
+        c.setLineDash([14, 9]);
+        c.strokeStyle = `rgba(255,70,50,${0.5 + 0.45 * m.p})`;
+        c.lineWidth = 2.5;
+        c.strokeRect(0, -m.r, 1600, m.r * 2);
+        c.setLineDash([]);
+        c.restore();
       } else if (m.kind === MK.leap || m.kind === MK.nova) {
         // a red warning that fills up: get out!
         c.beginPath();
@@ -1017,6 +1104,10 @@ export class Renderer {
     }
 
     // ── the enemies' things: always fully visible ──
+    if (v.fog) {
+      c.fillStyle = `rgba(170,230,30,${0.14 + 0.3 * v.fog})`;
+      c.fillRect(x0 - 50, y0 - 50, x1 - x0 + 100, y1 - y0 + 100);
+    }
     for (const m of v.marks) if (m.kind !== MK.shrine && m.kind !== MK.portal) drawMark(m);
     for (const q of v.projs) {
       if (q.kind !== PK.poison || !onScreen(q.x, q.y, q.r + 20)) continue;
@@ -1277,6 +1368,28 @@ export class Renderer {
       c.drawImage(sp, pet.x - sp.width / 4, pet.y - sp.height / 4 - (fly ? 4 : 0), sp.width / 2, sp.height / 2);
     }
 
+    if (v.dark) {
+      const R = 210;
+      const lit = v.players.filter((p) => !p.dead && !(p as { gone?: boolean }).gone);
+      c.beginPath();
+      c.rect(x0 - 100, y0 - 100, x1 - x0 + 200, y1 - y0 + 200);
+      for (const p of lit) {
+        c.moveTo(p.x + R, p.y);
+        c.arc(p.x, p.y, R, 0, Math.PI * 2, true);
+      }
+      c.fillStyle = `rgba(4,6,16,${0.92 * v.dark})`;
+      c.fill();
+      for (const p of lit) {
+        const g = c.createRadialGradient(p.x, p.y, R - 80, p.x, p.y, R);
+        g.addColorStop(0, "rgba(4,6,16,0)");
+        g.addColorStop(1, `rgba(4,6,16,${0.92 * v.dark})`);
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(p.x, p.y, R, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
     // the enemies' shots: on top of everything, a dark halo + a pulsing red edge
     for (const q of v.projs) {
       if (!FOE.has(q.kind) || q.kind === PK.poison) continue;
@@ -1347,6 +1460,20 @@ export class Renderer {
       c.fill();
     }
 
+    for (const k of v.casts ?? []) {
+      if (!onScreen(k.x, k.y, 100)) continue;
+      const W = 130;
+      c.fillStyle = "rgba(0,0,0,0.7)";
+      c.fillRect(k.x - W / 2 - 2, k.y - 2, W + 4, 18);
+      c.fillStyle = "#c070ff";
+      c.fillRect(k.x - W / 2, k.y, W * k.p, 8);
+      c.fillStyle = "#ffd36b";
+      c.fillRect(k.x - W / 2, k.y + 9, W * k.i, 5);
+      c.font = "bold 12px sans-serif";
+      c.textAlign = "center";
+      c.fillStyle = "#fff";
+      c.fillText("🔮 Удряй го — прекъсни!", k.x, k.y - 6);
+    }
 
     // particles
     for (let i = this.particles.length - 1; i >= 0; i--) {

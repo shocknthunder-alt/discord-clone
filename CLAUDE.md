@@ -415,6 +415,24 @@ Owner pronouns unknown: use they/them.
   3D = upright picture): own AI throws maces (PK.rock fan) + charges; spells mustache (new BossMove: 2 halves `PK.mustache` 35
   orbit him via `Proj.follow`, ZONES, no harm for `MUSTACHE_WIND` 0.7 s, rage = 3 halves), leap, quake, barrage, dash3; relic
   "Мустакът на Крали Марко". Pictures: `SURV_MARKO=1 npm test -- tests/92`.
+  💀 BOSS FIGHTS v2 (2026-12-02, owner: harder by mechanics, not damage): a boss every 2nd wave (`BOSS_WAVE_EVERY` 2,
+  `bossGrow` +3% hp / +2% dmg, boss item chance 35% base), bosses ×1.3 hp (+5%/difficulty, `bossHpX`). Rules in engine.ts:
+  `HAZ` = how long each spell's danger lasts, at most 2 at once + `SPELL_GAP` 1.5 s; `tele()` warnings shrink 3%/difficulty,
+  never < 0.6 s; one boss hit ≤ 35% max hp (`BOSS_SRC` regex of boss names in the hurt source). PHASES (`Enemy.phase`): 66% →
+  2 (75% from difficulty 4), 33% → 3 (45%); `nextPhase`: 2 s invulnerable (`invT`), `clearHazards`, phase 2 learns the next
+  own spell + `BOSS_TOTEMS` bosses raise 3 `totem` enemies (`totemOf`; boss shielded while one stands), phase 3 = rage +
+  its ULT (`BOSS_ULT` / `ULT_DESC` in content.ts, `Enemy.ult`, `startUlt` → cast bar (`World.casts`, deal `INTERRUPT` 6% max
+  hp during it = `interrupt`: stunned + dizzy) → `beginUlt`/`stepUlt`: sweep (arms of orbiting shots via `Proj.follow`,
+  d = [angle, R, ω, spin-up, 1]; Марко = his mustache), dark (`World.darkT`, light round each hero, shots stay visible), safe
+  (MK.safe circles, poison bursts outside, `fogT`), decoy (mimic + 2 `decoyOf` fakes), rockfall (8×8 hail grid with holes),
+  bullethell, stampede (MK.lane → a fast shadow shot); every 20 s again). DIZZY (`dizzy()`: stunned, ×2 damage) when a charge /
+  dash3 / leap hits nobody (`hitT` vs `chargeT0`). 🪨 ARENA (`World.arena`, r `ARENA_R` 760, clamps players + bosses, guests clamp
+  themselves). ⏳ after `TIME_RAGE` 90 s casts ×1.67. Co-op (2+ alive, phase 2+, 30%): "mark" (MK.target follows a player, burst
+  hurts the others near) / "share" (MK.share, split among those inside). Net: Wire `u` (arena, dark, fog, casts), `b[3]` phase.
+  Bears 180 → 85 hp; "Наплечници" → "Нараменници". Test: `SURV_BOSSES=1 npm test -- tests/93`.
+  Stream (2026-12-02): `SfuMediaManager.startEncoderGuard` — media-source frames rise but framesEncoded doesn't for ~4 s = the GPU
+  encoder hung (a friend saw 2 s then black) → `forceCpu` + saved setting "cpu" + `refreshScreenVideo`; no frames at all in
+  the first 40 s → a hint (`onScreenNotice`).
 - **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`. ⛶ full screen for draw/match/survivors = `useGameFullscreen` (GameFullscreen.tsx) in TextChatView: header button + wrapper `.game-fs-wrap`, 🗗 bottom-left to leave; Шметрис keeps its own.
 - **🎨 Paint Wars** (draw & guess; 2026-11-20, channel type="draw"; migration 20261120120000 adds a
   channel to every server + `DrawScore`, 20261120180000 renames it "paint wars"; owner asked for
