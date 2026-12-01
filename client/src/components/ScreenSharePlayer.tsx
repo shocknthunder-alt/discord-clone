@@ -167,7 +167,6 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
         playsInline
         muted={preview}
         onClick={toggleFullscreen}
-        title={tr("Клик за цял екран", "Click to toggle fullscreen")}
       />
       {popout && (
         <button

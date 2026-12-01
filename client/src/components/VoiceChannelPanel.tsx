@@ -85,7 +85,6 @@ function BigCamera({ stream, caption, mirrored, onClose, maxVh }: { stream: Medi
           if (document.fullscreenElement) void document.exitFullscreen();
           else void wrapRef.current?.requestFullscreen();
         }}
-        title={tr("Клик за цял екран", "Click for fullscreen")}
       />
       <div className="cam-big-caption">📷 {caption}</div>
       <button className="cam-big-close" onClick={onClose} title={tr("Смали обратно", "Shrink back")}>

@@ -91,7 +91,6 @@ export function popOutStream(key: string, nameKey: string, title: string): boole
   video.playsInline = true;
   video.controls = true; // native volume / mute / fullscreen on hover
   video.style.cssText = "width:100vw;height:100vh;object-fit:contain;display:block;background:#000;";
-  video.title = tr("Двоен клик = цял екран", "Double-click = fullscreen");
   // Sound plays here while popped out (the in-app player goes quiet), starting at your stream volume.
   const vol = Number(localStorage.getItem("streamVolume"));
   video.volume = Number.isFinite(vol) && localStorage.getItem("streamVolume") !== null ? Math.min(Math.max(vol, 0), 100) / 100 : 0.5;
