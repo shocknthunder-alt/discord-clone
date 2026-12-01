@@ -30,6 +30,7 @@ import DrawGameView from "./draw/DrawGameView";
 import BlocksGameView from "./blocks/BlocksGameView";
 import MatchGameView from "./match/MatchGameView";
 import { SurvivorsGameView } from "./survivors/SurvivorsGameView";
+import { useGameFullscreen } from "./GameFullscreen";
 import { isMutedHere, useMuteStore } from "../store/muteStore";
 import EditedTag from "./EditHistory";
 import { PollCard } from "./Polls";
@@ -187,6 +188,7 @@ export default function TextChatView({ channelId }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showChannelSettings, setShowChannelSettings] = useState(false);
   const [showPins, setShowPins] = useState(false);
+  const gameFs = useGameFullscreen();
   const [openThreadRootId, setOpenThreadRootId] = useState<string | null>(null);
   const [userMenu, setUserMenu] = useState<{ userId: string; username: string; x: number; y: number } | null>(null);
 
@@ -400,6 +402,7 @@ export default function TextChatView({ channelId }: Props) {
             📌
           </button>
         )}
+        {(channel?.type === "draw" || channel?.type === "match" || channel?.type === "survivors") && gameFs.button}
         <button className="server-settings-button" onClick={() => useSearchStore.getState().setOpen(true)} title={tr("Търси в съобщенията (Ctrl+K)", "Search messages (Ctrl+K)")}>
           🔍
         </button>
@@ -420,13 +423,13 @@ export default function TextChatView({ channelId }: Props) {
       {showPins && <PinsPanel channelId={channelId} onClose={() => setShowPins(false)} />}
 
       {channel?.type === "draw" ? (
-        <DrawGameView channelId={channelId} />
+        gameFs.wrap(<DrawGameView channelId={channelId} />)
       ) : channel?.type === "blocks" ? (
         <BlocksGameView key={channelId} channelId={channelId} />
       ) : channel?.type === "match" ? (
-        <MatchGameView key={channelId} channelId={channelId} />
+        gameFs.wrap(<MatchGameView key={channelId} channelId={channelId} />)
       ) : channel?.type === "survivors" ? (
-        <SurvivorsGameView key={channelId} channelId={channelId} />
+        gameFs.wrap(<SurvivorsGameView key={channelId} channelId={channelId} />)
       ) :channel?.type === "forum" ? (
         <ForumView channelId={channelId} />
       ) : (

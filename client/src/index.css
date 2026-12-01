@@ -3830,3 +3830,33 @@ input[type="range"] {
   display: flex;
   gap: 8px;
 }
+
+/* Game channels (Шмиркленд, Шмиксер, Paint Wars): the ⛶ header button puts this wrapper full screen. */
+.game-fs-wrap {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.game-fs-wrap.on {
+  width: 100vw;
+  height: 100vh;
+  background: var(--c-main, #1e1f22);
+}
+.game-fs-exit {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 50;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.game-fs-exit:hover { opacity: 1; }
