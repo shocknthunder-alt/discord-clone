@@ -932,6 +932,9 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     if (!s || !o) return;
     // -1 = skip (+3 gold); any other index must be one of the cards (keys 1–4 past the end do nothing)
     if (i !== -1 && (i < 0 || i >= o.offers.length)) return;
+    // 🔁 a swap you can't pay for (keys 1–4 skip the disabled button)
+    const so = o.offers[i];
+    if (so?.kind === "swap" && (s.world ? s.world.gold : (hud?.gold ?? 0)) < so.cost) return;
     setOffers(null);
     if (s.world) s.world.pick(myId, i);
     else if (s.partyId) getSocket()?.emit(SocketEvents.SurvMsg, { partyId: s.partyId, d: { k: "pick", i } satisfies GuestMsg });
@@ -2659,7 +2662,7 @@ ${PASSIVES[id].desc} (на ниво)`}>
           <div className="sv-offers-title">⭐ Ниво {offers.level}! Избери:</div>
           <div className="sv-cards">
             {offers.offers.map((o, i) => (
-              <button key={i} className={`sv-card ${o.kind === "gift" ? "gift" : ""}`} onClick={() => pick(i)} style={o.kind === "gift" ? { ["--god" as string]: GODS[GIFTS[o.id].god].color } : undefined}>
+              <button key={i} className={`sv-card ${o.kind === "gift" ? "gift" : ""} ${o.kind === "swap" ? "swap" : ""}`} onClick={() => pick(i)} disabled={o.kind === "swap" && (hud?.gold ?? 0) < o.cost} style={o.kind === "gift" ? { ["--god" as string]: GODS[GIFTS[o.id].god].color } : undefined}>
                 <span className="sv-card-key">{i + 1}</span>
                 {o.kind === "gift" ? (
                   <>
@@ -2671,12 +2674,24 @@ ${PASSIVES[id].desc} (на ниво)`}>
                     <span className={`sv-card-lvl ${o.lvl === 1 ? "new" : ""}`}>{o.lvl === 1 ? "Ново!" : `Ниво ${o.lvl}`}</span>
                     <small>{GIFTS[o.id].desc(o.lvl)}</small>
                   </>
+                ) : o.kind === "swap" ? (
+                  <>
+                    <span className="sv-card-swap">
+                      <img src={weaponIcon(o.from)} alt="" /> 🔁 <img src={weaponIcon(o.id)} alt="" />
+                    </span>
+                    <b>{WEAPONS[o.id].name}</b>
+                    <span className="sv-card-lvl new">Ниво {o.lvl} · 🪙 {o.cost}</span>
+                    <small>
+                      Сменя <b>{WEAPONS[o.from].name}</b> (ниво {o.lvl}) с друга случайна магия на същото ниво. {WEAPONS[o.id].desc}
+                      {(hud?.gold ?? 0) < o.cost ? " — не стига златото." : ""}
+                    </small>
+                  </>
                 ) : o.kind === "weapon" ? (
                   <img src={weaponIcon(o.id)} alt="" />
                 ) : (
                   <span className="sv-card-emoji">{o.kind === "passive" ? pIcon(o.id) : o.kind === "temper" ? TEMPERS[o.id].icon : o.kind === "gold" ? "🪙" : "🍞"}</span>
                 )}
-                {o.kind !== "gift" && (
+                {o.kind !== "gift" && o.kind !== "swap" && (
                   <>
                     <b>{o.kind === "weapon" ? WEAPONS[o.id].name : o.kind === "passive" ? PASSIVES[o.id].name : o.kind === "temper" ? TEMPERS[o.id].name : offerTitle(o)}</b>
                     <span className={`sv-card-lvl ${(o.kind === "weapon" || o.kind === "passive") && o.lvl === 1 ? "new" : ""}`}>

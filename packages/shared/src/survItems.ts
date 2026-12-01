@@ -87,8 +87,9 @@ export const SURV_GEAR_STATS: Record<SurvGearStat, { min: number; max: number; d
   // mythic powers
   mPhoenix: { min: 60, max: 100 },
   mStorm: { min: 50, max: 80 },
-  mLeech: { min: 3, max: 6, dec: 1 },
-  mChrono: { min: 25, max: 40 },
+  // (2026-12-01, owner: too strong) leech = only critical hits, chrono at most 25% (old items are capped in the engine)
+  mLeech: { min: 1, max: 2, dec: 1 },
+  mChrono: { min: 12, max: 20 },
   mCritBoom: { min: 40, max: 70 },
   mVolley: { min: 1, max: 1 },
 };
@@ -348,10 +349,10 @@ export const isSurvPet = (v: unknown): v is SurvPetId => typeof v === "string" &
 export const survSalvageDust = (item: SurvItem) => Math.round([2, 6, 16, 40, 120][item.r]! * (1 + 0.1 * item.d));
 /** crafting: pick a kind of thing, pay dust, get one of a random rarity (better tiers cost more) */
 export const SURV_CRAFT: { cost: number; weights: [number, number, number, number, number] }[] = [
-  // (2026-11-30) three times cheaper
-  { cost: 8, weights: [56, 33, 10, 1, 0] },
-  { cost: 24, weights: [0, 58, 37, 5, 0] },
-  { cost: 60, weights: [0, 0, 70, 25, 5] },
+  // (2026-11-30) three times cheaper, (2026-12-01) twice as dear again
+  { cost: 16, weights: [56, 33, 10, 1, 0] },
+  { cost: 48, weights: [0, 58, 37, 5, 0] },
+  { cost: 120, weights: [0, 0, 70, 25, 5] },
 ];
 export const SURV_ITEM_KINDS: SurvItemKind[] = ["weapon", "helmet", "shoulders", "armor", "gloves", "pants", "boots", "amulet", "ring"];
 export function survRollCraft(rand: () => number, hero: SurvHeroId, kind: SurvItemKind, tier: number, diff: number, id: string): SurvItem | null {

@@ -86,11 +86,14 @@ const PROJ_BASE: Record<number, number> = {
   [PK.note]: 8,
   [PK.bee]: 6,
   [PK.rock]: 12,
+  [PK.bigBanitsa]: 40,
+  [PK.dumbbell]: 12,
+  [PK.barbell]: 34,
 };
 /** drawn upright (not turned with the flight direction) */
 const UPRIGHT = new Set<number>([PK.cauldron, PK.scarecrow, PK.jack, PK.note]);
 /** spinning things leave a blurred trail */
-const SPIN_TRAIL = new Set<number>([PK.axe, PK.bigAxe, PK.tsarvul, PK.bigTsarvul, PK.banitsa]);
+const SPIN_TRAIL = new Set<number>([PK.axe, PK.bigAxe, PK.tsarvul, PK.bigTsarvul, PK.banitsa, PK.bigBanitsa, PK.dumbbell]);
 /** turned left/right only */
 const SIDEWAYS = new Set<number>([PK.pig, PK.boar, PK.sheep]);
 /** the enemies' attacks: drawn last, on top, with a dark halo + a red edge */
@@ -958,6 +961,10 @@ export class Renderer {
           c.globalAlpha = 1;
         }
         continue;
+      }
+      if ((q.kind === PK.bigBanitsa || q.kind === PK.barbell) && !this.lowFx && Math.random() < 0.5) {
+        // crumbs / dust behind what rolls
+        this.particles.push({ x: q.x + (Math.random() - 0.5) * q.r, y: q.y + q.r * 0.4, vx: (Math.random() - 0.5) * 60, vy: -20 - Math.random() * 40, life: 0.5, max: 0.5, col: q.kind === PK.bigBanitsa ? "#e8b04a" : "#b5a58a", size: 3 });
       }
       if (q.kind === PK.kob) {
         // drops of water flying off the buckets

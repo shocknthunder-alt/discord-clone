@@ -179,6 +179,12 @@ export const PK = {
   batshot: 29,
   rock: 30,
   chalk: 31,
+  /** Спаска's skill: one huge banitsa rolling round her on a spiral */
+  bigBanitsa: 32,
+  /** Митьо's dumbbell: lands, slams, hops on to the next enemy */
+  dumbbell: 33,
+  /** Митьо's skill: barbells rolling through the crowd */
+  barbell: 34,
 } as const;
 
 /** the mimic's tongue reach, the pull spell's circle */
@@ -318,6 +324,8 @@ export interface Player extends RPlayer {
   bellT: number;
   /** 🔨 temper cards taken; 🔗 combo timers */
   tempers: Partial<Record<TemperId, number>>;
+  /** 🔁 weapon swaps bought this game (each one dearer) */
+  swaps: number;
   /** 💀 the death recap: damage taken by source, the last hits, what finished you */
   recap: { by: Record<string, number>; last: { s: string; d: number; t: number }[]; killer: string };
   /** ✧ mythic: the phoenix used, the storm timer */
@@ -366,6 +374,9 @@ export interface Enemy extends REnemy {
   /** 🛡️ stagger resistance from recent stuns / pushes (0..0.85), wears off */
   ccRes: number;
   slowT: number;
+  /** ✧ chrono slow: seconds left + how much slower (0..0.25) */
+  chronoT: number;
+  chronoK: number;
   ai: number;
   ai2: number;
   state: number;
@@ -429,6 +440,8 @@ export type Offer =
   | { kind: "passive"; id: PassiveId; lvl: number }
   | { kind: "gift"; id: GiftId; lvl: number }
   | { kind: "temper"; id: TemperId; n: number }
+  /** 🔁 a full build: pay gold, one of your weapons becomes another random one (same level, not evolved) */
+  | { kind: "swap"; from: WeaponId; id: WeaponId; lvl: number; cost: number }
   | { kind: "gold" }
   | { kind: "heal" };
 
@@ -695,6 +708,7 @@ export class World {
         heartUsed: false,
         bellT: 6,
         tempers: {},
+        swaps: 0,
         gear: s.gear ?? {},
         look: s.look ?? "",
         pet: s.pet && PET_PICKS[s.pet] ? { k: s.pet, x: 0, y: 0, face: 1 } : null,
@@ -945,6 +959,8 @@ export class World {
       stunT: 0,
       ccRes: 0,
       slowT: 0,
+      chronoT: 0,
+      chronoK: 0,
       ai: rand(0.5, 2),
       ai2: rand(1, 3),
       state: 0,
@@ -1265,11 +1281,12 @@ export class World {
         d *= critMul;
         crit = true;
         if (p.gear.uCritHeal) this.heal(p, p.gear.uCritHeal);
+        // ✧ leech: only critical hits, at most 3% and 3 hp a hit
+        if (p.gear.mLeech && e.type !== "pot") this.heal(p, Math.min(3, (d * Math.min(3, p.gear.mLeech)) / 100));
         if (p.gear.mCritBoom && wi !== -6 && Math.random() < 0.3) this.explode(p, e.x, e.y, 75 * p.st.area, this.skillDmg(p, p.gear.mCritBoom), 3, -6);
       }
       if (p.st.slayer && (e.boss || e.elite)) d *= 1 + p.st.slayer;
       if (p.gear.uFullHp && p.hp > p.maxHp * 0.8) d *= 1 + p.gear.uFullHp / 100;
-      if (p.gear.mLeech && e.type !== "pot") this.heal(p, Math.min(4, (d * p.gear.mLeech) / 100));
       const vp = p.gifts.veles_poison ?? 0;
       if (vp && e.type !== "altar") {
         e.poisonT = 3;
@@ -1454,7 +1471,15 @@ export class World {
         this.hurt(e, this.skillDmg(p, g.mStorm), p, 0, 0, 0, 2, -6);
       }
     }
-    if (g.mChrono) for (const e of this.within(p.x, p.y, 230 * p.st.area)) if (!e.boss) e.slowT = Math.max(e.slowT, 0.25);
+    if (g.mChrono) {
+      // ✧ chrono: its own slow (at most 25%), not the 50% of slowT
+      const k = Math.min(25, g.mChrono) / 100;
+      for (const e of this.within(p.x, p.y, 200 * p.st.area)) {
+        if (e.boss) continue;
+        e.chronoT = 0.25;
+        e.chronoK = Math.max(e.chronoK, k);
+      }
+    }
     if (!g.uFireSteps && !g.uBurnAura) return;
     p.uniqT -= dt;
     if (p.uniqT > 0) return;
@@ -2235,23 +2260,6 @@ export class World {
         for (const e of this.within(p.x, p.y, inner * 1.3)) this.hurt(e, this.skillDmg(p, 70), p, e.x - p.x, e.y - p.y, 160);
       }
     }
-    if (p.volley > 0 && p.hero === "gitsa") {
-      // Тава баница: rings of hot banitsas, each one wider
-      p.volleyT -= dt;
-      if (p.volleyT <= 0) {
-        const ring = 3 - p.volley;
-        p.volley--;
-        p.volleyT = 0.55;
-        const n = 16 + ring * 4;
-        const R = (230 + ring * 130) * p.st.area;
-        for (let i = 0; i < n; i++) {
-          const a = (i / n) * Math.PI * 2 + ring * 0.2;
-          const tx = p.x + Math.cos(a) * R;
-          const ty = p.y + Math.sin(a) * R;
-          this.addProj(p, PK.banitsa, p.x, p.y, 0, 0, { dmg: this.skillDmg(p, 110), pierce: 999, life: 1.1, r: 20, d: [p.x, p.y, tx, ty, 110 * p.st.area, 0], hitCd: 0.3 });
-        }
-      }
-    }
     if (p.skillT > 0 && p.hero === "strahil") {
       // Вихър от брадви: grinds everything close, pulls the rest in
       const dmg = this.skillDmg(p, 55);
@@ -2360,8 +2368,17 @@ export class World {
           q.buffs.cheers = Math.max(q.buffs.cheers, 8);
           this.refreshStats(q);
         }
-        p.volley = 3;
-        p.volleyT = 0;
+        // one huge banitsa rolling round her on a spiral for 6 s
+        this.addProj(p, PK.bigBanitsa, p.x + 70, p.y, 0, 0, {
+          dmg: this.skillDmg(p, 120),
+          pierce: 999,
+          life: 6,
+          r: 52 * Math.min(1.6, p.st.area),
+          hitCd: 0.3,
+          knock: 230,
+          stun: 0.4,
+          d: [Math.random() * Math.PI * 2, 70, 470 * Math.min(1.5, p.st.area), 560],
+        });
         break;
       case "strahil":
         // Вихър от брадви: 5 s of spinning with two big axes (see stepPlayer), 12 axes at the end
@@ -2381,14 +2398,28 @@ export class World {
         p.storm = 3;
         p.stormT = 0;
         break;
-      case "mitko":
-        for (const q of this.players) {
-          if (q.gone || q.dead) continue;
-          q.buffs.cheers = 10;
-          this.heal(q, q.maxHp * 0.15);
-          this.refreshStats(q);
+      case "mitko": {
+        // НАЦЕПИН: 8 barbells roll out at the crowd; he is pumped for 6 s
+        p.buffs.cheers = Math.max(p.buffs.cheers, 6);
+        this.refreshStats(p);
+        const near = this.within(p.x, p.y, 700).sort((a, b) => dist2(a.x, a.y, p.x, p.y) - dist2(b.x, b.y, p.x, p.y));
+        const n = 8;
+        for (let i = 0; i < n; i++) {
+          const t = near[Math.min(near.length - 1, i * 3)];
+          const a = t && i < 5 ? Math.atan2(t.y - p.y, t.x - p.x) + rand(-0.15, 0.15) : (i / n) * Math.PI * 2 + rand(-0.2, 0.2);
+          this.addProj(p, PK.barbell, p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 30, Math.cos(a) * 400, Math.sin(a) * 400, {
+            dmg: this.skillDmg(p, 95),
+            pierce: 999,
+            life: 2.6,
+            r: 34 * Math.min(1.5, p.st.area),
+            hitCd: 0.5,
+            knock: 260,
+            stun: 0.6,
+          });
         }
+        this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 140, 5]);
         break;
+      }
       case "stana":
         p.buffs.herbs = 8;
         this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), Math.round(270 * p.st.area), 6]);
@@ -2425,6 +2456,7 @@ export class World {
       e.stunT = Math.max(0, e.stunT - dt);
       e.ccRes = Math.max(0, e.ccRes - dt * 0.22);
       e.slowT = Math.max(0, e.slowT - dt);
+      if (e.chronoT > 0 && (e.chronoT -= dt) <= 0) e.chronoK = 0;
       // knockback (never faster than this, so a crowd can't be held off by pushes alone)
       const kmax = e.boss ? 60 : e.elite ? 140 : 240;
       const kl = Math.hypot(e.kx, e.ky);
@@ -2497,7 +2529,7 @@ export class World {
       const gd = Math.hypot(gx - e.x, gy - e.y) || 1;
       const dx = (gx - e.x) / gd;
       const dy = (gy - e.y) / gd;
-      let sp = e.speed * (e.slowT > 0 ? 0.5 : 1);
+      let sp = e.speed * (e.slowT > 0 ? 0.5 : 1) * (1 - e.chronoK);
       let mx = dx;
       let my = dy;
       e.ai -= dt;
@@ -2888,7 +2920,7 @@ export class World {
       e.ai -= dt * 0.5;
       e.ai2 -= dt * 0.5;
     }
-    const sp = e.speed * (e.slowT > 0 ? 0.6 : 1);
+    const sp = e.speed * (e.slowT > 0 ? 0.6 : 1) * (1 - e.chronoK);
     if (Math.abs(dx) > 0.15) e.face = dx < 0 ? -1 : 1;
     const walk = (k = 1) => {
       e.x += dx * sp * k * dt;
@@ -3575,14 +3607,25 @@ export class World {
           break;
         }
         case "krik": {
-          const n = amount * (w.evo ? 3 : 1);
-          const near = this.within(p.x, p.y, 340).sort((a, b) => dist2(a.x, a.y, p.x, p.y) - dist2(b.x, b.y, p.x, p.y));
+          // 🏋️ dumbbells: thrown in an arc at an enemy, slam where they land, hop on to the next one (up to 3 times)
+          const n = amount * (w.evo ? 2 : 1);
+          const near = this.within(p.x, p.y, 420).sort((a, b) => dist2(a.x, a.y, p.x, p.y) - dist2(b.x, b.y, p.x, p.y));
           for (let i = 0; i < n; i++) {
-            const t = near.length ? near[Math.floor(Math.random() * Math.min(6, near.length))]! : null;
-            const x = t ? t.x : p.x + rand(-160, 160);
-            const y = t ? t.y : p.y + rand(-160, 160);
-            const delay = 0.3 + i * 0.22;
-            this.addProj(p, PK.jack, x, y, 0, 0, { dmg, pierce: 999, life: delay + 0.3, r: 75 * area * (w.evo ? 1.4 : 1), stun: s.dur, d: [delay, 0], weapon: wi });
+            const t = near.length ? near[Math.min(near.length - 1, i * 2 + Math.floor(Math.random() * 2))]! : null;
+            const a = Math.random() * Math.PI * 2;
+            const tx = t ? t.x : p.x + Math.cos(a) * 160;
+            const ty = t ? t.y : p.y + Math.sin(a) * 160;
+            const fly = Math.min(0.6, 0.3 + Math.hypot(tx - p.x, ty - p.y) / 1400);
+            this.addProj(p, PK.dumbbell, p.x, p.y - 10, 0, 0, {
+              dmg,
+              pierce: 999,
+              life: fly,
+              r: 12 * area * (w.evo ? 1.35 : 1),
+              stun: s.dur * (w.evo ? 1.6 : 1),
+              // sx sy tx ty · slam radius · hops left · arc height
+              d: [p.x, p.y - 10, tx, ty, 62 * area * (w.evo ? 1.45 : 1), Math.min(3, s.pierce), 90],
+              weapon: wi,
+            });
           }
           break;
         }
@@ -3767,6 +3810,51 @@ export class World {
           }
           continue;
         }
+        case PK.dumbbell: {
+          const k = 1 - q.life / q.maxLife;
+          const [sx, sy, tx, ty] = q.d as [number, number, number, number];
+          q.x = sx + (tx - sx) * k;
+          q.y = sy + (ty - sy) * k - Math.sin(k * Math.PI) * q.d[6]!;
+          q.a += dt * 11;
+          if (q.life <= dt) {
+            this.explode(p ?? null, tx, ty, q.d[4]!, q.dmg, 5, q.weapon, q.stun);
+            if (q.d[5]! > 0) {
+              // hop on: an enemy a little way off (not the ones it just squashed), else a random spot
+              q.d[5]!--;
+              const R = q.d[4]!;
+              const next = this.within(tx, ty, 330).filter((e) => dist2(e.x, e.y, tx, ty) > (R * 0.9) ** 2);
+              const t = next.length ? next[Math.floor(Math.random() * Math.min(4, next.length))]! : null;
+              const a = Math.random() * Math.PI * 2;
+              const nx = t ? t.x : tx + Math.cos(a) * 140;
+              const ny = t ? t.y : ty + Math.sin(a) * 140;
+              q.d[0] = tx;
+              q.d[1] = ty;
+              q.d[2] = nx;
+              q.d[3] = ny;
+              q.d[6] = q.d[6]! * 0.75;
+              q.maxLife = q.life = Math.min(0.5, 0.26 + Math.hypot(nx - tx, ny - ty) / 1500);
+              q.dmg *= 0.9;
+            } else q.dead = true;
+          }
+          continue; // no hits in the air
+        }
+        case PK.bigBanitsa: {
+          // rolls round the owner on a widening spiral (same speed along the path), squashing what it meets
+          if (!p) break;
+          const k = 1 - q.life / q.maxLife;
+          const R = q.d[1]! + (q.d[2]! - q.d[1]!) * k;
+          q.d[0]! += (q.d[3]! / Math.max(60, R)) * dt;
+          q.x = p.x + Math.cos(q.d[0]!) * R;
+          q.y = p.y + Math.sin(q.d[0]!) * R * 0.85;
+          q.vx = -Math.sin(q.d[0]!) * q.d[3]!;
+          q.vy = Math.cos(q.d[0]!) * q.d[3]!;
+          q.a += dt * 7;
+          break;
+        }
+        case PK.barbell:
+          q.x += q.vx * dt;
+          q.y += q.vy * dt;
+          break;
         case PK.banitsa:
         case PK.shard:
         case PK.bottle: {
@@ -4168,9 +4256,29 @@ export class World {
       const g = this.giftOffers(p, 1)[0];
       if (g) out[out.length - 1] = g;
     }
-    // a full build: temper cards, and the bread always among them
-    if (!out.length) out.push(...this.temperOffers(p, n - 1), { kind: "heal" });
+    // a full build: temper cards, a weapon swap for gold, and the bread always among them
+    if (!out.length) {
+      const sw = this.swapOffer(p);
+      out.push(...this.temperOffers(p, sw ? Math.max(1, n - 2) : n - 1));
+      if (sw) out.push(sw);
+      out.push({ kind: "heal" });
+    }
     return out;
+  }
+
+  /** 🔁 gold price of the next weapon swap: 40, 65, 90 … at most 200 */
+  swapCost(p: Player) {
+    return Math.min(200, 40 + 25 * p.swaps);
+  }
+
+  /** 🔁 one of your weapons → a random weapon you don't have (weapons only, no passives) */
+  swapOffer(p: Player): Offer | null {
+    if (!p.weapons.length) return null;
+    const free = WEAPON_IDS.filter((id) => !p.weapons.some((w) => w.id === id));
+    if (!free.length) return null;
+    const w = p.weapons[Math.floor(Math.random() * p.weapons.length)]!;
+    const id = free[Math.floor(Math.random() * free.length)]!;
+    return { kind: "swap", from: w.id, id, lvl: w.lvl, cost: this.swapCost(p) };
   }
 
   /** 🔨 temper cards (endless, a little less each): the ones you're building come more often */
@@ -4250,6 +4358,19 @@ export class World {
       this.checkBlessings(p);
     } else if (o.kind === "temper") {
       p.tempers[o.id] = (p.tempers[o.id] ?? 0) + 1;
+    } else if (o.kind === "swap") {
+      const w = p.weapons.find((x) => x.id === o.from);
+      if (w && this.gold >= o.cost && !p.weapons.some((x) => x.id === o.id)) {
+        const before = COMBO_IDS.map((c) => comboTier(p.weapons, c));
+        this.gold -= o.cost;
+        p.swaps++;
+        w.id = o.id;
+        w.evo = false;
+        w.t = 0.3;
+        w.t2 = 0;
+        w.on = false;
+        this.announceCombos(p, before);
+      } else this.heal(p, p.maxHp * 0.5);
     } else if (o.kind === "gold") {
       this.gold += 25;
     } else {
@@ -4270,5 +4391,6 @@ export function offerTitle(o: Offer): string {
   if (o.kind === "weapon") return `${WEAPONS[o.id].name}${o.lvl > 1 ? ` ${o.lvl}` : ""}`;
   if (o.kind === "passive") return `${PASSIVES[o.id].icon} ${PASSIVES[o.id].name}${o.lvl > 1 ? ` ${o.lvl}` : ""}`;
   if (o.kind === "temper") return `${TEMPERS[o.id].icon} ${TEMPERS[o.id].name} ×${o.n}`;
+  if (o.kind === "swap") return `🔁 ${WEAPONS[o.from].name} → ${WEAPONS[o.id].name} ${o.lvl}`;
   return o.kind === "gold" ? "🪙 +25 злато" : "❤️ Хляб и сол (+50% живот)";
 }

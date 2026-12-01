@@ -188,13 +188,14 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     ups: [{ dur: 1.5 }, { dmg: 4 }, { cd: 1 }, { amount: 1 }, { dmg: 5 }, { dur: 2 }, { amount: 1 }],
     evo: { passive: "med", name: "Курбан чорба", desc: "Казанът стреля тройно и лекува всички около него." },
   },
+  // (2026-12-01) the car jack became dumbbells (id stays "krik": items, combos and saved games use it)
   krik: {
     id: "krik",
-    name: "Крик",
-    desc: "Тръшва се в земята при враговете — удря и зашеметява.",
-    base: { dmg: 30, cd: 2.6, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0.8 },
-    ups: [{ dmg: 10 }, { area: 0.2 }, { amount: 1 }, { dmg: 12 }, { cd: 0.4 }, { area: 0.2 }, { amount: 1 }],
-    evo: { passive: "kiselo", name: "Хидравличен крик", desc: "Три поредни тръшвания, по-широки." },
+    name: "Гири",
+    desc: "Мята гира по враговете — пада, смачква и зашеметява наоколо, после отскача към следващия враг (до 3 пъти).",
+    base: { dmg: 22, cd: 2.2, amount: 1, area: 1, speed: 0, pierce: 3, dur: 0.5 },
+    ups: [{ dmg: 8 }, { area: 0.2 }, { amount: 1 }, { dmg: 10 }, { cd: 0.4 }, { area: 0.2 }, { amount: 1 }],
+    evo: { passive: "kiselo", name: "Чугунени гири", desc: "Двойно повече и по-големи гири, всяко падане тресе земята по-широко и зашеметява по-дълго." },
   },
   tebeshir: {
     id: "tebeshir",
@@ -242,7 +243,7 @@ export function weaponUpText(id: WeaponId, nextLevel: number): string {
   if (u.amount) parts.push(`+${u.amount} брой`);
   if (u.area) parts.push(`+${Math.round(u.area * 100)}% размер`);
   if (u.cd) parts.push(`по-бързо с ${u.cd} с`);
-  if (u.pierce) parts.push(id === "tesla" ? `+${u.pierce} скока` : `+${u.pierce} пробив`);
+  if (u.pierce) parts.push(id === "tesla" ? `+${u.pierce} скока` : id === "krik" ? `+${u.pierce} отскок` : `+${u.pierce} пробив`);
   if (u.dur) parts.push(`+${u.dur} с време`);
   if (u.speed) parts.push(`+${Math.round(u.speed * 100)}% скорост`);
   return parts.join(", ");
@@ -331,17 +332,17 @@ export const HEROES: Record<SurvHeroId, HeroDef> = {
     weapon: "banitsa",
     bonus: "+0.4 живот в секунда",
     stats: { regen: 0.4 },
-    skill: { name: "Тава баница", desc: "Пир: лекува всички с 60%, вдига падналите, +60% щети и +30% бързина за 8 с, и три все по-широки кръга горещи баници.", cd: 20, quote: "Кой е гладен? Баница за всички!" },
+    skill: { name: "Тава баница", desc: "Пир: лекува всички с 60%, вдига падналите, +60% щети и +30% бързина за 8 с — и пуска една огромна баница, която 6 с се търкаля на спирала около нея и смачква всичко по пътя.", cd: 20, quote: "Кой е гладен? Баница за всички!" },
     look: { body: "#2a1d2e", trim: "#f4efe4", hat: "#c62f3a", skin: "#efc6a4" },
   },
   strahil: {
     id: "strahil",
-    name: "Баткан",
+    name: "Стоян Колев",
     title: "Големият",
     weapon: "bradva",
     bonus: "+15% щети, +15% живот",
     stats: { might: 0.15, maxHp: 0.15 },
-    skill: { name: "Вихър от брадви", desc: "5 секунди се върти с две брадви: смила всичко наоколо, придърпва враговете, поема половин щети; накрая хвърля 12 брадви.", cd: 20, quote: "Spin to Win, БАТкааа!" },
+    skill: { name: "Вихър от брадви", desc: "5 секунди се върти с две брадви: смила всичко наоколо, придърпва враговете, поема половин щети; накрая хвърля 12 брадви.", cd: 20, quote: "Наспан съм, нахранен съм, натрениран съм! Ши ва разбия, маняк!" },
     look: { body: "#1b1b1d", trim: "#f2f2f2", hat: "#d4a640", skin: "#d9a57c" },
   },
   vela: {
@@ -367,12 +368,12 @@ export const HEROES: Record<SurvHeroId, HeroDef> = {
   mitko: {
     id: "mitko",
     name: "Митьо Крика",
-    title: "Майсторът",
+    title: "Културистът",
     weapon: "krik",
     bonus: "оръжията с 8% по-бързо",
     stats: { cooldown: 0.08 },
-    skill: { name: "Наздраве!", desc: "10 секунди +60% щети и +30% бързина за всички, +15% живот.", cd: 20, quote: "Наздраве, майстори! До дъно!" },
-    look: { body: "#1d2a5a", trim: "#ffffff", hat: "#3a3a3a", skin: "#eaa98a" },
+    skill: { name: "Нацепин!", desc: "Изтъркаля 8 тежки щанги към враговете — мачкат, отблъскват и зашеметяват всичко по пътя; самият той е напомпан 6 с (+60% щети, +30% бързина).", cd: 20, quote: "НАЦЕПИИИН! Сутрин, обед, вечер — Нацепин!" },
+    look: { body: "#d4202a", trim: "#ffffff", hat: "#2a1d14", skin: "#d8956a" },
   },
   stana: {
     id: "stana",
@@ -465,7 +466,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   bear: { id: "bear", name: "Мечка", hp: 180, speed: 46, dmg: 20, r: 22, xp: 9, from: 10 },
   karak: { id: "karak", name: "Караконджул", hp: 2200, speed: 72, dmg: 20, r: 34, xp: 60, from: 999, boss: true },
   mora: { id: "mora", name: "Вещицата Мора", hp: 1600, speed: 60, dmg: 18, r: 30, xp: 80, from: 999, boss: true, ranged: true },
-  lamia: { id: "lamia", name: "Ламята", hp: 2600, speed: 48, dmg: 24, r: 44, xp: 100, from: 999, boss: true, ranged: true },
+  lamia: { id: "lamia", name: "Ламята Спаска", hp: 2600, speed: 48, dmg: 24, r: 44, xp: 100, from: 999, boss: true, ranged: true },
   zmey: { id: "zmey", name: "Змей Горянин", hp: 3600, speed: 80, dmg: 26, r: 40, xp: 120, from: 999, boss: true, ranged: true },
   hala: { id: "hala", name: "Хала", hp: 4200, speed: 70, dmg: 24, r: 42, xp: 140, from: 999, boss: true, ranged: true, ghost: true },
   chuma: { id: "chuma", name: "Баба Чума", hp: 4600, speed: 52, dmg: 22, r: 30, xp: 150, from: 999, boss: true, ranged: true },
@@ -650,7 +651,7 @@ export const ITEM_TEXT: Record<string, { name: string; icon: string }> = {
   pesen: { name: "Самодивска песен", icon: "🎵" },
   kozagaida: { name: "Козя гайда", icon: "🎶" },
   maska: { name: "Кукерска маска", icon: "👹" },
-  hidrokrik: { name: "Хидравличен крик", icon: "🔧" },
+  hidrokrik: { name: "Чугунена гира", icon: "🏋️" },
   klyuch: { name: "Гаечен ключ", icon: "🔩" },
   hurka: { name: "Знахарска хурка", icon: "🪄" },
   bilki: { name: "Торба билки", icon: "🌿" },
@@ -727,8 +728,8 @@ export const GEAR_STAT_TEXT: Record<string, (v: number) => string> = {
   uGoldKill: (v) => `✦ ${v}% от убитите пускат монета`,
   mPhoenix: (v) => `✧ Феникс: веднъж на игра ставаш с ${v}% живот и огън наоколо`,
   mStorm: (v) => `✧ Буря: на всеки 3 с мълнии удрят 5 врага (${v} мощ)`,
-  mLeech: (v) => `✧ ${v}% от щетите ти те лекуват`,
-  mChrono: (v) => `✧ Времето спира: враговете до теб са ${v}% по-бавни`,
+  mLeech: (v) => `✧ критичните удари те лекуват с ${Math.min(3, v)}% от щетите`,
+  mChrono: (v) => `✧ Времето спира: враговете до теб са ${Math.min(25, v)}% по-бавни`,
   mCritBoom: (v) => `✧ критичните удари избухват (${v} мощ)`,
   mVolley: () => `✧ +1 снаряд за всичко (отделно от тавана)`,
 };
@@ -903,7 +904,7 @@ export const COMBO_SHORT: Record<string, string> = {
   haiduti: "зашеметяват",
   prolet: "лекува и забавя",
   roy: "облак отровни пчели",
-  gramkrik: "крикът пуска мълнии",
+  gramkrik: "гирите пускат мълнии",
   ognenkazan: "бобът избухва",
 };
 export const COMBOS: Record<ComboId, ComboDef> = {
@@ -915,7 +916,7 @@ export const COMBOS: Record<ComboId, ComboDef> = {
   haiduti: { name: "Хайдути", icon: "🔫👞", a: "pishtov", b: "tsarvul", desc: (t) => `куршумите и цървулите зашеметяват (${t === 1 ? "0.4" : "0.8"} с) и отблъскват силно` },
   prolet: { name: "Пролет", icon: "🌸💧", a: "martenitsa", b: "kobilitsa", desc: (t) => `на всеки ${t === 1 ? 10 : 6} с лекува ${t === 1 ? 6 : 10}% и забавя враговете наоколо` },
   roy: { name: "Рояк", icon: "🐝🎃", a: "kosher", b: "plashilo", desc: (t) => `на всеки ${t === 1 ? 4 : 2.5} с облак пчели трови враговете около теб` },
-  gramkrik: { name: "Гръмовен крик", icon: "📣⚡", a: "krik", b: "tesla", desc: (t) => `ударите на Крика пускат мълнии към ${t === 1 ? 3 : 5} врага наоколо` },
+  gramkrik: { name: "Гръмовни гири", icon: "🏋️⚡", a: "krik", b: "tesla", desc: (t) => `ударите на гирите пускат мълнии към ${t === 1 ? 3 : 5} врага наоколо` },
   ognenkazan: { name: "Огнен казан", icon: "🫘🔥", a: "kazan", b: "rakia", desc: (t) => `бобът с ${25 + 15 * t}% шанс избухва в пламъци` },
 };
 export const COMBO_IDS = Object.keys(COMBOS) as ComboId[];
@@ -972,7 +973,7 @@ export type RelicId =
 export const RELICS: Record<RelicId, { name: string; icon: string; desc: string }> = {
   karak: { name: "Рогът на Караконджула", icon: "🔥", desc: "претъркулването завършва с огнен взрив" },
   mora: { name: "Огледалото на Мора", icon: "🪞", desc: "1 от 5 удара по теб се отразява (не те наранява)" },
-  lamia: { name: "Люспа от Ламята", icon: "🐍", desc: "+3 броня, +15% живот" },
+  lamia: { name: "Люспа от Ламята Спаска", icon: "🐍", desc: "+3 броня, +15% живот" },
   zmey: { name: "Сърцето на Змея", icon: "❤️‍🔥", desc: "веднъж: вместо да паднеш, ставаш с половин живот и огън наоколо" },
   hala: { name: "Окото на Хала", icon: "🌪️", desc: "+20% обхват, +10% бързина" },
   chuma: { name: "Торбата на Баба Чума", icon: "☠️", desc: "всеки твой удар трови врага" },

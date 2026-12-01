@@ -396,6 +396,13 @@ Owner pronouns unknown: use they/them.
   gifts. ᚱ RUNES (shared `SURV_RUNES`, POST `/survivors/rune` buy, `/survivors/runes` wear; 2 slots +1 at 3 bosses +1 after a
   mission win): stat runes + god runes (start with a gift of that god); co-op members get their worn runes from the server
   (`survRunesOf`). Net: enemy type now 6 bits (bit 14 = +32: there are > 32 kinds), snapshot `ms` = mission. e2e 15 test 3.
+  2026-12-01 (owner): Ламя = "Ламята Спаска"; Баткан (id strahil) = "Стоян Колев" (new quote; look not changed yet — owner to describe);
+  Спаска's skill = feast + ONE huge banitsa (`PK.bigBanitsa` 32) rolling on a widening spiral round her for 6 s; Митьо Крика =
+  bodybuilder (2D tank top / bare arms / belt, 3D barbarian), weapon id `krik` is now 🏋️ Гири (`PK.dumbbell` 33: arc throw, slam +
+  stun, hops on up to 3 times; evo Чугунени гири; item hidrokrik = Чугунена гира; combo Гръмовни гири), skill "Нацепин!" = 8 rolling
+  barbells (`PK.barbell` 34) + 6 s pump on himself. Mythic mLeech = crits only (≤3%), mChrono = own slow `Enemy.chronoK` ≤ 25%
+  (old items capped in the engine). Crafting ×2 (16/48/120 dust). Full build: a 🔁 swap card (`Offer` kind "swap": one weapon →
+  a random weapon you don't have, same level, not evolved) for party gold, 40 + 25 per swap (≤ 200).
 - **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`.
 - **🎨 Paint Wars** (draw & guess; 2026-11-20, channel type="draw"; migration 20261120120000 adds a
   channel to every server + `DrawScore`, 20261120180000 renames it "paint wars"; owner asked for

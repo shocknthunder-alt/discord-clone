@@ -885,32 +885,51 @@ function drawHero(c: Ctx, hero: SurvHeroId, frame: number, skin: SurvSkinId = "c
       break;
     }
     case "mitko": {
-      // Митьо Крика: a tracksuit with side stripes, a flat cap, a big moustache, a car jack in hand
-      const r = body(c, { skin: L.skin, shirt: L.body, pants: L.body, boots: "#e8e8e8", sw: 10.5, hip: 8.5, limb: 1.1 }, frame);
+      // Митьо Крика, the bodybuilder: huge shoulders, a tank top, bare pumped arms, a V-shaped torso, buzz cut,
+      // a lifting belt, gym shorts over thick legs, a dumbbell in the hand
+      const r = body(c, { skin: L.skin, shirt: L.body, pants: "#23262c", boots: "#f0f0f0", sw: 13.5, hip: 6.8, limb: 1.45, sleeve: L.skin }, frame);
       const s = r.sh;
       const h = r.hip;
-      shaded(c, [h.x - 9, h.y - 8, h.x + 9.6, h.y - 8, h.x + 10.6, h.y - 2, h.x + 9, h.y + 2, h.x - 9, h.y + 2], tone(L.body, 1.08), h.x + 1, h.y - 3, 9, 5);
-      line(c, [s.x + 0.5, s.y, h.x + 0.5, h.y + 2], "rgba(255,255,255,0.6)", 0.9);
-      for (const [k, f] of [
-        [r.bKnee, r.bFoot],
-        [r.fKnee, r.fFoot],
-      ] as [P, P][]) {
-        line(c, [h.x + 1, h.y + 2, k.x + 1, k.y, f.x + 1, f.y - 2], "rgba(255,255,255,0.85)", 0.9);
+      // traps + shoulder caps (delts) as skin round balls on both sides
+      for (const [x, k] of [
+        [-12.5, 0.78],
+        [12.5, 1],
+      ] as [number, number][])
+        shaded(c, [s.x + x - 4.5, s.y + 4, s.x + x - 3.5, s.y - 2.5, s.x + x + 2, s.y - 3.5, s.x + x + 4.5, s.y + 1, s.x + x + 3, s.y + 5.5], tone(L.skin, k), s.x + x, s.y + 1, 4.5, 4.5);
+      shaded(c, [s.x - 5, s.y - 1.2, s.x - 1, s.y - 4.6, s.x + 3, s.y - 4.6, s.x + 6, s.y - 1.2], tone(L.skin, 0.92), s.x, s.y - 2.5, 5, 2.5);
+      // the tank top: a deep neckline showing the chest, thin straps
+      shaded(c, [s.x - 3.5, s.y - 1.2, s.x + 4.5, s.y - 1.2, s.x + 2.5, s.y + 5.5, s.x - 1.5, s.y + 5.5], L.skin, s.x + 0.5, s.y + 2, 4, 4);
+      line(c, [s.x + 0.5, s.y + 2, s.x + 0.5, s.y + 5.5], tone(L.skin, 0.6), 0.8);
+      // pecs + abs under the tank top
+      for (const x of [-4.5, 4.5]) {
+        c.beginPath();
+        c.ellipse(s.x + x, s.y + 6.5, 4.3, 2.6, 0, 0, Math.PI);
+        c.strokeStyle = "rgba(0,0,0,0.35)";
+        c.lineWidth = 0.9;
+        c.stroke();
       }
-      head(c, r, L.skin);
-      hair(c, [-7.6, -5, -6.5, -9.5, 2, -11, 8, -8.5, 12.5, -6.4, 12, -5, -7.4, -4], L.hat, r);
-      hair(c, [1, 2.6, 10.5, 3, 11.5, 6.2, 8, 5.2, 5, 6, 2, 5.2], "#3a2418", r);
-      ell(c, r.head.x + 9.4, r.head.y + 1.4, 1.6, 1.4, "#d9473a");
-      tube(c, { x: s.x + 8.5, y: s.y + 1.5 }, r.fElbow, 3, 2.7, L.body);
-      tube(c, r.fElbow, r.fHand, 2.7, 2.3, L.body);
-      line(c, [s.x + 9.5, s.y + 2, r.fElbow.x + 1.5, r.fElbow.y, r.fHand.x + 1.5, r.fHand.y], "#fff", 0.9);
-      tube(c, r.fHand, { x: r.fHand.x + 0.6, y: r.fHand.y + 1.6 }, 2.4, 2.2, L.skin);
-      const jx = r.fHand.x + 3;
-      const jy = r.fHand.y + 2;
-      line(c, [jx - 4, jy + 6, jx, jy + 1, jx + 4, jy + 6], "#d4202a", 2);
-      line(c, [jx - 4, jy - 4, jx, jy + 1, jx + 4, jy - 4], "#d4202a", 2);
-      rr(c, jx - 5, jy + 5.5, 10, 2.2, 0.6, "#555", OUT, 0.8);
-      rr(c, jx - 4, jy - 5.5, 8, 2, 0.6, "#555", OUT, 0.8);
+      for (let y = s.y + 10; y < h.y - 3; y += 3) line(c, [s.x - 2.5, y, s.x + 3.5, y], "rgba(0,0,0,0.22)", 0.8);
+      line(c, [s.x + 0.5, s.y + 9, s.x + 0.5, h.y - 3.5], "rgba(0,0,0,0.25)", 0.8);
+      // the lifting belt
+      rr(c, h.x - 8, h.y - 4, 16.5, 4.4, 1, "#5a3a1e", OUT, 1);
+      rr(c, h.x - 1.5, h.y - 4.2, 4, 4.8, 0.8, "#c9a54a", OUT, 0.8);
+      head(c, r, L.skin, { brow: "#1a120c" });
+      // buzz cut + a short boxed beard
+      hair(c, [-7.2, -4.6, -6.6, -9.2, 1.5, -10.8, 7, -8.8, 7.8, -6, 1, -8.4, -4.5, -6.4], L.hat, r);
+      hair(c, [-3, 4, 1, 7.6, 5.6, 6.6, 8.4, 3.2, 8.4, 1.8, 5, 3.6, 0, 3.4], L.hat, r);
+      // the front arm: a huge biceps (bare), forearm, the dumbbell in the fist
+      tube(c, { x: s.x + 12, y: s.y + 2 }, r.fElbow, 4.6, 4, L.skin);
+      c.beginPath();
+      c.ellipse((s.x + 12 + r.fElbow.x) / 2 + 1.5, (s.y + 2 + r.fElbow.y) / 2, 4.2, 3, 0.6, 0, Math.PI * 2);
+      c.fillStyle = tone(L.skin, 1.12);
+      c.fill();
+      tube(c, r.fElbow, r.fHand, 3.8, 3.1, L.skin);
+      line(c, [r.fElbow.x + 1, r.fElbow.y + 1, r.fHand.x + 1, r.fHand.y - 1], "rgba(90,40,30,0.35)", 0.7);
+      tube(c, r.fHand, { x: r.fHand.x + 0.6, y: r.fHand.y + 1.6 }, 3, 2.7, tone(L.skin, 0.95));
+      const jx = r.fHand.x + 1;
+      const jy = r.fHand.y + 1;
+      rr(c, jx - 5, jy - 1, 10, 2.2, 0.8, "#b9bec4", OUT, 0.7);
+      for (const x of [-7.5, 5]) rr(c, jx + x, jy - 4.5, 2.6, 9, 0.8, "#2d3036", OUT, 0.8);
       break;
     }
     case "stana": {
@@ -2551,6 +2570,57 @@ const PROJ_DRAW: Record<number, { w: number; h: number; draw: Draw }> = {
     },
   },
 };
+// 🥧 Спаска's huge rolling banitsa: a coiled pie, golden crust, dark spiral, a shine
+PROJ_DRAW[PK.bigBanitsa] = {
+  w: 84,
+  h: 84,
+  draw: (c) => {
+    ell(c, 0, 0, 38, 38, "#d9982f", OUT, 2);
+    ell(c, -3, -3, 33, 33, "#efbd5a");
+    c.beginPath();
+    for (let a = 0; a < Math.PI * 9; a += 0.15) {
+      const r = 2 + a * 1.25;
+      c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.strokeStyle = "#9a5a16";
+    c.lineWidth = 2.6;
+    c.stroke();
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.39;
+      const r = 6 + ((i * 7) % 27);
+      ell(c, Math.cos(a) * r, Math.sin(a) * r, 1.6, 1.1, "rgba(255,250,225,0.85)");
+    }
+    ell(c, -13, -15, 9, 4.5, "rgba(255,245,200,0.45)");
+  },
+};
+// 🏋️ a dumbbell: iron plates on a short grip
+PROJ_DRAW[PK.dumbbell] = {
+  w: 30,
+  h: 18,
+  draw: (c) => {
+    rr(c, -7, -1.6, 14, 3.2, 1.2, "#b9bec4", OUT, 1);
+    for (const x of [-1, 1]) {
+      rr(c, x * 7 - (x < 0 ? 4 : 0), -7, 4, 14, 1.4, "#3a3e44", OUT, 1);
+      rr(c, x * 11 - (x < 0 ? 2.5 : 0), -5, 2.5, 10, 1, "#2a2d32", OUT, 0.8);
+    }
+    line(c, [-5, -0.6, 5, -0.6], "rgba(255,255,255,0.5)", 0.8);
+  },
+};
+// 🏋️ a barbell lying across its path (drawn turned with the flight: the bar is the y axis), big plates
+PROJ_DRAW[PK.barbell] = {
+  w: 34,
+  h: 92,
+  draw: (c) => {
+    rr(c, -2, -42, 4, 84, 1.5, "#c9ced4", OUT, 1);
+    line(c, [-0.8, -40, -0.8, 40], "rgba(255,255,255,0.6)", 0.8);
+    for (const y of [-1, 1]) {
+      ell(c, 0, y * 30, 14, 7, "#2a2d32", OUT, 1.4);
+      ell(c, 0, y * 25, 12, 6, "#3a3e44", OUT, 1.2);
+      ell(c, 0, y * 25, 3, 1.6, "#c9ced4");
+      rr(c, -3, y * 37 - 2, 6, 4, 1, "#8a8f96", OUT, 0.8);
+    }
+  },
+};
 PROJ_DRAW[PK.bigTsarvul] = PROJ_DRAW[PK.tsarvul]!;
 PROJ_DRAW[PK.bigAxe] = PROJ_DRAW[PK.axe]!;
 
@@ -3053,7 +3123,7 @@ const iconCache = new Map<string, string>();
 export function weaponIcon(id: string): string {
   const hit = iconCache.get(id);
   if (hit) return hit;
-  const kind = { tebeshir: PK.chalk, tsarvul: PK.tsarvul, prase: PK.pig, kobilitsa: PK.kob, banitsa: PK.banitsa, rakia: PK.bottle, martenitsa: PK.mart, bradva: PK.axe, kazan: PK.cauldron, krik: PK.jack, plashilo: PK.scarecrow }[id];
+  const kind = { tebeshir: PK.chalk, tsarvul: PK.tsarvul, prase: PK.pig, kobilitsa: PK.kob, banitsa: PK.banitsa, rakia: PK.bottle, martenitsa: PK.mart, bradva: PK.axe, kazan: PK.cauldron, krik: PK.dumbbell, plashilo: PK.scarecrow }[id];
   const cv = document.createElement("canvas");
   cv.width = 64;
   cv.height = 64;

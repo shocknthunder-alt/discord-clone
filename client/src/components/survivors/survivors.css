@@ -799,6 +799,26 @@
   width: 54px;
   height: 54px;
 }
+/* 🔁 weapon swap for gold */
+.sv-card.swap {
+  border-color: #c9a227;
+  background: linear-gradient(180deg, #2c2610, #17140a);
+}
+.sv-card.swap:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+.sv-card-swap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 20px;
+}
+.sv-card-swap img {
+  width: 42px;
+  height: 42px;
+}
 .sv-card-emoji {
   font-size: 40px;
   line-height: 54px;
