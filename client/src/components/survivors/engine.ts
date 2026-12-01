@@ -185,6 +185,8 @@ export const PK = {
   dumbbell: 33,
   /** Митьо's skill: barbells rolling through the crowd */
   barbell: 34,
+  /** Крали Марко's mustache, spun round him as two blades */
+  mustache: 35,
 } as const;
 
 /** the mimic's tongue reach, the pull spell's circle */
@@ -201,9 +203,15 @@ const BOSS_SHOT: Partial<Record<EnemyId, number>> = {
   mora: 13,
   mimic: 12,
   vampking: 29,
+  kralimarko: 30,
 };
 /** enemy projectiles that stay where they are and hurt everyone standing in them */
-const ZONES = new Set<number>([PK.poison, PK.tornado]);
+const ZONES = new Set<number>([PK.poison, PK.tornado, PK.mustache]);
+/** Крали Марко's mustache: how far the two halves reach, how long it spins up (no harm yet) */
+const MUSTACHE_R = 125;
+const MUSTACHE_WIND = 0.7;
+/** seconds a boss's poison puddle only warns before it starts to hurt */
+const POISON_ARM = 1;
 /** our things that never hit anything themselves */
 const NO_HITS = new Set<number>([PK.cauldron, PK.jack, PK.scarecrow]);
 
@@ -421,6 +429,8 @@ export interface Proj extends RProj {
   dead: boolean;
   /** an enemy's shot: whose (the death recap) */
   src?: string;
+  /** Крали Марко's mustache halves: the boss they turn round */
+  follow?: Enemy;
 }
 
 export interface Gem extends RGem {
@@ -851,6 +861,7 @@ export class World {
     if (rl("hala")) (s.area += 0.2), (s.speed += 0.1);
     if (rl("wolfking")) s.speed += 0.2;
     if (rl("ispolin")) (s.might += 0.2), (s.maxHp *= 1.1);
+    if (rl("kralimarko")) (s.might += 0.15), (s.maxHp *= 1.15), (s.armor += 1);
     if (rl("samqueen")) (s.cooldown += 0.12), (s.regen += 0.5);
     if (rl("ghostking")) s.amount += 1;
     if (rl("bearking")) (s.maxHp *= 1.4), (s.armor += 2);
@@ -889,9 +900,9 @@ export class World {
     const w = this.w;
     return 1.3 * (1 + w * 0.27 + w * w * 0.019) * (1 + 0.5 * (this.pf - 1)) * (this.curses.has("evileye") ? 1.5 : 1) * this.mapDef.hpMul * this.giftHp() * this.diffHp() * this.hordeHp() * this.bossGrow() * this.bossGrow();
   }
-  /** 💀 each boss beaten: the hordes +8% hp (+5% damage) */
+  /** 💀 each boss beaten: the hordes +5% hp (+3% damage) — bosses come every 3rd wave (was 5th with +8% / +5%) */
   private bossGrow() {
-    return 1 + 0.08 * this.bosses;
+    return 1 + 0.05 * this.bosses;
   }
   /** 🔥 after level 25: +4% hp a level (+2.5% damage, see dmgMul) */
   private hordeHp() {
@@ -912,7 +923,7 @@ export class World {
     return (1 + 0.05 * lv) * (1 + 0.005 * gear);
   }
   private dmgMul() {
-    return 1.2 * (1 + this.w * 0.13) * this.mapDef.dmgMul * (1 + 0.15 * this.diff) * (1 + 0.025 * hordeOver(this.level)) * (1 + 0.05 * this.bosses);
+    return 1.2 * (1 + this.w * 0.13) * this.mapDef.dmgMul * (1 + 0.15 * this.diff) * (1 + 0.025 * hordeOver(this.level)) * (1 + 0.03 * this.bosses);
   }
   private speedMul() {
     return (1.08 + Math.min(0.55, this.w * 0.022)) * (this.curses.has("wolves") ? 1.25 : 1) * (1 + 0.025 * this.diff);
@@ -2655,6 +2666,21 @@ export class World {
         e.pending = null;
         return false;
       }
+      if (pm.move === "mustache") {
+        // spins and walks after you (the halves move themselves in stepProjs)
+        if (pm.t <= 0) {
+          e.pending = null;
+          return false;
+        }
+        const dx = tgt.x - e.x;
+        const dy = tgt.y - e.y;
+        const l = Math.hypot(dx, dy) || 1;
+        const k = (pm.t > (e.rage ? 4.5 : 3.5) - MUSTACHE_WIND ? 0.15 : 0.62) * (e.slowT > 0 ? 0.6 : 1) * (1 - e.chronoK);
+        e.x += (dx / l) * e.speed * k * dt;
+        e.y += (dy / l) * e.speed * k * dt;
+        if (Math.abs(dx) > 0.15) e.face = dx < 0 ? -1 : 1;
+        return true;
+      }
       if (pm.move === "trail") {
         if (pm.t > 0) return false;
         e.pending = null;
@@ -2809,6 +2835,23 @@ export class World {
       case "dash3":
         e.pending = { move, t: 3, x: 0, y: 0 };
         return true;
+      case "mustache": {
+        // 🥨 the two halves of the mustache spread out and spin round him (rage: 3 of them, faster, longer)
+        const t = e.rage ? 4.5 : 3.5;
+        e.pending = { move, t, x: 0, y: 0 };
+        this.marks.push({ kind: MK.nova, x: e.x, y: e.y, r: MUSTACHE_R + 45, p: 0, t: MUSTACHE_WIND, a: MUSTACHE_WIND });
+        const n = e.rage ? 3 : 2;
+        const a0 = Math.random() * Math.PI * 2;
+        for (let i = 0; i < n; i++) {
+          this.enemyShot(e, 0, 0, 0, PK.mustache, 16, t);
+          const q = this.projs[this.projs.length - 1]!;
+          q.r = 44;
+          q.follow = e;
+          q.d = [a0 + (i / n) * Math.PI * 2];
+          q.a = q.d[0]!;
+        }
+        return true;
+      }
       case "pull":
         e.pending = { move, t: 2.6, x: 0, y: 0 };
         this.marks.push({ kind: MK.nova, x: e.x, y: e.y, r: PULL_R, p: 0, t: 0.9, a: 0.9 });
@@ -3120,6 +3163,16 @@ export class World {
         }
         return;
       }
+      case "kralimarko":
+        // 🥨 Крали Марко: throws his mace (боздуган) at you, every now and then a hero's charge
+        if (e.ai2 <= 0) {
+          e.ai2 = e.rage ? 3 : 4.5;
+          fan(e.rage ? 5 : 3, 0.22, 260, PK.rock, 16);
+          this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - e.r - 20), "🔨 Дръж!", "#ffcf6a"]);
+        }
+        if (charge(5, 540)) return;
+        walk();
+        return;
       case "bearking":
         if (e.ai2 <= 0) {
           e.ai2 = 6;
@@ -3618,6 +3671,20 @@ export class World {
       }
 
       switch (q.kind) {
+        case PK.mustache: {
+          const f = q.follow;
+          if (!f || f.dead || f.pending?.move !== "mustache") {
+            q.dead = true;
+            continue;
+          }
+          q.d[0] = (q.d[0] ?? 0) + dt * (f.rage ? 7.5 : 6);
+          const grow = Math.min(1, (q.maxLife - q.life) / MUSTACHE_WIND);
+          const R = (MUSTACHE_R + (f.rage ? 30 : 0)) * (0.35 + 0.65 * grow);
+          q.x = f.x + Math.cos(q.d[0]!) * R;
+          q.y = f.y + Math.sin(q.d[0]!) * R;
+          q.a = q.d[0]!;
+          break;
+        }
         case PK.tsarvul:
         case PK.bigTsarvul: {
           // out, then back to the owner
@@ -3869,6 +3936,13 @@ export class World {
       }
 
       if (q.enemy) {
+        // a poison puddle first shows where it lands (q.a = 0..1 while arming) and only then hurts: time to dodge
+        if (q.kind === PK.poison) {
+          q.a = Math.min(1, (q.maxLife - q.life) / POISON_ARM);
+          if (q.a < 1) continue;
+        }
+        // the mustache only hurts once it has spread out
+        if (q.kind === PK.mustache && q.maxLife - q.life < MUSTACHE_WIND) continue;
         for (const pl of this.players) {
           if (pl.dead || pl.gone) continue;
           if (dist2(pl.x, pl.y, q.x, q.y) < (q.r + PLAYER_R - 3) ** 2) {

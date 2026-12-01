@@ -424,6 +424,7 @@ export type EnemyId =
   | "ghostking"
   | "bearking"
   | "mimic"
+  | "kralimarko"
   | "altar"
   | "velikan"
   | "gorskicar"
@@ -485,11 +486,13 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   gorskicar: { id: "gorskicar", name: "Горският цар", hp: 21000, speed: 58, dmg: 36, r: 54, xp: 350, from: 999, boss: true, ranged: true },
   blatnamaika: { id: "blatnamaika", name: "Блатната майка", hp: 26000, speed: 40, dmg: 36, r: 58, xp: 400, from: 999, boss: true, ranged: true },
   ledenvelikan: { id: "ledenvelikan", name: "Леденият великан", hp: 32000, speed: 50, dmg: 40, r: 60, xp: 450, from: 999, boss: true, ranged: true },
+  // (2026-12-01) appended at the end: ENEMY_IDS indexes go over the network
+  kralimarko: { id: "kralimarko", name: "Крали Марко", hp: 3000, speed: 70, dmg: 24, r: 38, xp: 110, from: 999, boss: true, ranged: true },
 };
 
 export const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
 /** the easier ones come first (shuffled among themselves), then the rest — no boss twice until all were seen */
-export const BOSS_EASY: EnemyId[] = ["karak", "mora", "lamia", "kukerchief"];
+export const BOSS_EASY: EnemyId[] = ["karak", "mora", "lamia", "kukerchief", "kralimarko"];
 export const BOSS_HARD: EnemyId[] = ["wolfking", "chuma", "zmey", "hala", "vampking", "ispolin", "samqueen", "swampking", "ghostking", "bearking", "mimic"];
 export const BOSS_ORDER: EnemyId[] = [...BOSS_EASY, ...BOSS_HARD];
 
@@ -513,7 +516,9 @@ export type BossMove =
   | "drain"
   | "trail"
   | "clones"
-  | "quake";
+  | "quake"
+  // (2026-12-01) Крали Марко
+  | "mustache";
 export const BOSS_MOVE_DESC: Record<BossMove, string> = {
   leap: "скача върху теб (червен кръг на земята)",
   firering: "обръч от огън се свива към теб — претъркаляй се през него",
@@ -533,6 +538,7 @@ export const BOSS_MOVE_DESC: Record<BossMove, string> = {
   trail: "оставя отровна диря след себе си",
   clones: "вика свои двойници / слуги",
   quake: "три вълни камъни падат около него",
+  mustache: "върти се с мустака и те гони — стой извън кръга (удря чак щом мустакът се разпери)",
 };
 /** what each boss calls when it summons / clones (its own kind of helpers), and what its barrage throws */
 export const BOSS_SUMMON: Partial<Record<EnemyId, EnemyId>> = {
@@ -592,6 +598,7 @@ export const DIFF_SPELL_NAMES: Record<BossMove, string> = {
   trail: "☠️ Отровна диря",
   clones: "☠️ Слуги",
   quake: "☠️ Земетръс",
+  mustache: "🥨 Мустакова въртележка",
 };
 export const DIFF_NAMES = ["Нормално", "Трудно I", "Трудно II", "Трудно III", "Кошмар I", "Кошмар II", "Кошмар III", "Пъкъл I", "Пъкъл II", "Пъкъл III", "Пъкъл IV"];
 /** what a difficulty does (shown in the menu) */
@@ -756,6 +763,7 @@ export const BOSS_SPELLS: Partial<Record<EnemyId, [BossMove, string][]>> = {
   velikan: [["meteors", "🪨 Скалите на Балкана"], ["leap", "⛰️ Стъпката на великана"], ["nova", "💥 Удар в земята"], ["quake", "⛰️ Свлачище"], ["barrage", "🪨 Хвърля скали"]],
   gorskicar: [["summon", "🐺 Горската свита"], ["wall", "🌲 Стена от дървета"], ["leap", "🦌 Скок през гората"], ["root", "🌿 Корени"], ["dash3", "🦌 Тичане през гората"]],
   blatnamaika: [["acid", "🫧 Тинести мехури"], ["spiral", "🌀 Водовъртеж"], ["summon", "🐸 Децата на блатото"], ["pull", "🌀 Въртоп"], ["trail", "🫧 Тинеста диря"]],
+  kralimarko: [["mustache", "🥨 Мустакова въртележка"], ["leap", "🐎 Скок от Шарколия"], ["quake", "🍒 Тежките топки"], ["barrage", "🔨 Боздугани"], ["dash3", "🐎 Шарколия препуска"]],
   ledenvelikan: [["firering", "❄️ Леден обръч"], ["meteors", "🧊 Ледени късове"], ["wall", "🌨️ Виелица"], ["root", "🧊 Замръзване"], ["quake", "🧊 Ледена лавина"]],
 };
 
@@ -969,7 +977,8 @@ export type RelicId =
   | "swampking"
   | "kukerchief"
   | "ghostking"
-  | "bearking";
+  | "bearking"
+  | "kralimarko";
 export const RELICS: Record<RelicId, { name: string; icon: string; desc: string }> = {
   karak: { name: "Рогът на Караконджула", icon: "🔥", desc: "претъркулването завършва с огнен взрив" },
   mora: { name: "Огледалото на Мора", icon: "🪞", desc: "1 от 5 удара по теб се отразява (не те наранява)" },
@@ -985,6 +994,7 @@ export const RELICS: Record<RelicId, { name: string; icon: string; desc: string 
   kukerchief: { name: "Звънецът на Кукерския вожд", icon: "🔔", desc: "на всеки 6 с звън отблъсква и удря всичко наоколо" },
   ghostking: { name: "Плащът на Таласъмския цар", icon: "👻", desc: "+1 снаряд за всички оръжия" },
   bearking: { name: "Кожата на Мечия цар", icon: "🐻", desc: "+40% живот, +2 броня" },
+  kralimarko: { name: "Мустакът на Крали Марко", icon: "🥨", desc: "+15% сила, +15% живот, +1 броня" },
 };
 export const RELIC_IDS = Object.keys(RELICS) as RelicId[];
 export const isRelic = (id: string): id is RelicId => id in RELICS;
@@ -1050,7 +1060,7 @@ export const WAVE_THEMES: { name: string; mobs: EnemyId[] }[] = [
 /** 🎯 a task for the wave (not on boss waves) */
 export type TaskKind = "kill" | "nohit" | "gems" | "pots" | "elite" | "streak";
 /** every this many waves is a boss wave (from wave 25 on two bosses at once) */
-export const BOSS_WAVE_EVERY = 5;
+export const BOSS_WAVE_EVERY = 3;
 /** seconds of fighting in a wave, and the breather after it */
 export const WAVE_SECONDS = 30;
 export const WAVE_BREAK = 3;

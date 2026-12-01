@@ -2159,6 +2159,79 @@ const ENEMY_DRAW0: Record<Exclude<EnemyId, "altar" | "velikan" | "gorskicar" | "
       for (let i = 0; i < 9; i++) line(c, [-16 + i * 4, -62, -18 + i * 4, -72], ["#ff3b3b", "#3bb3ff", "#ffe23b", "#3bff7a", "#ff3bd2"][i % 5]!, 2.4);
     },
   },
+  kralimarko: {
+    // 🥨 Крали Марко: fur hat, white shirt + vest, a red sash, wide trousers (with a lot in them), a mace and a HUGE mustache
+    w: 124,
+    h: 132,
+    draw: (c, f) => {
+      // boots
+      for (const [x, k] of [
+        [-13, f],
+        [13, -f],
+      ] as [number, number][])
+        rr(c, x - 8, 44 + k * 2, 16, 18, 5, "#3a2516", OUT, 1.8);
+      // wide trousers (потури)
+      poly(c, [-26, 6, 26, 6, 22, 48, 4, 48, 0, 40, -4, 48, -22, 48], "#2f3a5a", OUT, 2);
+      poly(c, [-26, 6, -4, 6, -6, 48, -22, 48], "rgba(0,0,0,0.18)");
+      // ...and the giant ones in them
+      for (const x of [-11, 11]) {
+        ell(c, x, 30, 13, 12.5, "#3a4870", OUT, 2);
+        ell(c, x + 3, 25, 5, 4, "rgba(255,255,255,0.18)");
+      }
+      line(c, [0, 20, 0, 40], "rgba(15,20,35,0.7)", 1.5);
+      // vest over a white shirt, broad shoulders
+      poly(c, [-34, -26, 34, -26, 28, 8, -28, 8], "#f2ede0", OUT, 2);
+      poly(c, [-34, -26, -10, -26, -12, 8, -28, 8], "#7a1f1a", OUT, 1.5);
+      poly(c, [34, -26, 10, -26, 12, 8, 28, 8], "#7a1f1a", OUT, 1.5);
+      for (let y = -20; y <= 2; y += 7) for (const x of [-20, 20]) ell(c, x, y, 2, 2, "#e8c25a");
+      // red sash
+      rr(c, -29, 2, 58, 9, 3, "#c4282b", OUT, 1.5);
+      line(c, [-29, 6.5, 29, 6.5], "rgba(255,220,120,0.6)", 1);
+      // arms; the mace in the right hand
+      rr(c, -45, -24, 13, 34, 6, "#f2ede0", OUT, 1.8);
+      rr(c, 32, -24, 13, 34, 6, "#f2ede0", OUT, 1.8);
+      ell(c, -38, 12, 6, 6, "#d9a878", OUT, 1.3);
+      ell(c, 39, 12, 6, 6, "#d9a878", OUT, 1.3);
+      line(c, [40, 14, 50, -26 + f * 2], "#5a3a1e", 4.5);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        line(c, [51, -30 + f * 2, 51 + Math.cos(a) * 13, -30 + f * 2 + Math.sin(a) * 13], "#8a8f96", 2.2);
+      }
+      ell(c, 51, -30 + f * 2, 9, 9, "#5c6168", OUT, 1.8);
+      ell(c, 48, -33 + f * 2, 3, 2.5, "rgba(255,255,255,0.4)");
+      // head + neck
+      rr(c, -6, -32, 12, 8, 3, "#d9a878", OUT, 1.2);
+      ell(c, 0, -44, 15, 15, "#d9a878", OUT, 2);
+      // bushy eyebrows, fierce eyes, a big nose
+      line(c, [-12, -52, -3, -49], "#1b120c", 3.5);
+      line(c, [12, -52, 3, -49], "#1b120c", 3.5);
+      ell(c, -6, -46, 2.4, 2.2, "#1b120c");
+      ell(c, 6, -46, 2.4, 2.2, "#1b120c");
+      ell(c, 0, -40, 4, 5, "#c98e62", OUT, 1);
+      // fur hat (калпак) with a feather
+      poly(c, [-15, -54, -13, -68, 0, -72, 13, -68, 15, -54], "#1e1714", OUT, 2);
+      for (let x = -12; x <= 12; x += 4) line(c, [x, -56, x + 1, -66], "rgba(255,255,255,0.12)", 1);
+      line(c, [8, -68, 18, -88], "#e8e0cc", 2);
+      line(c, [10, -72, 16, -84], "#c4282b", 2.5);
+      // THE MUSTACHE: two thick halves curling up at the ends, far wider than his shoulders
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(0, -36);
+        c.bezierCurveTo(s * 14, -40, s * 30, -30, s * 44, -34);
+        c.bezierCurveTo(s * 56, -37, s * 62, -46, s * 56, -54);
+        c.bezierCurveTo(s * 52, -58, s * 46, -54, s * 50, -50);
+        c.bezierCurveTo(s * 54, -45, s * 48, -40, s * 40, -40);
+        c.bezierCurveTo(s * 28, -40, s * 14, -32, 0, -31);
+        c.closePath();
+        c.fillStyle = "#24170f";
+        c.fill();
+        c.strokeStyle = OUT;
+        c.lineWidth = 1.8;
+        c.stroke();
+        line(c, [s * 8, -35, s * 26, -35.5, s * 42, -37], "rgba(255,230,190,0.22)", 1.4);
+      }
+    },
+  },
   ghostking: {
     w: 90,
     h: 110,
@@ -2630,6 +2703,27 @@ PROJ_DRAW[PK.barbell] = {
       ell(c, 0, y * 25, 3, 1.6, "#c9ced4");
       rr(c, -3, y * 37 - 2, 6, 4, 1, "#8a8f96", OUT, 0.8);
     }
+  },
+};
+// 🥨 one half of Крали Марко's mustache, flying round him: thick at the root (left), curling up at the tip (right)
+PROJ_DRAW[PK.mustache] = {
+  w: 104,
+  h: 44,
+  draw: (c) => {
+    c.beginPath();
+    c.moveTo(-50, -8);
+    c.bezierCurveTo(-30, -14, 0, 0, 24, -4);
+    c.bezierCurveTo(42, -7, 52, -14, 46, -20);
+    c.bezierCurveTo(42, -24, 36, -20, 39, -16);
+    c.bezierCurveTo(42, -10, 36, -6, 26, -4);
+    c.bezierCurveTo(4, 2, -26, 4, -50, 10);
+    c.closePath();
+    c.fillStyle = "#24170f";
+    c.fill();
+    c.strokeStyle = "rgba(255,210,150,0.55)";
+    c.lineWidth = 1.6;
+    c.stroke();
+    line(c, [-40, 0, -10, -3, 22, -5], "rgba(255,230,190,0.3)", 1.4);
   },
 };
 PROJ_DRAW[PK.bigTsarvul] = PROJ_DRAW[PK.tsarvul]!;

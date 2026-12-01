@@ -89,6 +89,7 @@ const PROJ_BASE: Record<number, number> = {
   [PK.bigBanitsa]: 40,
   [PK.dumbbell]: 12,
   [PK.barbell]: 34,
+  [PK.mustache]: 44,
 };
 /** drawn upright (not turned with the flight direction) */
 const UPRIGHT = new Set<number>([PK.cauldron, PK.scarecrow, PK.jack, PK.note]);
@@ -97,7 +98,7 @@ const SPIN_TRAIL = new Set<number>([PK.axe, PK.bigAxe, PK.tsarvul, PK.bigTsarvul
 /** turned left/right only */
 const SIDEWAYS = new Set<number>([PK.pig, PK.boar, PK.sheep]);
 /** the enemies' attacks: drawn last, on top, with a dark halo + a red edge */
-const FOE = new Set<number>([PK.eball, PK.ebolt, PK.batshot, PK.rock, PK.tornado, PK.poison]);
+const FOE = new Set<number>([PK.eball, PK.ebolt, PK.batshot, PK.rock, PK.tornado, PK.poison, PK.mustache]);
 
 export interface DrawOpts {
   me: string | null;
@@ -1019,6 +1020,24 @@ export class Renderer {
     for (const m of v.marks) if (m.kind !== MK.shrine && m.kind !== MK.portal) drawMark(m);
     for (const q of v.projs) {
       if (q.kind !== PK.poison || !onScreen(q.x, q.y, q.r + 20)) continue;
+      // still arming (q.a < 1): a faint growing spot + a bright ring closing in = "move away", no harm yet
+      if (q.a < 0.999) {
+        const k = Math.max(0, q.a);
+        c.save();
+        c.globalAlpha = 0.25 + k * 0.35;
+        c.fillStyle = "rgba(150,230,70,0.5)";
+        c.beginPath();
+        c.ellipse(q.x, q.y, q.r * (0.25 + k * 0.75), q.r * 0.75 * (0.25 + k * 0.75), 0, 0, Math.PI * 2);
+        c.fill();
+        c.globalAlpha = 1;
+        c.beginPath();
+        c.ellipse(q.x, q.y, q.r, q.r * 0.75, 0, 0, Math.PI * 2);
+        c.strokeStyle = "rgba(220,255,90,0.95)";
+        c.lineWidth = 3;
+        c.stroke();
+        c.restore();
+        continue;
+      }
         const g = c.createRadialGradient(q.x, q.y, 4, q.x, q.y, q.r);
         g.addColorStop(0, "rgba(150,230,70,0.45)");
         g.addColorStop(1, "rgba(90,160,40,0)");
@@ -1263,6 +1282,27 @@ export class Renderer {
       if (!FOE.has(q.kind) || q.kind === PK.poison) continue;
       if (!onScreen(q.x, q.y, q.r + 30)) continue;
       const pulse = 0.5 + 0.5 * Math.sin(this.clock * 12 + q.id);
+      if (q.kind === PK.mustache) {
+        // a swoosh behind the spinning half, then the half itself (no dark halo: it's big enough)
+        const sp = projSprite(q.kind, 0);
+        c.save();
+        c.translate(q.x, q.y);
+        c.rotate(q.a);
+        // speed lines along the circle it sweeps (the boss is ~125 px behind, along -x)
+        for (let i = 0; i < 4; i++) {
+          c.beginPath();
+          c.arc(-125, 0, 85 + i * 28, -0.5 + i * 0.04, -0.04);
+          c.strokeStyle = i % 2 ? `rgba(255,255,255,${0.22 + 0.1 * pulse})` : `rgba(255,70,80,${0.4 + 0.2 * pulse})`;
+          c.lineWidth = 3;
+          c.stroke();
+        }
+        if (sp) {
+          const k = (q.r / 44) * 1.35;
+          c.drawImage(sp, (-sp.width / 4) * k, (-sp.height / 4) * k, (sp.width / 2) * k, (sp.height / 2) * k);
+        }
+        c.restore();
+        continue;
+      }
       if (q.kind === PK.tornado) {
         c.beginPath();
         c.ellipse(q.x, q.y + 4, q.r * 1.2, q.r * 0.5, 0, 0, Math.PI * 2);

@@ -2434,14 +2434,15 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             <div style={{ width: `${Math.min(100, (hud.xp / Math.max(1, hud.xpNext)) * 100)}%` }} />
             <span>Ниво {hud.level}</span>
           </div>
-          <div className="sv-hud-top">
+          <div className={`sv-hud-top ${offers ? "over-cards" : ""}`}>
             <div className="sv-loadout">
               <div className="sv-weapons">
                 {me_?.weapons.map((w) => (
                   <div key={w.id} className={`sv-slot ${w.evo ? "evo" : ""}`} data-tip={w.evo ? `🌟 ${WEAPONS[w.id].evo.name}
 ${WEAPONS[w.id].evo.desc}` : `${WEAPONS[w.id].name} — ниво ${w.lvl}/8
 ${WEAPONS[w.id].desc}
-🌟 на ниво 8 + ${PASSIVES[WEAPONS[w.id].evo.passive].name} → ${WEAPONS[w.id].evo.name}`}>
+🌟 на ниво 8 + ${PASSIVES[WEAPONS[w.id].evo.passive].name}${me_.passives[WEAPONS[w.id].evo.passive] ? " ✔" : " ✘"} → ${WEAPONS[w.id].evo.name}${combosOf(w.id).map((c) => { const C = COMBOS[c]; const other = C.a === w.id ? C.b : C.a; return `
+🔗 4 + ${WEAPONS[other].name} 4${me_.weapons.some((x) => x.id === other) ? " ✔" : ""} → ${C.name} · ${COMBO_SHORT[c] ?? ""}`; }).join("")}`}>
                     <img src={weaponIcon(w.id)} alt="" />
                     <span>{w.evo ? "🌟" : w.lvl}</span>
                   </div>
@@ -2451,7 +2452,8 @@ ${WEAPONS[w.id].desc}
                 {me_ &&
                   (Object.entries(me_.passives) as [PassiveId, number][]).map(([id, l]) => (
                     <div key={id} className="sv-slot small" data-tip={`${PASSIVES[id].name} — ниво ${l}/${PASSIVES[id].max}
-${PASSIVES[id].desc} (на ниво)`}>
+${PASSIVES[id].desc} (на ниво)${WEAPON_IDS.filter((wid) => WEAPONS[wid].evo.passive === id).map((wid) => `
+🌟 + ${WEAPONS[wid].name} 8${me_.weapons.some((x) => x.id === wid) ? " ✔" : ""} → ${WEAPONS[wid].evo.name}`).join("")}`}>
                       <i>{pIcon(id)}</i>
                       <span>{l}</span>
                     </div>

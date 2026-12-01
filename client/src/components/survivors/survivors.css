@@ -402,6 +402,11 @@
 .sv-hud-top input {
   pointer-events: auto;
 }
+/* level-up cards open: the loadout stays above them, so you can still hover it and see what goes with what */
+.sv-hud-top.over-cards .sv-loadout {
+  position: relative;
+  z-index: 6;
+}
 .sv-loadout {
   display: flex;
   flex-direction: column;

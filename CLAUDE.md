@@ -407,6 +407,14 @@ Owner pronouns unknown: use they/them.
   items). Mythic ✧ powers all fire together every `SURV_MYTHIC_EVERY` 15 s (`stepUniques`, timer `stormMT`): Буря (6 bolts),
   Огнен пръстен (fire ring), Метеори (4), Спряно време (freeze ≤ 2 s, not bosses); power capped at 70; old mLeech = 5% heal,
   old mVolley = 1.5 s shield (both no longer rolled). +projectiles only on weapons, max +4 (`SURV_AMOUNT_MAX`, ranges 1–2/2–3/3–4).
+  2026-12-01 (owner): a boss every 3rd wave (`BOSS_WAVE_EVERY` 3; `bossGrow` now +5% hp / +3% dmg per boss, was +8/+5 at every 5th);
+  boss poison puddles (PK.poison) warn `POISON_ARM` 1 s first (q.a 0..1 = arming, drawn as a bright ring) — Блатната майка's
+  could not be dodged; HUD loadout tooltips list evolutions (passives) and combos (weapons) with ✔, and stay hoverable over
+  the level-up cards (`.sv-hud-top.over-cards`). 🥨 New boss **Крали Марко** (`kralimarko`, BOSS_EASY, appended LAST in ENEMIES
+  because ENEMY_IDS indexes go over the network; 2D picture: fur hat, vest, sash, huge mustache, huge bulge in the trousers, mace;
+  3D = upright picture): own AI throws maces (PK.rock fan) + charges; spells mustache (new BossMove: 2 halves `PK.mustache` 35
+  orbit him via `Proj.follow`, ZONES, no harm for `MUSTACHE_WIND` 0.7 s, rage = 3 halves), leap, quake, barrage, dash3; relic
+  "Мустакът на Крали Марко". Pictures: `SURV_MARKO=1 npm test -- tests/92`.
 - **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`. ⛶ full screen for draw/match/survivors = `useGameFullscreen` (GameFullscreen.tsx) in TextChatView: header button + wrapper `.game-fs-wrap`, 🗗 bottom-left to leave; Шметрис keeps its own.
 - **🎨 Paint Wars** (draw & guess; 2026-11-20, channel type="draw"; migration 20261120120000 adds a
   channel to every server + `DrawScore`, 20261120180000 renames it "paint wars"; owner asked for
