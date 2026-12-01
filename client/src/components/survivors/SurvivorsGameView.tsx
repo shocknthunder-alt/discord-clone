@@ -54,7 +54,16 @@ import { survMusic } from "../blocks/music";
 import { DIFF_MECHANICS, HORDE_FROM, PET_TEXT, hordeOver } from "./content";
 import { MYTHIC_FLAVOUR } from "./content";
 import { DIFF_NAMES, GEAR_STAT_TEXT, ITEM_FLAVOUR, ITEM_TEXT, KIND_TEXT, RARITY, SLOT_ICON, SLOT_TEXT, diffText } from "./content";
-import { COMBO_SHORT, BOSS_ULT, BOSS_TOTEMS, ULT_DESC } from "./content";
+import { COMBO_SHORT, BOSS_ULT, BOSS_TOTEMS, ULT_DESC, weaponStats, type WeaponId as WId } from "./content";
+
+/** ⚔️ a weapon's damage for the cards / tooltips: "18 → 28 щети на удар · ×2" (before the hero's bonuses) */
+function dmgLine(id: WId, lvl: number, only = false) {
+  const s = weaponStats(id, lvl);
+  const p = lvl > 1 && !only ? weaponStats(id, lvl - 1) : null;
+  const d = p && p.dmg !== s.dmg ? `${p.dmg} → ${s.dmg}` : `${s.dmg}`;
+  const n = s.amount > 1 || (p && p.amount !== s.amount) ? ` · ×${p && p.amount !== s.amount ? `${p.amount} → ${s.amount}` : s.amount}` : "";
+  return `⚔️ ${d} щети на удар${n}`;
+}
 import { COMBOS, COMBO_IDS, TEMPERS, TIER_ROMAN, comboTier, combosOf, type TemperId } from "./content";
 import { GIFTS, GODS, MAPS, RELICS, RUNE_TEXT, MISSION_ALTARS, isRelic, type GiftId } from "./content";
 import { ACH_TEXT, BOSS_MOVE_DESC, BOSS_ORDER, BOSS_SPELLS, SKIN_TEXT, BOSS_WAVE_EVERY, CURSE_TEXT, ENEMIES, HEROES, HERO_IDS, META_TEXT, PASSIVES, WAVE_SECONDS, WEAPONS, WEAPON_IDS, fmtTime, weaponUpText, type EnemyId, type PassiveId, type WeaponId } from "./content";
@@ -2485,6 +2494,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                   <div key={w.id} className={`sv-slot ${w.evo ? "evo" : ""}`} data-tip={w.evo ? `🌟 ${WEAPONS[w.id].evo.name}
 ${WEAPONS[w.id].evo.desc}` : `${WEAPONS[w.id].name} — ниво ${w.lvl}/8
 ${WEAPONS[w.id].desc}
+${dmgLine(w.id, w.lvl, true)}
 🌟 на ниво 8 + ${PASSIVES[WEAPONS[w.id].evo.passive].name}${me_.passives[WEAPONS[w.id].evo.passive] ? " ✔" : " ✘"} → ${WEAPONS[w.id].evo.name}${combosOf(w.id).map((c) => { const C = COMBOS[c]; const other = C.a === w.id ? C.b : C.a; return `
 🔗 4 + ${WEAPONS[other].name} 4${me_.weapons.some((x) => x.id === other) ? " ✔" : ""} → ${C.name} · ${COMBO_SHORT[c] ?? ""}`; }).join("")}`}>
                     <img src={weaponIcon(w.id)} alt="" />
@@ -2759,6 +2769,11 @@ ${PASSIVES[id].desc} (на ниво)${WEAPON_IDS.filter((wid) => WEAPONS[wid].ev
                             : "Възстановява половината живот."}
                     </small>
                   </>
+                )}
+                {o.kind === "weapon" && (
+                  <div className="sv-card-dmg" title="без бонусите на героя (сила, предмети, дарове)">
+                    {dmgLine(o.id, o.lvl)}
+                  </div>
                 )}
                 {/* one short line each: what + what (levels) → what you get · what it does */}
                 {o.kind === "weapon" &&

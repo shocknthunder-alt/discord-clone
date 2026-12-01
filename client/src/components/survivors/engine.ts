@@ -967,7 +967,7 @@ export class World {
     if (p.maxHp > before && !p.dead) p.hp += p.maxHp - before;
     p.hp = Math.min(p.hp, p.maxHp);
     const g = p.weapons.find((w) => w.id === "chesan");
-    p.auraR = g ? 95 * Math.min(2.2, weaponStats("chesan", g.lvl).area * p.st.area) * (g.evo ? 1.4 : 1) : 0;
+    p.auraR = g ? 140 * Math.min(2.2, weaponStats("chesan", g.lvl).area * p.st.area) * (g.evo ? 1.4 : 1) : 0;
     p.auraEvo = !!g?.evo;
   }
 
@@ -3926,7 +3926,7 @@ export class World {
         const n = Math.min(24, amount * (w.evo ? 2 : 1));
         const sp = s.speed * p.st.projSpeed;
         this.keepCount(p, PK.bee, n, (i) =>
-          this.addProj(p, PK.bee, p.x, p.y, 0, 0, { dmg, pierce: 999, life: Infinity, r: 6 * area, hitCd: s.cd, slow: w.evo ? 1.5 : 0, d: [(i / n) * Math.PI * 2, sp, -1], weapon: wi }),
+          this.addProj(p, PK.bee, p.x, p.y, 0, 0, { dmg, pierce: 999, life: Infinity, r: 9 * area, hitCd: s.cd, slow: w.evo ? 1.5 : 0, d: [(i / n) * Math.PI * 2, sp, -1], weapon: wi }),
         );
         // keep their damage up to date (levels / might)
         for (const q of this.projs) if (q.owner === pi && q.kind === PK.bee) q.dmg = dmg;
@@ -4156,7 +4156,7 @@ export class World {
           for (let k = 0; k < spirals; k++) {
             for (let i = 0; i < amount; i++) {
               const a = w.t2 + k * Math.PI + (i / amount) * Math.PI * 2;
-              this.addProj(p, PK.note, p.x, p.y, Math.cos(a) * sp, Math.sin(a) * sp, { dmg, pierce: s.pierce + (w.evo ? 2 : 0), life: s.dur * p.st.duration, r: 8 * area, weapon: wi });
+              this.addProj(p, PK.note, p.x, p.y, Math.cos(a) * sp, Math.sin(a) * sp, { dmg, pierce: s.pierce + (w.evo ? 2 : 0), life: s.dur * p.st.duration, r: 11 * area, weapon: wi });
             }
           }
           w.t2 += 0.55;
@@ -4219,7 +4219,7 @@ export class World {
   }
 
   private kob(p: Player, i: number, n: number, s: ReturnType<typeof weaponStats>, dmg: number, area: number, life: number, wi: number) {
-    this.addProj(p, PK.kob, p.x, p.y, 0, 0, { dmg, pierce: 999, life, r: 16 * area, hitCd: 0.45, knock: 120, d: [(i / n) * Math.PI * 2, 88 * area, s.speed], weapon: wi });
+    this.addProj(p, PK.kob, p.x, p.y, 0, 0, { dmg, pierce: 999, life, r: 26 * area, hitCd: 0.35, knock: 140, d: [(i / n) * Math.PI * 2, 150 * area, s.speed], weapon: wi });
   }
 
   private explode(p: Player | null, x: number, y: number, r: number, dmg: number, kind: number, wi = -1, stun = 0) {
@@ -4338,7 +4338,7 @@ export class World {
         case PK.bee: {
           if (!p) break;
           // fly at the nearest enemy around the owner, otherwise buzz around them
-          const t = this.nearest(p.x, p.y, 330);
+          const t = this.nearest(p.x, p.y, 480);
           const sp = q.d[1]!;
           let tx: number;
           let ty: number;
@@ -4347,8 +4347,8 @@ export class World {
             ty = t.y + Math.sin(this.t * 9 + q.id) * 10;
           } else {
             q.d[0]! += dt * 3;
-            tx = p.x + Math.cos(q.d[0]!) * 46;
-            ty = p.y + Math.sin(q.d[0]!) * 46;
+            tx = p.x + Math.cos(q.d[0]!) * 95;
+            ty = p.y + Math.sin(q.d[0]!) * 95;
           }
           const dx = tx - q.x;
           const dy = ty - q.y;

@@ -94,9 +94,10 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   kobilitsa: {
     id: "kobilitsa",
     name: "Кобилица",
-    desc: "Кобилици се въртят около теб и помитат всичко наоколо.",
-    base: { dmg: 10, cd: 5, amount: 1, area: 1, speed: 3.2, pierce: 999, dur: 3 },
-    ups: [{ amount: 1 }, { area: 0.25 }, { dmg: 6 }, { amount: 1 }, { dur: 1 }, { speed: 0.3 }, { dmg: 8 }],
+    desc: "Големи кобилици се въртят в широк кръг около теб и помитат всичко наоколо.",
+    // (2026-12-02, owner: the orbiting ones were weak) wider circle, bigger, harder, out more of the time
+    base: { dmg: 18, cd: 3.2, amount: 2, area: 1, speed: 3.2, pierce: 999, dur: 4 },
+    ups: [{ amount: 1 }, { area: 0.25 }, { dmg: 10 }, { amount: 1 }, { dur: 1.5 }, { speed: 0.3, dmg: 6 }, { dmg: 14 }],
     evo: { passive: "kozhuh", name: "Хоро от кобилици", desc: "Не спират да се въртят и са двойно повече." },
   },
   gaida: {
@@ -118,9 +119,9 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   chesan: {
     id: "chesan",
     name: "Чесън",
-    desc: "Вампирите го мразят: вреди на всеки, който се доближи.",
-    base: { dmg: 13, cd: 0.5, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0 },
-    ups: [{ area: 0.2 }, { dmg: 6 }, { cd: 0.07 }, { area: 0.2 }, { dmg: 8 }, { cd: 0.07 }, { area: 0.25 }],
+    desc: "Вампирите го мразят: широк облак около теб вреди на всеки, който влезе в него.",
+    base: { dmg: 18, cd: 0.5, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0 },
+    ups: [{ area: 0.2 }, { dmg: 9 }, { cd: 0.07 }, { area: 0.2 }, { dmg: 11 }, { cd: 0.07 }, { area: 0.25, dmg: 8 }],
     evo: { passive: "boza", name: "Венец от чесън", desc: "По-голям и те лекува, докато има врагове в него." },
   },
   rakia: {
@@ -167,17 +168,17 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   kaval: {
     id: "kaval",
     name: "Кавал",
-    desc: "Ноти излитат на спирала около теб.",
-    base: { dmg: 6, cd: 0.32, amount: 1, area: 1, speed: 250, pierce: 1, dur: 1.6 },
-    ups: [{ dmg: 2 }, { amount: 1 }, { pierce: 1 }, { dmg: 3 }, { cd: 0.06 }, { amount: 1 }, { dmg: 4, pierce: 1 }],
+    desc: "Ноти излитат на спирала около теб и стигат далеч.",
+    base: { dmg: 10, cd: 0.3, amount: 1, area: 1, speed: 300, pierce: 2, dur: 2.2 },
+    ups: [{ dmg: 3 }, { amount: 1 }, { pierce: 1 }, { dmg: 4 }, { cd: 0.06 }, { amount: 1 }, { dmg: 6, pierce: 1 }],
     evo: { passive: "sirene", name: "Вълшебният кавал", desc: "Две спирали, нотите пробиват по трима." },
   },
   kosher: {
     id: "kosher",
     name: "Кошер",
-    desc: "Пчели летят около теб и жилят най-близките врагове.",
-    base: { dmg: 5, cd: 0.5, amount: 2, area: 1, speed: 240, pierce: 999, dur: 0 },
-    ups: [{ amount: 1 }, { dmg: 2 }, { amount: 1 }, { speed: 0.25 }, { dmg: 3 }, { amount: 2 }, { dmg: 4 }],
+    desc: "Рояк пчели кръжи около теб и жили враговете надалеч.",
+    base: { dmg: 9, cd: 0.45, amount: 3, area: 1, speed: 280, pierce: 999, dur: 0 },
+    ups: [{ amount: 1 }, { dmg: 4 }, { amount: 1 }, { speed: 0.25 }, { dmg: 5 }, { amount: 2 }, { dmg: 7 }],
     evo: { passive: "rozovo", name: "Царицата майка", desc: "Двойно повече пчели, ужилените забавят." },
   },
   kazan: {

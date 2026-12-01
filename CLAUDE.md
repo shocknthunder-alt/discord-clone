@@ -430,6 +430,10 @@ Owner pronouns unknown: use they/them.
   themselves). ⏳ after `TIME_RAGE` 90 s casts ×1.67. Co-op (2+ alive, phase 2+, 30%): "mark" (MK.target follows a player, burst
   hurts the others near) / "share" (MK.share, split among those inside). Net: Wire `u` (arena, dark, fog, casts), `b[3]` phase.
   Bears 180 → 85 hp; "Наплечници" → "Нараменници". Test: `SURV_BOSSES=1 npm test -- tests/93`.
+  Orbiting weapons buffed (2026-12-02): кобилица 2 from the start, orbit 150×area, r 26, dmg 18; кошер 3 bees, roam 480,
+  circle 95; кавал dmg 10, dur 2.2; чесън aura 140 base, dmg 18. New looks in render.ts (kob swoosh + water + trail, bee
+  streaks, notes glow/dance, garlic edge + waves). Cards + HUD tooltips show "⚔️ X → Y щети на удар" (`dmgLine`, base values).
+  Kept game input bug: `synced` WeakMap lines the world's lastDash/lastSkill up with the view's counters (e2e 16).
   Stream (2026-12-02): `SfuMediaManager.startEncoderGuard` — media-source frames rise but framesEncoded doesn't for ~4 s = the GPU
   encoder hung (a friend saw 2 s then black) → `forceCpu` + saved setting "cpu" + `refreshScreenVideo`; no frames at all in
   the first 40 s → a hint (`onScreenNotice`).

@@ -2537,3 +2537,11 @@
 .poe-cmp .down {
   color: #ff7a6a;
 }
+
+/* ⚔️ the weapon's damage on a level-up card */
+.sv-card-dmg {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffb36b;
+  text-shadow: 0 1px 2px #000;
+}

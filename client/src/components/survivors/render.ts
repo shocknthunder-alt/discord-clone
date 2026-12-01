@@ -94,7 +94,7 @@ const PROJ_BASE: Record<number, number> = {
 /** drawn upright (not turned with the flight direction) */
 const UPRIGHT = new Set<number>([PK.cauldron, PK.scarecrow, PK.jack, PK.note]);
 /** spinning things leave a blurred trail */
-const SPIN_TRAIL = new Set<number>([PK.axe, PK.bigAxe, PK.tsarvul, PK.bigTsarvul, PK.banitsa, PK.bigBanitsa, PK.dumbbell]);
+const SPIN_TRAIL = new Set<number>([PK.kob, PK.axe, PK.bigAxe, PK.tsarvul, PK.bigTsarvul, PK.banitsa, PK.bigBanitsa, PK.dumbbell]);
 /** turned left/right only */
 const SIDEWAYS = new Set<number>([PK.pig, PK.boar, PK.sheep]);
 /** the enemies' attacks: drawn last, on top, with a dark halo + a red edge */
@@ -916,6 +916,21 @@ export class Renderer {
       // a cached glow, gently breathing (it used to be a new gradient + a 48-point wavy path every frame)
       const br = 1 + Math.sin(this.clock * 3) * 0.03;
       c.drawImage(auraGlow(p.auraEvo), p.x - R * br, p.y - R * 0.92 * br, R * 2 * br, R * 1.84 * br);
+      // a glowing edge + two stink waves rolling outwards (so you see how far it reaches)
+      c.beginPath();
+      c.ellipse(p.x, p.y, R * br, R * 0.92 * br, 0, 0, Math.PI * 2);
+      c.strokeStyle = p.auraEvo ? `rgba(170,255,140,${0.45 + 0.2 * Math.sin(this.clock * 5)})` : `rgba(255,245,200,${0.35 + 0.15 * Math.sin(this.clock * 5)})`;
+      c.lineWidth = 2.5;
+      c.stroke();
+      if (!this.lowFx)
+        for (let k = 0; k < 2; k++) {
+          const t = (this.clock * 0.7 + k * 0.5) % 1;
+          c.beginPath();
+          c.ellipse(p.x, p.y, R * (0.35 + 0.65 * t), R * 0.92 * (0.35 + 0.65 * t), 0, 0, Math.PI * 2);
+          c.strokeStyle = p.auraEvo ? `rgba(170,255,140,${0.4 * (1 - t)})` : `rgba(240,235,190,${0.32 * (1 - t)})`;
+          c.lineWidth = 6 * (1 - t) + 1;
+          c.stroke();
+        }
       // garlic heads circling slowly + wisps rising
       const gs = garlicSprite();
       const n = p.auraEvo ? 8 : 5;
@@ -983,16 +998,33 @@ export class Renderer {
       if (!owner) continue;
       const R = Math.hypot(q.x - owner.x, q.y - owner.y);
       const a = Math.atan2(q.y - owner.y, q.x - owner.x);
-      const g = c.createConicGradient ? c.createConicGradient(a - 1.1, owner.x, owner.y) : null;
+      const g = c.createConicGradient ? c.createConicGradient(a - 1.9 * 0.6, owner.x, owner.y) : null;
       c.beginPath();
-      c.arc(owner.x, owner.y, R, a - 1.1, a);
+      c.arc(owner.x, owner.y, R, 0, Math.PI * 2);
+      c.strokeStyle = "rgba(160,210,255,0.08)";
+      c.lineWidth = q.r * 1.6;
+      c.stroke();
+      const L = 1.9;
+      const g2 = c.createConicGradient ? c.createConicGradient(a - L, owner.x, owner.y) : null;
+      c.beginPath();
+      c.arc(owner.x, owner.y, R, a - L, a);
+      if (g2) {
+        g2.addColorStop(0, "rgba(90,170,255,0)");
+        g2.addColorStop(L / (Math.PI * 2), "rgba(120,200,255,0.55)");
+        g2.addColorStop(1, "rgba(90,170,255,0)");
+        c.strokeStyle = g2;
+      } else c.strokeStyle = "rgba(120,200,255,0.3)";
+      c.lineWidth = q.r * 1.3;
+      c.stroke();
+      c.beginPath();
+      c.arc(owner.x, owner.y, R, a - L * 0.6, a);
       if (g) {
-        g.addColorStop(0, "rgba(255,240,200,0)");
-        g.addColorStop(1.1 / (Math.PI * 2), "rgba(255,240,200,0.45)");
-        g.addColorStop(1, "rgba(255,240,200,0)");
+        g.addColorStop(0, "rgba(255,250,230,0)");
+        g.addColorStop((L * 0.6) / (Math.PI * 2), "rgba(255,250,230,0.7)");
+        g.addColorStop(1, "rgba(255,250,230,0)");
         c.strokeStyle = g;
-      } else c.strokeStyle = "rgba(255,240,200,0.25)";
-      c.lineWidth = 10;
+      } else c.strokeStyle = "rgba(255,240,200,0.35)";
+      c.lineWidth = 4;
       c.stroke();
     }
     for (const q of v.projs) {
@@ -1056,7 +1088,30 @@ export class Renderer {
       }
       if (q.kind === PK.kob) {
         // drops of water flying off the buckets
-        if (Math.random() < 0.25) this.particles.push({ x: q.x + (Math.random() - 0.5) * 20, y: q.y + 6, vx: (Math.random() - 0.5) * 80, vy: -40 - Math.random() * 60, life: 0.45, max: 0.45, col: "#7cc8ff", size: 2.2 });
+        if (Math.random() < (this.lowFx ? 0.2 : 0.6)) this.particles.push({ x: q.x + (Math.random() - 0.5) * q.r, y: q.y + 6, vx: (Math.random() - 0.5) * 120, vy: -50 - Math.random() * 80, life: 0.55, max: 0.55, col: Math.random() < 0.3 ? "#ffffff" : "#7cc8ff", size: 2.6 });
+      }
+      if (q.kind === PK.bee && !this.lowFx) {
+        const tl = 10 + q.r * 2;
+        const gx = c.createLinearGradient(q.x, q.y, q.x - Math.cos(q.a) * tl, q.y - Math.sin(q.a) * tl);
+        gx.addColorStop(0, "rgba(255,210,60,0.7)");
+        gx.addColorStop(1, "rgba(255,210,60,0)");
+        c.beginPath();
+        c.moveTo(q.x, q.y);
+        c.lineTo(q.x - Math.cos(q.a) * tl, q.y - Math.sin(q.a) * tl);
+        c.strokeStyle = gx;
+        c.lineWidth = q.r * 0.9;
+        c.stroke();
+      }
+      if (q.kind === PK.note) {
+        const hue = (this.clock * 120 + q.id * 37) % 360;
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        c.fillStyle = `hsla(${hue},90%,65%,0.35)`;
+        c.beginPath();
+        c.arc(q.x, q.y, q.r * 1.6, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+        if (!this.lowFx && Math.random() < 0.15) this.particles.push({ x: q.x, y: q.y, vx: (Math.random() - 0.5) * 30, vy: -30, life: 0.4, max: 0.4, col: `hsl(${hue},90%,75%)`, size: 2 });
       }
       const sp = projSprite(q.kind, SIDEWAYS.has(q.kind) ? frame : q.kind === PK.bee ? Math.floor(this.clock * 30 + q.id) % 2 : 0);
       if (!sp) continue;
@@ -1086,6 +1141,12 @@ export class Renderer {
       if (SIDEWAYS.has(q.kind)) {
         if (Math.cos(q.a) < 0) c.scale(-1, 1);
       } else if (!UPRIGHT.has(q.kind)) c.rotate(q.a);
+      if (q.kind === PK.note) {
+        // notes dance: a little swing and a beat
+        c.rotate(Math.sin(this.clock * 9 + q.id) * 0.35);
+        const b = 1 + Math.sin(this.clock * 14 + q.id) * 0.12;
+        c.scale(b, b);
+      }
       if (q.kind === PK.eball || q.kind === PK.ebolt) c.globalCompositeOperation = "lighter";
       c.drawImage(sp, -w / 2, -h / 2, w, h);
       c.restore();
