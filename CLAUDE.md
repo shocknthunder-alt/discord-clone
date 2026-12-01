@@ -407,7 +407,7 @@ Owner pronouns unknown: use they/them.
   items). Mythic ✧ powers all fire together every `SURV_MYTHIC_EVERY` 15 s (`stepUniques`, timer `stormMT`): Буря (6 bolts),
   Огнен пръстен (fire ring), Метеори (4), Спряно време (freeze ≤ 2 s, not bosses); power capped at 70; old mLeech = 5% heal,
   old mVolley = 1.5 s shield (both no longer rolled). +projectiles only on weapons, max +4 (`SURV_AMOUNT_MAX`, ranges 1–2/2–3/3–4).
-- **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`.
+- **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`. ⛶ full screen for draw/match/survivors = `useGameFullscreen` (GameFullscreen.tsx) in TextChatView: header button + wrapper `.game-fs-wrap`, 🗗 bottom-left to leave; Шметрис keeps its own.
 - **🎨 Paint Wars** (draw & guess; 2026-11-20, channel type="draw"; migration 20261120120000 adds a
   channel to every server + `DrawScore`, 20261120180000 renames it "paint wars"; owner asked for
   "Skribbl" — refused, that's another game's name): server `server/src/draw/game.ts` (all in memory, per
