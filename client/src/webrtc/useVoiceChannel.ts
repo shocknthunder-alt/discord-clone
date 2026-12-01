@@ -878,10 +878,12 @@ export function useVoiceChannel() {
     const mode = useVoiceStore.getState().screenShareMode;
     let desktopAudioMode: "native" | "loopback" | "none" | undefined;
     let desktopIsScreen = false;
+    let desktopChoiceId: string | null = null;
     // Desktop app: pick the screen/window ourselves (browsers show their own native picker).
     if (window.shmirkaDesktop) {
       const choice = await requestDesktopScreenSource();
       if (!choice) return; // cancelled
+      desktopChoiceId = choice.id;
       desktopIsScreen = choice.id.startsWith("screen:");
       desktopAudioMode = await window.shmirkaDesktop.selectScreenSource(choice.id, choice.audio);
     }
@@ -893,12 +895,26 @@ export function useVoiceChannel() {
       if (name === "NotAllowedError" && !window.shmirkaDesktop) return; // cancelled in the browser picker
       console.error("screen capture failed", err);
       if (desktopAudioMode === "native") stopNativeAppAudio();
-      store.setScreenShareNotice(
-        `${tr("Заснемането на екрана не тръгна", "Screen capture didn't start")} (${name || tr("грешка", "error")}). ${tr("Опитай друг екран/прозорец", "Try another screen/window")}${
-          window.shmirkaDesktop ? tr(" или рестартирай приложението", " or restart the app") : ""
-        }.`,
-      );
-      return;
+      // Second try: video only, no size/fps wishes. On some PCs the sound part (no playback device,
+      // a broken loopback driver) or the 60 fps / size constraints make the whole capture fail.
+      try {
+        if (window.shmirkaDesktop && desktopChoiceId) {
+          await window.shmirkaDesktop.selectScreenSource(desktopChoiceId, false);
+        }
+        screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        desktopAudioMode = "none";
+      } catch (err2) {
+        const name2 = (err2 as DOMException)?.name;
+        if (name2 === "NotAllowedError" && !window.shmirkaDesktop) return;
+        console.error("screen capture retry failed", err2);
+        const detail = [name, (err as Error)?.message].filter(Boolean).join(": ").slice(0, 160);
+        store.setScreenShareNotice(
+          `${tr("Заснемането на екрана не тръгна", "Screen capture didn't start")} (${detail || tr("грешка", "error")}). ${tr("Опитай друг екран/прозорец", "Try another screen/window")}${
+            window.shmirkaDesktop ? tr(" или рестартирай приложението", " or restart the app") : ""
+          }.`,
+        );
+        return;
+      }
     }
     // Desktop app with per-app capture: add the shared program's own sound as the stream's audio track.
     if (desktopAudioMode === "native") {
