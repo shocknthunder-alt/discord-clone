@@ -102,7 +102,7 @@ interface Session {
   cur: Snapshot | null;
   curAt: number;
   interval: number;
-  local: { x: number; y: number; face: number; moving: boolean; dirX: number; dirY: number; dashT: number; dashCd: number; init: boolean; lastDash: number };
+  local: { x: number; y: number; face: number; moving: boolean; dirX: number; dirY: number; dashT: number; dashCd: number; init: boolean; lastDash: number; skBase?: number };
   specIdx: number;
   sentRound: number;
   roundAt: number;
@@ -160,6 +160,8 @@ interface Offers {
 const BASE_SPEED = 165;
 /** an unfinished solo game, kept (paused) when you leave the channel */
 const savedGames = new Map<string, Session>();
+/** which view's input counters a world was last lined up with */
+const synced = new WeakMap<World, object>();
 
 const load = <T,>(key: string, fallback: T): T => {
   try {
@@ -1012,6 +1014,17 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       if (s.world) {
         const w = s.world;
         const stop = s.mode === "solo" && (pausedRef.current || !!offersRef.current);
+        // the dash / skill counters of this view and of the world must start together: a game kept while you
+        // were in another channel came back with fresh counters (0) and Space / Q / E did nothing until you had
+        // pressed them as many times as before; a new game would dash at once
+        if (synced.get(w) !== inputRef.current) {
+          synced.set(w, inputRef.current);
+          const me = w.players.find((p) => p.uid === myId);
+          if (me) {
+            me.lastDash = inp.dash;
+            me.lastSkill = inp.skill;
+          }
+        }
         if (!stop) {
           inputs.set(myId, { mx, my, dash: inp.dash, skill: inp.skill });
           w.step(dt, inputs);
@@ -1089,6 +1102,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           if (mine && !mine.dead && L.init) {
             L.dashCd = Math.max(0, L.dashCd - dt);
             if (L.lastDash < 0) L.lastDash = inp.dash;
+            // the host counts my skill presses from 0 in each new game
+            if (L.skBase === undefined) L.skBase = inp.skill;
             if (inp.dash > L.lastDash) {
               L.lastDash = inp.dash;
               if (L.dashCd <= 0) {
@@ -1128,7 +1143,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           }
           if (now - s.lastInput > 50 && s.partyId) {
             s.lastInput = now;
-            const gi: GuestInput = { x: Math.round(L.x * 10) / 10, y: Math.round(L.y * 10) / 10, f: L.face, m: L.moving ? 1 : 0, dx: Math.round(L.dirX * 100) / 100, dy: Math.round(L.dirY * 100) / 100, dash: L.dashT > 0 ? 1 : 0, sk: inp.skill };
+            const gi: GuestInput = { x: Math.round(L.x * 10) / 10, y: Math.round(L.y * 10) / 10, f: L.face, m: L.moving ? 1 : 0, dx: Math.round(L.dirX * 100) / 100, dy: Math.round(L.dirY * 100) / 100, dash: L.dashT > 0 ? 1 : 0, sk: inp.skill - (L.skBase ?? inp.skill) };
             getSocket()?.emit(SocketEvents.SurvInput, { partyId: s.partyId, d: gi });
           }
           view = { ...view, players: view.players.map((p) => (p.uid === myId && !p.dead ? { ...p, x: L.x, y: L.y, face: L.face, moving: L.moving, dashT: L.dashT } : p)) };
