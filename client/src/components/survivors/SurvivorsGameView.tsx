@@ -1677,18 +1677,27 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               )}
             </div>
             <h3>
-              Проклятия <span className="sv-dim">(по-трудно, повече злато: ×{goldMul.toFixed(2)})</span>
+              Проклятия <span className="sv-dim">— по избор: играта става по-трудна, а ти печелиш повече злато</span>
             </h3>
             <div className="sv-curses">
               {SURV_CURSES.map((c) => (
                 <button key={c.id} className={`sv-curse ${curses.includes(c.id) ? "on" : ""}`} onClick={() => toggleCurse(c.id)} disabled={!!myParty && myParty.hostId !== myId}>
                   <span>{CURSE_TEXT[c.id].icon}</span>
-                  <b>{CURSE_TEXT[c.id].name}</b>
-                  <small>
-                    {CURSE_TEXT[c.id].desc} · +{c.gold}%
-                  </small>
+                  <b>
+                    {CURSE_TEXT[c.id].name} <em className="sv-curse-gold">+{c.gold}% 🪙</em>
+                  </b>
+                  <small>{CURSE_TEXT[c.id].desc}</small>
                 </button>
               ))}
+            </div>
+            <div className="sv-curse-sum">
+              {curses.length ? (
+                <>
+                  Избрани: {curses.length} · златото в края на играта <b>×{goldMul.toFixed(2)}</b>
+                </>
+              ) : (
+                <>Няма избрани — цъкни някое, за да го включиш (пак цъкни = махаш го).</>
+              )}
             </div>
             <button className="sv-big" onClick={startSolo} disabled={!!myParty}>
               ▶ Играй сам
@@ -2165,7 +2174,15 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                   <span>
                     → <b className="sv-dust">+{recItems.reduce((x, it) => x + survSalvageDust(it), 0)} ✨</b>
                   </span>
-                  <small className="sv-dim">обикновен 2 · магически 6 · рядък 16 · уникален 40 · митичен 120 (+10% на ниво трудност)</small>
+                  <small className="sv-dim">
+                    {[2, 6, 16, 40, 120].map((d, r) => (
+                      <span key={r}>
+                        {r > 0 && " · "}
+                        <b style={{ color: RARITY[r]!.color }}>{RARITY[r]!.name.toLowerCase()}</b> {d}
+                      </span>
+                    ))}{" "}
+                    (+10% на ниво трудност)
+                  </small>
                   <button className="sv-big" disabled={!recItems.length} onClick={() => salvage(recItems)}>
                     ♻️ Рециклирай
                   </button>

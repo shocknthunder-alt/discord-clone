@@ -177,6 +177,21 @@
   opacity: 0.7;
   font-size: 11px;
 }
+.sv-curse-gold {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffd36b;
+  margin-left: 4px;
+}
+.sv-curse-sum {
+  font-size: 12px;
+  opacity: 0.85;
+  margin: 2px 0 6px;
+}
+.sv-curse-sum b {
+  color: #ffd36b;
+}
 .sv-menu .sv-curse.on {
   background: rgba(200, 60, 200, 0.2);
   border-color: rgba(220, 90, 220, 0.7);
@@ -1881,8 +1896,10 @@
   border-radius: 8px;
   background: rgba(20, 40, 20, 0.4);
 }
-.sv-rar-btn {
+.sv-rar-btn,
+.sv-menu .sv-rar-btn {
   color: var(--rc);
+  font-weight: 700;
   border-color: color-mix(in srgb, var(--rc) 60%, #000);
   font-family: Georgia, "Times New Roman", serif;
 }

@@ -1,0 +1,22 @@
+import { expect, test } from "@playwright/test";
+import { api, closeAll, openAs, openServer, openTextChannel, register, serverWith } from "./helpers";
+test.skip(!process.env.SURV_MENU, "pictures only on demand");
+test("menu pictures", async ({ browser }) => {
+  const u = await register("menushot");
+  const server = await serverWith(u);
+  const { textChannel } = await api(u.token, "POST", `/servers/${server.id}/text-channels`, { name: "шмиркленд", type: "survivors" });
+  await api(u.token, "POST", `/text-channels/${textChannel.id}/survivors/run`, { seconds: 600, kills: 3000, level: 30, gold: 100, bosses: 3, coop: false, hero: "peyo", curses: [], wave: 20, loot: [0, 0, 1, 1, 2, 2, 3, 4] });
+  const a = await openAs(browser, u);
+  await a.page.addInitScript(() => localStorage.setItem("survMusic", "0"));
+  await a.page.setViewportSize({ width: 1500, height: 1000 });
+  await a.page.reload();
+  await openServer(a.page, server.name);
+  await openTextChannel(a.page, "шмиркленд");
+  await a.page.locator(".sv-curse", { hasText: "Орда" }).click();
+  await a.page.locator(".sv-curses").locator("..").screenshot({ path: "explore/surv-curses.png" });
+  await a.page.getByRole("button", { name: /Снаряжение/ }).click();
+  await a.page.getByRole("button", { name: /Рециклиране/ }).first().click();
+  await expect(a.page.locator(".sv-recycle")).toBeVisible();
+  await a.page.locator(".sv-recycle-view").screenshot({ path: "explore/surv-recycle.png" });
+  await closeAll(a.context);
+});

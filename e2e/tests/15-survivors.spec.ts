@@ -43,7 +43,7 @@ test.describe("🧟 Шмиркленд", () => {
 
     // a curse → the gold multiplier goes up
     await a.page.locator(".sv-curse", { hasText: "Орда" }).click();
-    await expect(a.page.locator(".sv-col h3", { hasText: "Проклятия" })).toContainText("×1.30");
+    await expect(a.page.locator(".sv-curse-sum")).toContainText("×1.30");
 
     await a.page.getByRole("button", { name: /Играй сам/ }).click();
     await expect(a.page.locator(".sv-canvas")).toBeVisible();

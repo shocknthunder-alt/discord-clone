@@ -1144,13 +1144,13 @@ export const BLESSINGS: Record<BlessingId, string> = {
 /* ───────────── curses ───────────── */
 
 export const CURSE_TEXT: Record<SurvCurseId, { name: string; icon: string; desc: string }> = {
-  wolves: { name: "Гладни вълци", icon: "🐺", desc: "враговете са с 25% по-бързи" },
-  winter: { name: "Люта зима", icon: "❄️", desc: "лекуването е с 50% по-слабо" },
-  horde: { name: "Орда", icon: "👹", desc: "с 50% повече врагове" },
-  evileye: { name: "Уроки", icon: "🧿", desc: "враговете имат с 50% повече живот" },
-  nomagnet: { name: "Къси ръце", icon: "🤏", desc: "събираш от половин разстояние" },
-  night: { name: "Тъмна нощ", icon: "🌑", desc: "виждаш само около себе си" },
-  glass: { name: "Стъклен човек", icon: "🥂", desc: "половин живот" },
+  wolves: { name: "Гладни вълци", icon: "🐺", desc: "Враговете тичат с 25% по-бързо." },
+  winter: { name: "Люта зима", icon: "❄️", desc: "Лекуваш се наполовина (храна, умения, възстановяване)." },
+  horde: { name: "Орда", icon: "👹", desc: "Идват 50% повече врагове." },
+  evileye: { name: "Уроки", icon: "🧿", desc: "Враговете имат +50% живот, босовете +30%." },
+  nomagnet: { name: "Къси ръце", icon: "🤏", desc: "Вдигаш кристалите и нещата чак отблизо (половин обхват)." },
+  night: { name: "Тъмна нощ", icon: "🌑", desc: "Цялата игра е в мрак — виждаш само кръг около себе си." },
+  glass: { name: "Стъклен човек", icon: "🥂", desc: "Имаш половин живот." },
 };
 
 /* ───────────── the gold shop ───────────── */
