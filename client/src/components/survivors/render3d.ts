@@ -161,7 +161,7 @@ const HERO3D: Record<SurvHeroId, Hero3D> = {
   tseko: { model: "rogue", scale: 0.95, show: [], cells: (l) => ({ ...rogueCells(l), 8: l.body, 9: l.body, 6: l.hat }), skillAnim: "Cheer" },
   nikola: { model: "mage", scale: 1, show: ["Spellbook_open", "1H_Wand", "Mage_Cape"], cells: (l) => ({ ...mageCells(l), 10: "#f4f6f8", 1: "#6a6a6a" }), skillAnim: "Spellcast_Long" },
   gitsa: { model: "rogue_hooded", scale: 0.95, show: ["Rogue_Cape"], extra: [["barbarian", "Mug"]], cells: rogueCells, skillAnim: "Throw" },
-  strahil: { model: "barbarian", scale: 1.18, show: ["2H_Axe"], cells: (l) => ({ ...barbCells(l), 1: "#2a2420" }), skillAnim: "2H_Melee_Attack_Spinning" },
+  strahil: { model: "barbarian", scale: 1.18, show: ["2H_Axe"], cells: (l) => ({ ...barbCells(l), 1: "#e3c66c" }), skillAnim: "2H_Melee_Attack_Spinning" },
   vela: { model: "mage", scale: 0.95, show: ["1H_Wand", "Mage_Cape"], cells: (l) => ({ ...mageCells(l), 1: l.hat, 9: l.trim }), skillAnim: "Spellcast_Shoot" },
   gosho: { model: "barbarian", scale: 1.1, show: ["Barbarian_Hat", "Barbarian_Cape"], cells: (l) => ({ ...barbCells(l), 7: shade(l.body, 1.4), 1: "#3a3028" }), skillAnim: "Taunt" },
   mitko: { model: "barbarian", scale: 1.15, show: [], cells: (l) => ({ ...barbCells(l), 9: l.skin, 1: l.hat }), skillAnim: "Cheer" },

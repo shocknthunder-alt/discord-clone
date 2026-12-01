@@ -396,7 +396,7 @@ Owner pronouns unknown: use they/them.
   gifts. ᚱ RUNES (shared `SURV_RUNES`, POST `/survivors/rune` buy, `/survivors/runes` wear; 2 slots +1 at 3 bosses +1 after a
   mission win): stat runes + god runes (start with a gift of that god); co-op members get their worn runes from the server
   (`survRunesOf`). Net: enemy type now 6 bits (bit 14 = +32: there are > 32 kinds), snapshot `ms` = mission. e2e 15 test 3.
-  2026-12-01 (owner): Ламя = "Ламята Спаска"; Баткан (id strahil) = "Стоян Колев" (new quote; look not changed yet — owner to describe);
+  2026-12-01 (owner): Ламя = "Ламята Спаска"; Баткан (id strahil) = "Стоян Колев" (new quote; short blond hair, blue eyes, sunglasses, gold chain, leather jacket, white tee, jeans);
   Спаска's skill = feast + ONE huge banitsa (`PK.bigBanitsa` 32) rolling on a widening spiral round her for 6 s; Митьо Крика =
   bodybuilder (2D tank top / bare arms / belt, 3D barbarian), weapon id `krik` is now 🏋️ Гири (`PK.dumbbell` 33: arc throw, slam +
   stun, hops on up to 3 times; evo Чугунени гири; item hidrokrik = Чугунена гира; combo Гръмовни гири), skill "Нацепин!" = 8 rolling

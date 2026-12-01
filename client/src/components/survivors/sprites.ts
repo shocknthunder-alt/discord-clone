@@ -299,7 +299,7 @@ function body(c: Ctx, b: Body, frame: number, before?: (r: Rig) => void): Rig {
 }
 
 /** The head: an angular jaw, shaded, with a face looking to the right. */
-function head(c: Ctx, r: Rig, skin: string, o: { brow?: string; noEyes?: boolean; old?: boolean } = {}) {
+function head(c: Ctx, r: Rig, skin: string, o: { brow?: string; noEyes?: boolean; old?: boolean; eye?: string } = {}) {
   const x = r.head.x;
   const y = r.head.y;
   c.beginPath();
@@ -336,7 +336,7 @@ function head(c: Ctx, r: Rig, skin: string, o: { brow?: string; noEyes?: boolean
   c.fill();
   c.beginPath();
   c.arc(x + 5.2, y - 1.8, 0.95, 0, Math.PI * 2);
-  c.fillStyle = "#3a2a1a";
+  c.fillStyle = o.eye ?? "#3a2a1a";
   c.fill();
   c.beginPath();
   c.arc(x + 5.5, y - 2.15, 0.3, 0, Math.PI * 2);
@@ -793,8 +793,9 @@ function drawHero(c: Ctx, hero: SurvHeroId, frame: number, skin: SurvSkinId = "c
       break;
     }
     case "strahil": {
-      // Баткан: broad shoulders, an open leather jacket, a white tee, a thick chain, bald with a beard
-      const r = body(c, { skin: L.skin, shirt: L.trim, pants: "#2e4a7a", boots: "#141414", sw: 12.5, hip: 8, coat: { color: L.body, to: 7 }, limb: 1.3 }, frame, (r) => {
+      // Стоян Колев: broad shoulders, an open black leather jacket, a white tee, a thick gold chain, jeans,
+      // short blond hair, blue eyes, clean-shaven
+      const r = body(c, { skin: L.skin, shirt: L.trim, pants: "#3d5f8f", boots: "#141414", sw: 12.5, hip: 8, coat: { color: L.body, to: 7 }, limb: 1.3 }, frame, (r) => {
         // a big two-handed axe resting on the shoulder, behind the head
         const bx = r.sh.x - 13;
         const by = r.sh.y - 16;
@@ -809,14 +810,24 @@ function drawHero(c: Ctx, hero: SurvHeroId, frame: number, skin: SurvSkinId = "c
       c.strokeStyle = L.hat;
       c.lineWidth = 2.6;
       c.stroke();
-      head(c, r, L.skin, { brow: "#1a120c" });
-      // bald shine, beard and a scar
-      c.beginPath();
-      c.ellipse(r.head.x + 2.5, r.head.y - 7.5, 3.5, 1.6, -0.2, 0, Math.PI * 2);
-      c.fillStyle = "rgba(255,255,255,0.32)";
-      c.fill();
-      hair(c, [-5, 3.5, 0.5, 7.8, 5.4, 6.6, 8.4, 3.4, 8.6, 1.6, 3, 2.6, -1.5, 1.2], "#2a1d14", r);
-      line(c, at(r, [-1.5, -3, 0.5, 1]), "rgba(170,60,50,0.7)", 1);
+      head(c, r, L.skin, { brow: "#b8913e", eye: "#2f7fd6" });
+      // short blond hair, a little spiky on top
+      hair(c, [-7.4, -3.6, -7, -8.6, -3.5, -11.4, 0, -10.6, 2.5, -12, 5, -10.8, 7.6, -9.4, 8, -6, 4, -8.6, -1, -8.2, -5.2, -6.6, -6, -3.2], "#e3c66c", r);
+      line(c, at(r, [-3, -10.2, 4.5, -10.4]), "rgba(255,245,200,0.6)", 0.9);
+      // sunglasses: a dark lens with a shine, the bridge over the nose, the arm back to the ear
+      poly(c, at(r, [2.2, -3.8, 8.6, -3.8, 8.2, -0.6, 6.4, 0.4, 3.2, 0, 2.4, -1.6]), "#101418", OUT, 0.7);
+      line(c, at(r, [3.4, -3, 5.4, -1]), "rgba(120,200,255,0.55)", 0.8);
+      line(c, at(r, [8.6, -3.4, 9.8, -2.6]), "#101418", 1);
+      line(c, at(r, [2.2, -3.2, -2, -1.6]), "#101418", 1);
+      // the chain: gold links
+      for (let i = 0; i <= 6; i++) {
+        const t = i / 6;
+        const lx = s.x - 3.5 + t * 8;
+        const ly = s.y + 0.5 + Math.sin(t * Math.PI) * 10.5;
+        ell(c, lx, ly, 1.3, 1, "#ffe08a", "#8a6410", 0.5);
+      }
+      // jeans: a seam down the front leg
+      line(c, [r.hip.x + 2.5, r.hip.y + 2, r.fKnee.x + 1, r.fKnee.y, r.fFoot.x + 1, r.fFoot.y - 3], "rgba(220,190,120,0.55)", 0.7);
       tube(c, { x: s.x + 10.5, y: s.y + 1.5 }, r.fElbow, 3.6, 3.2, L.body);
       tube(c, r.fElbow, r.fHand, 3.2, 2.7, L.body);
       tube(c, r.fHand, { x: r.fHand.x + 0.6, y: r.fHand.y + 1.6 }, 2.8, 2.6, L.skin);
