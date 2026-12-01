@@ -403,6 +403,10 @@ Owner pronouns unknown: use they/them.
   barbells (`PK.barbell` 34) + 6 s pump on himself. Mythic mLeech = crits only (≤3%), mChrono = own slow `Enemy.chronoK` ≤ 25%
   (old items capped in the engine). Crafting ×2 (16/48/120 dust). Full build: a 🔁 swap card (`Offer` kind "swap": one weapon →
   a random weapon you don't have, same level, not evolved) for party gold, 40 + 25 per swap (≤ 200).
+  2026-12-02 (owner): legendary ✦ powers are GONE (not rolled; `isDeadPower` drops them from `survGearStats` and hides them on
+  items). Mythic ✧ powers all fire together every `SURV_MYTHIC_EVERY` 15 s (`stepUniques`, timer `stormMT`): Буря (6 bolts),
+  Огнен пръстен (fire ring), Метеори (4), Спряно време (freeze ≤ 2 s, not bosses); power capped at 70; old mLeech = 5% heal,
+  old mVolley = 1.5 s shield (both no longer rolled). +projectiles only on weapons, max +4 (`SURV_AMOUNT_MAX`, ranges 1–2/2–3/3–4).
 - **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`.
 - **🎨 Paint Wars** (draw & guess; 2026-11-20, channel type="draw"; migration 20261120120000 adds a
   channel to every server + `DrawScore`, 20261120180000 renames it "paint wars"; owner asked for

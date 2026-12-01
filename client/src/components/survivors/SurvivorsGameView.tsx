@@ -40,6 +40,7 @@ import {
   survSalvageDust,
   survLookKey,
   isUniquePower,
+  isDeadPower,
   SURV_CRAFT,
   SURV_ITEM_KINDS,
   type SurvItemKind,
@@ -1305,7 +1306,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             {it.d ? <> · ☠️ {DIFF_NAMES[it.d]}</> : null}
           </div>
           <div className="poe-sep" />
-          {it.s.map(([k, v], i) => (
+          {it.s.map(([k, v], i) => (isDeadPower(k) || (k === "amount" && kind !== "weapon") ? null :
             <div key={i} className={`poe-mod ${i === 0 ? "implicit" : ""} ${isUniquePower(k) ? (k.startsWith("m") ? "myth" : "uniq") : ""}`}>
               {GEAR_STAT_TEXT[k]?.(v) ?? k}
             </div>
@@ -1324,8 +1325,9 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                   спрямо носения <b style={{ color: RARITY[vs.r]!.color }}>{ITEM_TEXT[vs.b]?.name ?? vs.b}</b>:
                 </small>
                 {(() => {
-                  const a = new Map(it.s);
-                  const b2 = new Map(vs.s);
+                  const live = (s: SurvItem["s"]) => s.filter(([k]) => !isDeadPower(k) && (k !== "amount" || kind === "weapon"));
+                  const a = new Map(live(it.s));
+                  const b2 = new Map(live(vs.s));
                   const keys = [...new Set([...a.keys(), ...b2.keys()])];
                   return keys.map((k) => {
                     const d = Math.round(((a.get(k) ?? 0) - (b2.get(k) ?? 0)) * 100) / 100;

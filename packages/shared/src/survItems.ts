@@ -52,7 +52,13 @@ export type SurvGearStat =
 export const SURV_UNIQUE_POWERS: SurvGearStat[] = ["uDashBolt", "uKillNova", "uLastStand", "uFireSteps", "uBurnAura", "uCritHeal", "uFullHp", "uThorns", "uGoldKill"];
 export const isUniquePower = (k: string) => (k.startsWith("u") || k.startsWith("m")) && k.length > 2 && k[1] === k[1]!.toUpperCase();
 /** ✧ the very strong powers of mythic items */
-export const SURV_MYTHIC_POWERS: SurvGearStat[] = ["mPhoenix", "mStorm", "mLeech", "mChrono", "mCritBoom", "mVolley"];
+// (2026-12-02, owner) every mythic power now fires once every 15 s and isn't too strong; mLeech / mVolley are no longer rolled
+// (old items keep them: a small heal / a short shield every 15 s)
+export const SURV_MYTHIC_POWERS: SurvGearStat[] = ["mPhoenix", "mStorm", "mChrono", "mCritBoom"];
+/** seconds between two goes of the mythic powers */
+export const SURV_MYTHIC_EVERY = 15;
+/** legendary ✦ powers do nothing any more (2026-12-02): they're dropped from the gear sum and hidden on items */
+export const isDeadPower = (k: string) => isUniquePower(k) && !isMythicPower(k);
 export const isMythicPower = (k: string) => k.startsWith("m") && k.length > 2 && k[1] === k[1]!.toUpperCase();
 
 
@@ -85,12 +91,12 @@ export const SURV_GEAR_STATS: Record<SurvGearStat, { min: number; max: number; d
   uThorns: { min: 2, max: 4, dec: 1 },
   uGoldKill: { min: 5, max: 10 },
   // mythic powers
-  mPhoenix: { min: 60, max: 100 },
-  mStorm: { min: 50, max: 80 },
+  mPhoenix: { min: 40, max: 60 },
+  mStorm: { min: 40, max: 60 },
   // (2026-12-01, owner: too strong) leech = only critical hits, chrono at most 25% (old items are capped in the engine)
   mLeech: { min: 1, max: 2, dec: 1 },
-  mChrono: { min: 12, max: 20 },
-  mCritBoom: { min: 40, max: 70 },
+  mChrono: { min: 1.2, max: 1.8, dec: 1 },
+  mCritBoom: { min: 40, max: 60 },
   mVolley: { min: 1, max: 1 },
 };
 /** stats an extra roll may pick (amount = legendary only, heroWeapon = weapons only) */
@@ -101,7 +107,9 @@ export const SURV_RARITY_MUL = [1, 1.4, 1.9, 2.6, 3.4];
 export const SURV_RARITY_COUNT = 5;
 export const SURV_RARITY_MAX = 4;
 /** +projectiles a weapon can roll at a difficulty */
-export const survAmountRange = (d: number): [number, number] => (d >= 8 ? [5, 6] : d >= 4 ? [3, 4] : [1, 2]);
+// (2026-12-02) at most +4, and only on weapons
+export const SURV_AMOUNT_MAX = 4;
+export const survAmountRange = (d: number): [number, number] => (d >= 8 ? [3, 4] : d >= 4 ? [2, 3] : [1, 2]);
 /** how much a stat grows with the difficulty the item dropped at: +15% a level (×2.5 at 10) */
 export const survDiffStatMul = (d: number) => 1 + 0.15 * Math.max(0, d);
 
@@ -224,11 +232,6 @@ export function survRollItem(rand: () => number, baseId: string, rarity: number,
     const stat = pool.splice(k, 1)[0]!;
     s.push([stat, rollStat(rand, stat, r, diff)]);
   }
-  if (r >= 3) {
-    // ✦ every legendary item: one unique power
-    const u = SURV_UNIQUE_POWERS[Math.floor(rand() * SURV_UNIQUE_POWERS.length)]!;
-    s.push([u, rollStat(rand, u, r, diff)]);
-  }
   // 🎯 +projectiles only on weapons (rare 15%, legendary 30%, mythic 50%)
   if (base.slot === "weapon" && r >= 2 && rand() < [0, 0, 0.15, 0.3, 0.5][r]!) s.push(["amount", rollStat(rand, "amount", r, diff)]);
   if (r === 4) {
@@ -264,9 +267,10 @@ export function survGearStats(items: SurvItem[] | undefined, worn: Partial<Recor
     const it = items?.find((i) => i.id === worn?.[slot]);
     if (!it || used.has(it.id) || !survItemFits(it, hero, slot)) continue;
     used.add(it.id);
-    // +projectiles count from the weapon only (2026-12-01)
-    for (const [k, v] of it.s) if (k !== "amount" || slot === "weapon") out[k] = (out[k] ?? 0) + v;
+    // +projectiles count from the weapon only (2026-12-01); legendary ✦ powers are gone (2026-12-02)
+    for (const [k, v] of it.s) if ((k !== "amount" || slot === "weapon") && !isDeadPower(k)) out[k] = (out[k] ?? 0) + v;
   }
+  if (out.amount) out.amount = Math.min(SURV_AMOUNT_MAX, out.amount);
   return out;
 }
 
@@ -276,7 +280,7 @@ export function cleanSurvGearStats(v: unknown): Partial<Record<SurvGearStat, num
   for (const k of Object.keys(SURV_GEAR_STATS) as SurvGearStat[]) {
     const x = (v as Record<string, unknown>)[k];
     // ten items, legendary at difficulty 10 ≈ 15 × 2.6 × 1.6 each
-    if (typeof x === "number" && Number.isFinite(x) && x > 0) out[k] = Math.min(k === "amount" ? 6 : isUniquePower(k) ? 200 : 600, x);
+    if (typeof x === "number" && Number.isFinite(x) && x > 0) if (!isDeadPower(k)) out[k] = Math.min(k === "amount" ? SURV_AMOUNT_MAX : isUniquePower(k) ? 200 : 600, x);
   }
   return out;
 }

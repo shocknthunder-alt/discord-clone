@@ -1,5 +1,5 @@
 import type { SurvCurseId, SurvGearStat, SurvHeroId, SurvMapId, SurvMetaKey, SurvRuneId, SurvSkinId } from "@discord-clone/shared";
-import { survRollRarity } from "@discord-clone/shared";
+import { SURV_MYTHIC_EVERY, survRollRarity } from "@discord-clone/shared";
 import {
   AFFIXES,
   GIFTS,
@@ -836,7 +836,7 @@ export class World {
     s.greed += gr("greed") / 100;
     // +projectiles from gear count up to 2 (it was capped at 1 — two "+1 снаряд" items gave only one)
     // +projectiles: from the weapon only (survGearStats), by the difficulty it dropped at
-    s.amount += Math.min(6, gr("amount")) + (gr("mVolley") ? 1 : 0);
+    s.amount += Math.min(4, gr("amount"));
     // 🔨 tempers
     const te = (id: TemperId) => temperEff(p.tempers?.[id] ?? 0) * TEMPERS[id].per;
     s.might += te("might");
@@ -1280,13 +1280,8 @@ export class World {
       if (Math.random() < 0.05 + p.st.luck * 0.4 + p.st.crit) {
         d *= critMul;
         crit = true;
-        if (p.gear.uCritHeal) this.heal(p, p.gear.uCritHeal);
-        // ✧ leech: only critical hits, at most 3% and 3 hp a hit
-        if (p.gear.mLeech && e.type !== "pot") this.heal(p, Math.min(3, (d * Math.min(3, p.gear.mLeech)) / 100));
-        if (p.gear.mCritBoom && wi !== -6 && Math.random() < 0.3) this.explode(p, e.x, e.y, 75 * p.st.area, this.skillDmg(p, p.gear.mCritBoom), 3, -6);
       }
       if (p.st.slayer && (e.boss || e.elite)) d *= 1 + p.st.slayer;
-      if (p.gear.uFullHp && p.hp > p.maxHp * 0.8) d *= 1 + p.gear.uFullHp / 100;
       const vp = p.gifts.veles_poison ?? 0;
       if (vp && e.type !== "altar") {
         e.poisonT = 3;
@@ -1458,37 +1453,34 @@ export class World {
     this.stepRelics(p, dt);
   }
 
-  /** ✦ unique powers that run by themselves */
+  /** ✧ mythic powers (2026-12-02): all of them go off together once every 15 s, none too strong.
+   *  (Legendary ✦ powers are gone: survGearStats leaves them out.) */
   private stepUniques(p: Player, dt: number) {
-    p.lastStandT = Math.max(0, p.lastStandT - dt);
     const g = p.gear;
-    if (g.mStorm && (p.stormMT -= dt) <= 0) {
-      p.stormMT = 3;
-      const near = this.within(p.x, p.y, 480).filter((e) => e.type !== "pot");
-      near.sort(() => Math.random() - 0.5);
-      for (const e of near.slice(0, 5)) {
+    if (!g.mStorm && !g.mPhoenix && !g.mCritBoom && !g.mChrono && !g.mLeech && !g.mVolley) return;
+    if ((p.stormMT -= dt) > 0) return;
+    p.stormMT = SURV_MYTHIC_EVERY;
+    const pow = (v: number) => this.skillDmg(p, Math.min(70, v));
+    const near = this.within(p.x, p.y, 520).filter((e) => e.type !== "pot" && e.type !== "altar");
+    if (g.mStorm) {
+      // ⚡ Буря: lightning on 6 enemies
+      for (const e of [...near].sort(() => Math.random() - 0.5).slice(0, 6)) {
         this.fx.push([FX.bolt, Math.round(e.x + rand(-30, 30)), Math.round(e.y - 420), Math.round(e.x), Math.round(e.y)]);
-        this.hurt(e, this.skillDmg(p, g.mStorm), p, 0, 0, 0, 2, -6);
+        this.hurt(e, pow(g.mStorm), p, 0, 0, 0, 2, -6);
       }
+    }
+    if (g.mPhoenix) this.explode(p, p.x, p.y, 200 * Math.min(1.5, p.st.area), pow(g.mPhoenix), 3, -6); // 🔥 Огнен пръстен
+    if (g.mCritBoom) {
+      // ☄️ Метеори: 4 falling on enemies nearby
+      for (const e of [...near].sort(() => Math.random() - 0.5).slice(0, 4)) this.explode(p, e.x, e.y, 90, pow(g.mCritBoom), 3, -6, 0.3);
     }
     if (g.mChrono) {
-      // ✧ chrono: its own slow (at most 25%), not the 50% of slowT
-      const k = Math.min(25, g.mChrono) / 100;
-      for (const e of this.within(p.x, p.y, 200 * p.st.area)) {
-        if (e.boss) continue;
-        e.chronoT = 0.25;
-        e.chronoK = Math.max(e.chronoK, k);
-      }
+      // ⏳ Спряно време: everything but bosses round you freezes for a moment
+      this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 300, 4]);
+      for (const e of this.within(p.x, p.y, 300)) if (!e.boss && e.type !== "pot" && e.type !== "altar") e.frozenT = Math.max(e.frozenT, Math.min(2, g.mChrono));
     }
-    if (!g.uFireSteps && !g.uBurnAura) return;
-    p.uniqT -= dt;
-    if (p.uniqT > 0) return;
-    p.uniqT = 0.4;
-    const grow = 1 + this.wave * 0.08;
-    if (g.uFireSteps && p.moving) this.addProj(p, PK.fire, p.x, p.y + 8, 0, 0, { dmg: g.uFireSteps * 0.4 * p.st.might * grow, pierce: 999, life: 1.8, r: 28, hitCd: 0.4, weapon: -6 });
-    if (g.uBurnAura) {
-      for (const e of this.within(p.x, p.y, 125 * p.st.area)) if (e.type !== "pot") this.hurt(e, g.uBurnAura * 0.4 * p.st.might * grow, p, 0, 0, 0, 1, -6);
-    }
+    if (g.mLeech) this.heal(p, p.maxHp * 0.05); // old items: 💧 Извор
+    if (g.mVolley) p.invulnT = Math.max(p.invulnT, 1.5); // old items: 🛡️ Щит
   }
 
   /** 🐾 the pet flies to the richest spot of things it fetches (many close together beats one near), pulls in all it
@@ -1684,9 +1676,6 @@ export class World {
     if (p) {
       p.kills++;
       if (p.relics.includes("wolfking") && p.kills % 10 === 0) this.heal(p, p.maxHp * 0.04);
-      // ✦ unique powers
-      if (p.gear.uKillNova && p.kills % 12 === 0) this.explode(p, e.x, e.y, 110 * p.st.area, this.skillDmg(p, p.gear.uKillNova), 3, -6);
-      if (p.gear.uGoldKill && Math.random() < p.gear.uGoldKill / 100) this.gems.push({ x: e.x + 6, y: e.y, k: GK.coin, v: 1, mag: false, sp: 0 });
     }
     this.streak++;
     this.streakT = 2.5;
@@ -1909,25 +1898,6 @@ export class World {
       p.invulnT = 2;
       this.fx.push([FX.banner, `🌾 Мокош закриля ${p.name}!`, 2]);
       this.fx.push([FX.revive, this.players.indexOf(p)]);
-      return;
-    }
-    if (p.gear.mPhoenix && !p.phoenixUsed && p.hp - d <= 0) {
-      // ✧ phoenix: up again once a game, in a ring of fire
-      p.phoenixUsed = true;
-      p.hp = p.maxHp * Math.min(1, p.gear.mPhoenix / 100);
-      p.invulnT = 3;
-      this.explode(p, p.x, p.y, 260 * p.st.area, this.skillDmg(p, 90), 3, -6, 1);
-      this.fx.push([FX.banner, `✧ ${p.name} се възражда като феникс!`, 2]);
-      this.fx.push([FX.revive, this.players.indexOf(p)]);
-      return;
-    }
-    if (p.gear.uLastStand && p.lastStandT <= 0 && p.hp - d < p.maxHp * 0.25) {
-      // ✦ last stand: a few seconds untouchable, hitting twice as hard
-      p.lastStandT = 60;
-      p.invulnT = p.gear.uLastStand;
-      p.buffs.might = Math.max(p.buffs.might, p.gear.uLastStand);
-      this.refreshStats(p);
-      this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 50), "✦ Последен отпор!", "#e0782c"]);
       return;
     }
     if (p.relics.includes("zmey") && !p.heartUsed && p.hp - d <= 0) {
@@ -2307,16 +2277,6 @@ export class World {
   /** skill damage: might + grows with the wave (enemies get tougher every wave) */
   /** ⚡ Гръмовен скок */
   private dashEnd(p: Player) {
-    if (p.gear.uDashBolt) {
-      const hit = new Set<number>();
-      for (let i = 0; i < Math.round(p.gear.uDashBolt); i++) {
-        const t = this.nearest(p.x, p.y, 420, hit);
-        if (!t) break;
-        hit.add(t.id);
-        this.fx.push([FX.bolt, Math.round(p.x), Math.round(p.y - 10), Math.round(t.x), Math.round(t.y)]);
-        this.hurt(t, this.skillDmg(p, 30), p, 0, 0, 0, 2, -6);
-      }
-    }
     if (p.relics.includes("karak")) this.explode(p, p.x, p.y, 120 * p.st.area, this.skillDmg(p, 30), 3, -4, 0.3);
     const l = p.gifts.perun_dash ?? 0;
     if (!l) return;
@@ -2604,10 +2564,7 @@ export class World {
       if (p.dead || p.gone) continue;
       const rr = e.r + PLAYER_R - 4;
       if (dist2(p.x, p.y, e.x, e.y) < rr * rr) {
-        const was = p.invulnT;
         this.hurtPlayer(p, e.dmg, this.nameOf(e));
-        // ✦ thorns: whoever bites you gets it back
-        if (p.gear.uThorns && was <= 0 && p.invulnT > 0) this.hurt(e, e.dmg * p.gear.uThorns * p.st.might, p, 0, 0, 0, 1, -6);
       }
     }
   }
