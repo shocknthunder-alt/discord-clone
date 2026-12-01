@@ -461,6 +461,7 @@ export function useVoiceChannel() {
       onScreenAvailable: (userId) => {
         upsertPeerMediaByUserId(userId, { isScreenSharing: true });
       },
+      onScreenNotice: (text) => useVoiceStore.getState().setScreenShareNotice(text),
       onCameraStream: (userId, stream) => {
         upsertPeerMediaByUserId(userId, { cameraStream: stream });
       },

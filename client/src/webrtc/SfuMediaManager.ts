@@ -1,6 +1,6 @@
 import { Device, type types as MsTypes } from "mediasoup-client";
 import type { Socket } from "socket.io-client";
-import { getScreenShareAutoRefreshMin, getScreenShareEncoder } from "./devicePrefs";
+import { getScreenShareAutoRefreshMin, getScreenShareEncoder, setScreenShareEncoder } from "./devicePrefs";
 
 export type ConnectionQuality = "good" | "medium" | "poor" | "unknown";
 
@@ -33,6 +33,8 @@ interface SfuMediaManagerCallbacks {
   onPeerQualityChange?: (userId: string, lossQuality: ConnectionQuality) => void;
   /** This client's own round-trip time to the SFU. */
   onLocalRtt?: (rttMs: number | null) => void;
+  /** Something the streamer should know about their share (encoder switched, capture stopped). */
+  onScreenNotice?: (text: string) => void;
 }
 
 const STATS_POLL_INTERVAL_MS = 2500;
@@ -419,6 +421,7 @@ export class SfuMediaManager {
     }
 
     this.startScreenBitrateAdaptation();
+    this.startEncoderGuard();
 
     const audioTrack = screenStream.getAudioTracks()[0];
     if (audioTrack) {
@@ -427,6 +430,74 @@ export class SfuMediaManager {
         appData: { type: "screen-audio" } satisfies ProducerAppData,
       });
     }
+  }
+
+  /**
+   * The GPU encoder can hang on some machines: the screen is still captured (media-source frames go
+   * up) but nothing gets encoded, and viewers see the first 2 seconds, then black. Seen on a friend's
+   * PC (2026-12-02). Then switch this share (and the saved setting) to the CPU encoder by itself.
+   * A capture that gives no frames at all within the first half minute gets a hint instead.
+   */
+  private encoderGuard: ReturnType<typeof setInterval> | null = null;
+  private forceCpu = false;
+  private startEncoderGuard() {
+    this.stopEncoderGuard();
+    let lastSrc = -1;
+    let lastEnc = -1;
+    let stuck = 0;
+    let idle = 0;
+    let warnedCapture = false;
+    let triedCpuRefresh = false;
+    const started = Date.now();
+    this.encoderGuard = setInterval(() => {
+      const p = this.screenVideoProducer;
+      if (!p || p.closed || this.refreshingScreen) return;
+      void p
+        .getStats()
+        .then((report) => {
+          let src = 0;
+          let enc = 0;
+          report.forEach((s: { type?: string; kind?: string; frames?: number; framesEncoded?: number }) => {
+            if (s.type === "media-source" && s.kind === "video") src += s.frames ?? 0;
+            if (s.type === "outbound-rtp" && s.kind === "video") enc += s.framesEncoded ?? 0;
+          });
+          if (lastSrc >= 0) {
+            const dSrc = src - lastSrc;
+            const dEnc = enc - lastEnc;
+            stuck = dSrc > 5 && dEnc <= 0 ? stuck + 1 : 0;
+            idle = dSrc <= 0 && dEnc <= 0 ? idle + 1 : 0;
+          }
+          lastSrc = src;
+          lastEnc = enc;
+          if (stuck >= 2) {
+            stuck = 0;
+            lastSrc = -1;
+            const cpu = this.forceCpu || getScreenShareEncoder() === "cpu";
+            if (!cpu) {
+              this.forceCpu = true;
+              setScreenShareEncoder("cpu");
+              this.callbacks.onScreenNotice?.(
+                "Енкодерът на видеокартата спря да праща кадри — минах на енкодиране през процесора (Настройки → Стрийм → Кодиране). Ако стриймът пак засича, ползвай „Лек“ или „Стандартен“.",
+              );
+              void this.refreshScreenVideo().catch((err) => console.warn("cpu fallback refresh failed", err));
+            } else if (!triedCpuRefresh) {
+              triedCpuRefresh = true;
+              void this.refreshScreenVideo().catch((err) => console.warn("encoder refresh failed", err));
+            }
+          }
+          if (idle >= 4 && !warnedCapture && Date.now() - started < 40_000) {
+            warnedCapture = true;
+            this.callbacks.onScreenNotice?.(
+              "Екранът спря да дава кадри (видеокартата/Windows не пуска заснемането). Спри и пробвай да споделиш само прозореца на играта, или пусни играта в Borderless вместо Fullscreen.",
+            );
+          }
+        })
+        .catch(() => {});
+    }, 2000);
+  }
+  private stopEncoderGuard() {
+    if (this.encoderGuard) clearInterval(this.encoderGuard);
+    this.encoderGuard = null;
   }
 
   private screenVideoTrack: MediaStreamTrack | null = null;
@@ -516,7 +587,7 @@ export class SfuMediaManager {
       const h264s = codecs.filter((c) => c.mimeType.toLowerCase() === "video/h264");
       const profileOf = (c: (typeof codecs)[number]) => String(c.parameters?.["profile-level-id"] ?? "").toLowerCase();
       const h264 =
-        getScreenShareEncoder() === "cpu"
+        this.forceCpu || getScreenShareEncoder() === "cpu"
           ? (h264s.find((c) => profileOf(c).startsWith("42")) ?? codecs.find((c) => c.mimeType.toLowerCase() === "video/vp8"))
           : (h264s.find((c) => profileOf(c).startsWith("64")) ?? h264s[0]);
 
@@ -827,6 +898,7 @@ export class SfuMediaManager {
 
   stopScreenShare() {
     this.stopScreenBitrateAdaptation();
+    this.stopEncoderGuard();
     for (const producer of [this.screenVideoProducer, this.screenAudioProducer]) {
       if (!producer) continue;
       this.socket.emit("sfu:close-producer", { roomId: this.roomId, producerId: producer.id });
