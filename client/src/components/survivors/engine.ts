@@ -1887,7 +1887,7 @@ export class World {
       return;
     }
     let d = Math.max(1, dmg - p.st.armor);
-    if (p.skillT > 0 && p.hero === "strahil") d *= 0.5;
+    if (p.skillT > 0 && (p.hero === "strahil" || p.hero === "mitko")) d *= 0.5;
     if (p.gifts.perun_storm && p.gT.storm <= 0) {
       p.gT.storm = 1.2;
       this.strike(p, p.x, p.y, 320, 3 + p.gifts.perun_storm, (20 + 15 * p.gifts.perun_storm) * p.st.might);
@@ -2358,28 +2358,14 @@ export class World {
         p.storm = 3;
         p.stormT = 0;
         break;
-      case "mitko": {
-        // НАЦЕПИН: 8 barbells roll out at the crowd; he is pumped for 6 s
-        p.buffs.cheers = Math.max(p.buffs.cheers, 6);
+      case "mitko":
+        // НАЦЕПИН: pumped for 8 s — twice the size, +100% damage, huge dumbbells, half damage taken, can't be pulled / rooted
+        p.skillT = 8;
+        p.buffs.might = Math.max(p.buffs.might, 8);
+        p.rootT = 0;
         this.refreshStats(p);
-        const near = this.within(p.x, p.y, 700).sort((a, b) => dist2(a.x, a.y, p.x, p.y) - dist2(b.x, b.y, p.x, p.y));
-        const n = 8;
-        for (let i = 0; i < n; i++) {
-          const t = near[Math.min(near.length - 1, i * 3)];
-          const a = t && i < 5 ? Math.atan2(t.y - p.y, t.x - p.x) + rand(-0.15, 0.15) : (i / n) * Math.PI * 2 + rand(-0.2, 0.2);
-          this.addProj(p, PK.barbell, p.x + Math.cos(a) * 30, p.y + Math.sin(a) * 30, Math.cos(a) * 400, Math.sin(a) * 400, {
-            dmg: this.skillDmg(p, 95),
-            pierce: 999,
-            life: 2.6,
-            r: 34 * Math.min(1.5, p.st.area),
-            hitCd: 0.5,
-            knock: 260,
-            stun: 0.6,
-          });
-        }
-        this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 140, 5]);
+        this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 160, 5]);
         break;
-      }
       case "stana":
         p.buffs.herbs = 8;
         this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), Math.round(270 * p.st.area), 6]);
@@ -2660,7 +2646,7 @@ export class World {
         if (pm.t > 1.7) return false;
         for (const p of this.alive) {
           const d = Math.hypot(e.x - p.x, e.y - p.y);
-          if (p.remote || d > PULL_R || d < e.r + 20) continue;
+          if (p.remote || d > PULL_R || d < e.r + 20 || (p.skillT > 0 && p.hero === "mitko")) continue;
           p.x += ((e.x - p.x) / d) * 150 * dt;
           p.y += ((e.y - p.y) / d) * 150 * dt;
         }
@@ -2680,7 +2666,7 @@ export class World {
         this.fx.push([FX.boom, Math.round(pm.x), Math.round(pm.y), 75, 6]);
         for (const p of this.alive) {
           if (dist2(p.x, p.y, pm.x, pm.y) > (75 + PLAYER_R) ** 2) continue;
-          p.rootT = 2;
+          if (!(p.skillT > 0 && p.hero === "mitko")) p.rootT = 2;
           this.hurtPlayer(p, e.dmg * 0.5, `${this.nameOf(e)} — вкопаване`);
           this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 40), "🕸️", "#c8a8ff"]);
         }
@@ -3566,6 +3552,7 @@ export class World {
         case "krik": {
           // 🏋️ dumbbells: thrown in an arc at an enemy, slam where they land, hop on to the next one (up to 3 times)
           const n = amount * (w.evo ? 2 : 1);
+          const pump = p.skillT > 0 && p.hero === "mitko" ? 1.7 : 1;
           const near = this.within(p.x, p.y, 420).sort((a, b) => dist2(a.x, a.y, p.x, p.y) - dist2(b.x, b.y, p.x, p.y));
           for (let i = 0; i < n; i++) {
             const t = near.length ? near[Math.min(near.length - 1, i * 2 + Math.floor(Math.random() * 2))]! : null;
@@ -3577,10 +3564,10 @@ export class World {
               dmg,
               pierce: 999,
               life: fly,
-              r: 12 * area * (w.evo ? 1.35 : 1),
+              r: 12 * area * (w.evo ? 1.35 : 1) * pump,
               stun: s.dur * (w.evo ? 1.6 : 1),
               // sx sy tx ty · slam radius · hops left · arc height
-              d: [p.x, p.y - 10, tx, ty, 62 * area * (w.evo ? 1.45 : 1), Math.min(3, s.pierce), 90],
+              d: [p.x, p.y - 10, tx, ty, 62 * area * (w.evo ? 1.45 : 1) * pump, Math.min(3, s.pierce), 90],
               weapon: wi,
             });
           }

@@ -399,7 +399,7 @@ Owner pronouns unknown: use they/them.
   2026-12-01 (owner): Ламя = "Ламята Спаска"; Баткан (id strahil) = "Стоян Колев" (new quote; short blond hair, blue eyes, sunglasses, gold chain, leather jacket, white tee, jeans);
   Спаска's skill = feast + ONE huge banitsa (`PK.bigBanitsa` 32) rolling on a widening spiral round her for 6 s; Митьо Крика =
   bodybuilder (2D tank top / bare arms / belt, 3D barbarian), weapon id `krik` is now 🏋️ Гири (`PK.dumbbell` 33: arc throw, slam +
-  stun, hops on up to 3 times; evo Чугунени гири; item hidrokrik = Чугунена гира; combo Гръмовни гири), skill "Нацепин!" = 8 rolling
+  stun, hops on up to 3 times; evo Чугунени гири; item hidrokrik = Чугунена гира; combo Гръмовни гири), skill "Нацепин!" (2026-12-02) = PUMP 8 s: skillT, buffs.might, ×2 size (2D draw, 3D root scale 1.8), dumbbells ×1.7, half damage, no pull/root (old: 8 rolling
   barbells (`PK.barbell` 34) + 6 s pump on himself. Mythic mLeech = crits only (≤3%), mChrono = own slow `Enemy.chronoK` ≤ 25%
   (old items capped in the engine). Crafting ×2 (16/48/120 dust). Full build: a 🔁 swap card (`Offer` kind "swap": one weapon →
   a random weapon you don't have, same level, not evolved) for party gold, 40 + 25 per swap (≤ 200).

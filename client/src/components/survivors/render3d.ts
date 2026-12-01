@@ -1294,6 +1294,7 @@ export class Renderer3D {
     h.lx = p.x;
     h.ly = p.y;
     h.root.position.set(p.x, 0, p.y + 16);
+    h.root.scale.setScalar(p.skillT > 0 && p.hero === "mitko" ? 1.8 : 1);
     h.root.rotation.set(0, h.yaw, 0);
     h.body.rotation.set(0, 0, 0);
     h.body.position.set(0, 0, 0);

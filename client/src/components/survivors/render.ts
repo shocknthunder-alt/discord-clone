@@ -1190,7 +1190,13 @@ export class Renderer {
                 c.lineWidth = 2;
                 c.stroke();
               }
-            } else if (!T && (!blink || p.hurtT > 0)) c.drawImage(sp, p.x - sp.width / 4, p.y - sp.height / 4 - 14, sp.width / 2, sp.height / 2);
+            } else if (!T && (!blink || p.hurtT > 0)) {
+              // 💪 Митьо pumped up: twice as big, feet on the same spot
+              const k = p.skillT > 0 && p.hero === "mitko" ? 2 : 1;
+              const w = (sp.width / 2) * k;
+              const h = (sp.height / 2) * k;
+              c.drawImage(sp, p.x - w / 2, p.y - 14 + sp.height / 4 - h, w, h);
+            }
             c.globalAlpha = 1;
             if (p.veil) {
               // 🧶 Мокош's veil: a golden thread around you
@@ -1207,7 +1213,7 @@ export class Renderer {
             }
             if ((p as { shield?: boolean }).shield || p.skillT > 0) {
               c.beginPath();
-              c.arc(p.x, p.y - 2, p.skillT > 0 && p.hero === "tseko" ? 130 : p.skillT > 0 && p.hero === "strahil" ? 175 : 30, 0, Math.PI * 2);
+              c.arc(p.x, p.y - 2, p.skillT > 0 && p.hero === "tseko" ? 130 : p.skillT > 0 && p.hero === "strahil" ? 175 : p.skillT > 0 && p.hero === "mitko" ? 48 : 30, 0, Math.PI * 2);
               c.strokeStyle = p.skillT > 0 ? "rgba(255,120,60,0.5)" : "rgba(170,230,255,0.7)";
               c.lineWidth = 2.5;
               c.stroke();
