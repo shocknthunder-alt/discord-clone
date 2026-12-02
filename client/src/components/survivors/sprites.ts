@@ -1643,6 +1643,32 @@ const ENEMY_DRAW0: Record<Exclude<EnemyId, "altar" | "velikan" | "gorskicar" | "
       for (let i = -6; i <= 6; i += 3) ell(c, i, -30, 1.4, 1.4, ["#ff3b3b", "#3bb3ff", "#ffe23b", "#3bff7a", "#ff3bd2"][(i + 6) / 3]!);
     },
   },
+  runchest: {
+    // 🏃 a small treasure chest on two skinny running legs, gold peeking out
+    w: 56,
+    h: 58,
+    draw: (c, f) => {
+      const s = f ? 1 : -1;
+      line(c, [-7, 8, -9 - s * 6, 22], "#3a2516", 3);
+      line(c, [7, 8, 9 + s * 6, 22], "#3a2516", 3);
+      ell(c, -10 - s * 6, 23, 4, 2.5, "#2a1a10");
+      ell(c, 10 + s * 6, 23, 4, 2.5, "#2a1a10");
+      rr(c, -16, -8, 32, 18, 3, "#9a6a3a", OUT, 1.8);
+      c.beginPath();
+      c.moveTo(-16, -8);
+      c.quadraticCurveTo(0, -24, 16, -8);
+      c.closePath();
+      c.fillStyle = "#b07a42";
+      c.fill();
+      c.strokeStyle = OUT;
+      c.lineWidth = 1.8;
+      c.stroke();
+      for (const x of [-10, 10]) line(c, [x, -14, x, 10], "#d8b25a", 2.5);
+      rr(c, -4, -6, 8, 7, 2, "#e8c25a", OUT, 1.2);
+      for (const [x, y] of [[-8, -12], [4, -15], [10, -11]] as [number, number][]) ell(c, x, y, 3, 2, "#ffd34d", OUT, 0.8);
+      ell(c, -4, -18, 2, 2, "#fff6c0");
+    },
+  },
   mimic: {
     w: 104,
     h: 100,
@@ -2884,6 +2910,28 @@ const PICK_DRAW: Record<number, { w: number; h: number; draw: Draw }> = {
       line(c, [-7, -8, -7, 12], "#f2c230", 2);
       line(c, [7, -8, 7, 12], "#f2c230", 2);
       rr(c, -2.5, 0, 5, 6, 1, "#f2c230", OUT, 1);
+    },
+  },
+  [GK.cons]: {
+    // 💣🧪❄️ a little leather pouch tied with a red string, something glowing inside
+    w: 28,
+    h: 30,
+    draw: (c) => {
+      ell(c, 0, 0, 14, 13, "rgba(255,230,120,0.25)");
+      c.beginPath();
+      c.moveTo(-5, -6);
+      c.bezierCurveTo(-13, -2, -12, 10, 0, 11);
+      c.bezierCurveTo(12, 10, 13, -2, 5, -6);
+      c.closePath();
+      c.fillStyle = "#9a6a3a";
+      c.fill();
+      c.strokeStyle = OUT;
+      c.lineWidth = 1.5;
+      c.stroke();
+      poly(c, [-5, -6, -7, -11, 0, -9, 7, -11, 5, -6], "#7a5230", OUT, 1.2);
+      line(c, [-6, -6, 6, -6], "#d4202a", 2);
+      ell(c, -3, 2, 3, 2.5, "rgba(255,255,255,0.25)");
+      ell(c, 3, 3, 2.2, 2.2, "#ffe27a");
     },
   },
   [GK.relic]: {

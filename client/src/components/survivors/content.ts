@@ -218,6 +218,28 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
 
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
 /** ⚔️ close combat (you must be near: hits hard) / 🏹 from afar, many hits (less per hit) / 💥 thrown blasts in between */
+/** 🔥💧⚡☣️ elements (2026-12-02): an enemy that already has one reacts to the next — see ELEMENT_TEXT */
+export type Element = "fire" | "water" | "lightning" | "poison";
+export const WEAPON_ELEMENT: Partial<Record<WeaponId, Element>> = {
+  rakia: "fire",
+  banitsa: "fire",
+  kazan: "fire",
+  kobilitsa: "water",
+  kaval: "water",
+  tesla: "lightning",
+  pishtov: "lightning",
+  tebeshir: "lightning",
+  chesan: "poison",
+  kosher: "poison",
+  martenitsa: "poison",
+};
+export const ELEMENT_ICON: Record<Element, string> = { fire: "🔥", water: "💧", lightning: "⚡", poison: "☣️" };
+export const ELEMENT_TEXT: Record<Element, string> = {
+  fire: "🔥 Огън: отровен враг избухва (☣️💥 удря всички наоколо); мокър → пара (💨 забавя, +50% щети)",
+  water: "💧 Вода: мокри враговете 3 с — мълния по мокър = ⚡💧 верига, огън по мокър = 💨 пара",
+  lightning: "⚡ Мълния: по мокър враг ×1.6 и прескача на 2 съседа; по замръзнал — ❄️⚡ разбива го ×3",
+  poison: "☣️ Отрова: трови враговете — огън по отровен = ☣️💥 взрив",
+};
 export const WEAPON_RANGE: Record<WeaponId, "melee" | "ranged" | "mid"> = {
   sarp: "melee", gaida: "melee", chesan: "melee", kobilitsa: "melee", krik: "melee",
   kaval: "ranged", kosher: "ranged", martenitsa: "ranged", tesla: "ranged", pishtov: "ranged", tebeshir: "ranged", tsarvul: "ranged",
@@ -443,6 +465,7 @@ export type EnemyId =
   | "bearking"
   | "mimic"
   | "kralimarko"
+  | "runchest"
   | "totem"
   | "altar"
   | "velikan"
@@ -508,6 +531,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   // (2026-12-01) appended at the end: ENEMY_IDS indexes go over the network
   totem: { id: "totem", name: "Тотем", hp: 100, speed: 0, dmg: 0, r: 22, xp: 6, from: 999 },
   kralimarko: { id: "kralimarko", name: "Крали Марко", hp: 3000, speed: 70, dmg: 24, r: 38, xp: 110, from: 999, boss: true, ranged: true },
+  // 🎯 (2026-12-02) a task: a chest on legs that runs away from you (harmless, digs itself in after 22 s)
+  runchest: { id: "runchest", name: "Бягащ сандък", hp: 60, speed: 150, dmg: 0, r: 16, xp: 10, from: 999 },
 };
 
 export const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
@@ -1121,7 +1146,7 @@ export const WAVE_THEMES: { name: string; mobs: EnemyId[] }[] = [
 ];
 
 /** 🎯 a task for the wave (not on boss waves) */
-export type TaskKind = "kill" | "nohit" | "gems" | "pots" | "elite" | "streak";
+export type TaskKind = "kill" | "nohit" | "gems" | "pots" | "elite" | "streak" | "runner" | "fires";
 /** every this many waves is a boss wave (from wave 25 on two bosses at once) */
 export const BOSS_WAVE_EVERY = 2;
 /** seconds of fighting in a wave, and the breather after it */

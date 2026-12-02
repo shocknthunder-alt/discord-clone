@@ -13,6 +13,8 @@ const MAX_DMG_FX = 30;
 
 /** What a guest shows in the HUD for a player (the host's world has it all). */
 export interface NetPlayer extends RPlayer {
+  /** 💣🧪❄️ carried things (CONS indexes) */
+  bag?: number[];
   weapons: { id: WeaponId; lvl: number; evo: boolean }[];
   passives: Partial<Record<PassiveId, number>>;
   speed: number;
@@ -169,6 +171,7 @@ export function encodeSnapshot(w: World, fx: Fx[], withGems: boolean): Wire {
     x.pet ? [x.pet.k, Math.round(x.pet.x - ox), Math.round(x.pet.y - oy), x.pet.face] : 0,
     // 💀 the recap only when it matters (down, or the game is over)
     x.dead || w.over ? { k: x.recap.killer, l: x.recap.last, b: Object.entries(x.recap.by).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([s, d]) => [s, Math.round(d)]) } : 0,
+    x.bag ?? [],
   ]);
 
   // effects: cap the floating numbers, they're the bulk
@@ -289,6 +292,7 @@ export function decodeSnapshot(raw: unknown, prevGems: RGem[]): Snapshot | null 
       recap: a[32] && typeof a[32] === "object" ? { killer: String((a[32] as { k?: unknown }).k ?? ""), last: ((a[32] as { l?: unknown[] }).l ?? []) as { s: string; d: number; t: number }[], by: Object.fromEntries(((a[32] as { b?: [string, number][] }).b ?? []) as [string, number][]) } : undefined,
       pet: Array.isArray(a[31]) && typeof a[31][0] === "string" ? { k: a[31][0] as string, x: (a[31][1] as number) + ox, y: (a[31][2] as number) + oy, face: (a[31][3] as number) || 1 } : null,
       tempers: Object.fromEntries(((a[28] as number[][] | undefined) ?? []).map(([id, n]) => [TEMPER_IDS[id!]!, n!]).filter(([id]) => id)),
+      bag: Array.isArray(a[33]) ? (a[33] as unknown[]).filter((k): k is number => typeof k === "number").slice(0, 3) : [],
     } as NetPlayer & { gone: boolean; shield: boolean };
   });
   const [level, xp, xpNext, kills, gold, bosses, wave, waveT, breakT, waveLeft, waveTotal, streak] = w.h;
@@ -380,4 +384,6 @@ export interface GuestInput {
   dy: number;
   dash: number;
   sk: number;
+  /** R presses (counted from this game's start) */
+  us?: number;
 }

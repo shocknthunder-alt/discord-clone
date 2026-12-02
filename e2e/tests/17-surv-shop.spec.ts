@@ -47,7 +47,46 @@ test("merchant, deals, late boss hp", async ({ browser }) => {
   const bet = await W<number>(`(w) => w.bossBet + (w.dealHp > 1 ? 1 : 0)`);
   expect(deal.hp < 1 || deal.might > 0 || deal.cd > 0 || bet > 0 || (await W<number>(`(w) => w.players[0].evos`)) > 0).toBe(true);
 
+  // 💣 carried things: R uses the first one
+  await W(`(w) => { w.players[0].bag = [0, 1]; }`);
+  await expect(a.page.locator(".sv-cons")).toBeVisible();
+  await a.page.keyboard.press("KeyR");
+  await expect.poll(() => W<number>(`(w) => w.players[0].bag.length`)).toBe(1);
+
+  // 🔥💧⚡ elements: lightning on a wet enemy ×1.6, on a frozen one ×3
+  const r = await W<number[]>(`(w) => {
+    const p = w.players[0];
+    const e = w.spawn("zombie", p.x + 400, p.y, { hp: 1e6 });
+    e.wetT = 3;
+    const a = w.react(e, "lightning", 10, p, 0);
+    e.reactT = 0; e.frozenT = 2;
+    const b = w.react(e, "lightning", 10, p, 0);
+    e.dead = true;
+    return [a, b];
+  }`);
+  expect(r).toEqual([16, 30]);
+
+  // 🎯 new tasks: light the fires, catch the running chest
+  await W(`(w) => { for (let i = 0; i < 300 && (!w.task || w.task.kind !== "fires"); i++) w.newTask(5); }`);
+  expect(await W<string>(`(w) => w.task.kind`)).toBe("fires");
+  for (let i = 0; i < 3; i++) {
+    await W(`(w) => { const m = w.marks.filter((m) => m.kind === 14 && m.a < 1)[0]; const p = w.players[0]; p.x = m.x; p.y = m.y; }`);
+    await a.page.waitForTimeout(1900);
+  }
+  await a.page.locator(".sv-canvas").screenshot({ path: "explore/surv-fires.png" });
+  expect(await W<number>(`(w) => w.task.state`)).toBe(1);
+  await W(`(w) => { for (let i = 0; i < 300 && (!w.task || w.task.kind !== "runner" || w.task.state !== 0); i++) w.newTask(5); }`);
+  await a.page.waitForTimeout(600);
+  await a.page.locator(".sv-canvas").screenshot({ path: "explore/surv-runner.png" });
+  await W(`(w) => { const e = w.enemies.find((e) => e.type === "runchest" && !e.dead); w.hurt(e, 1e9, w.players[0]); }`);
+  await expect.poll(() => W<number>(`(w) => w.task.state`)).toBe(1);
+
   // 💀 late bosses: wave 20 boss has far more hp than the old formula
+  for (let i = 0; i < 5 && (await a.page.locator(".sv-card").count()) > 0; i++) {
+    await a.page.locator(".sv-card").first().click();
+    await a.page.waitForTimeout(300);
+  }
+  await W(`(w) => { w.xp = 0; }`);
   const hp = await W<number>(`(w) => { w.wave = 19; w.breakT = 0.01; w.waveBosses = []; for (const e of w.enemies) e.dead = true; return 0; }`);
   expect(hp).toBe(0);
   await expect.poll(() => W<number>(`(w) => w.waveBosses.length`), { timeout: 5000 }).toBeGreaterThan(0);

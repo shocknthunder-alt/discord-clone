@@ -69,9 +69,9 @@ function dmgLine(id: WId, lvl: number, only = false) {
 }
 import { COMBOS, COMBO_IDS, TEMPERS, TIER_ROMAN, comboTier, combosOf, type TemperId } from "./content";
 import { GIFTS, GODS, MAPS, RELICS, RUNE_TEXT, MISSION_ALTARS, isRelic, type GiftId } from "./content";
-import { DEAL_TEXT } from "./content";
+import { DEAL_TEXT, ELEMENT_TEXT, WEAPON_ELEMENT } from "./content";
 import { ACH_TEXT, BOSS_MOVE_DESC, BOSS_ORDER, BOSS_SPELLS, SKIN_TEXT, BOSS_WAVE_EVERY, CURSE_TEXT, ENEMIES, HEROES, HERO_IDS, META_TEXT, PASSIVES, WAVE_SECONDS, WEAPONS, WEAPON_IDS, fmtTime, weaponUpText, type EnemyId, type PassiveId, type WeaponId } from "./content";
-import { FX, World, isBossWave, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
+import { CONS, FX, World, isBossWave, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
 import { SNAP_HZ, decodeSnapshot, encodeSnapshot, lerpView, type GuestInput, type GuestMsg, type HostMsg, type NetPlayer, type Snapshot } from "./net";
 import { Renderer } from "./render";
 import type { Renderer3D } from "./render3d";
@@ -115,7 +115,7 @@ interface Session {
   cur: Snapshot | null;
   curAt: number;
   interval: number;
-  local: { x: number; y: number; face: number; moving: boolean; dirX: number; dirY: number; dashT: number; dashCd: number; init: boolean; lastDash: number; skBase?: number };
+  local: { x: number; y: number; face: number; moving: boolean; dirX: number; dirY: number; dashT: number; dashCd: number; init: boolean; lastDash: number; skBase?: number; usBase?: number };
   specIdx: number;
   sentRound: number;
   shopVer?: number;
@@ -282,7 +282,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   const canvas3dRef = useRef<HTMLCanvasElement | null>(null);
   const renderer3dRef = useRef<Renderer3D | null>(null);
   const sessRef = useRef<Session | null>(savedGames.get(channelId) ?? null);
-  const inputRef = useRef({ keys: new Set<string>(), joy: { x: 0, y: 0, on: false, ox: 0, oy: 0, id: -1 }, mouse: { x: 0, y: 0, in: false, down: false }, dash: 0, skill: 0 });
+  const inputRef = useRef({ keys: new Set<string>(), joy: { x: 0, y: 0, on: false, ox: 0, oy: 0, id: -1 }, mouse: { x: 0, y: 0, in: false, down: false }, dash: 0, skill: 0, use: 0 });
   const offersRef = useRef<Offers | null>(null);
   offersRef.current = offers;
   const numbersRef = useRef(numbers);
@@ -743,7 +743,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       if (!s || s.mode !== "host" || !s.world || m.partyId !== s.partyId || !m.from) return;
       const d = m.d as GuestInput;
       if (!d || typeof d.x !== "number") return;
-      s.world.setRemote(m.from, d.x, d.y, d.f, !!d.m, d.dx, d.dy, d.dash === 1, d.sk);
+      s.world.setRemote(m.from, d.x, d.y, d.f, !!d.m, d.dx, d.dy, d.dash === 1, d.sk, typeof d.us === "number" ? d.us : 0);
     };
     const onMsg = (m: SurvRelayDTO) => {
       const s = sessRef.current;
@@ -827,6 +827,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         if (!e.repeat) inp.dash++;
       } else if (e.code === "KeyQ" || e.code === "KeyE") {
         if (!e.repeat) inp.skill++;
+      } else if (e.code === "KeyR") {
+        if (!e.repeat) inp.use++;
       } else if (e.code === "KeyP" || e.code === "Escape") {
         if (!e.repeat) {
           if (s?.mode === "solo") setPaused((p) => !p);
@@ -1045,10 +1047,11 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           if (me) {
             me.lastDash = inp.dash;
             me.lastSkill = inp.skill;
+            me.lastUse = inp.use;
           }
         }
         if (!stop) {
-          inputs.set(myId, { mx, my, dash: inp.dash, skill: inp.skill });
+          inputs.set(myId, { mx, my, dash: inp.dash, skill: inp.skill, use: inp.use });
           w.step(dt, inputs);
         }
         // deal level-up cards (again, if the world waits for my pick but no cards are shown — e.g. I left the
@@ -1136,6 +1139,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             if (L.lastDash < 0) L.lastDash = inp.dash;
             // the host counts my skill presses from 0 in each new game
             if (L.skBase === undefined) L.skBase = inp.skill;
+            if (L.usBase === undefined) L.usBase = inp.use;
             if (inp.dash > L.lastDash) {
               L.lastDash = inp.dash;
               if (L.dashCd <= 0) {
@@ -1175,7 +1179,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           }
           if (now - s.lastInput > 50 && s.partyId) {
             s.lastInput = now;
-            const gi: GuestInput = { x: Math.round(L.x * 10) / 10, y: Math.round(L.y * 10) / 10, f: L.face, m: L.moving ? 1 : 0, dx: Math.round(L.dirX * 100) / 100, dy: Math.round(L.dirY * 100) / 100, dash: L.dashT > 0 ? 1 : 0, sk: inp.skill - (L.skBase ?? inp.skill) };
+            const gi: GuestInput = { x: Math.round(L.x * 10) / 10, y: Math.round(L.y * 10) / 10, f: L.face, m: L.moving ? 1 : 0, dx: Math.round(L.dirX * 100) / 100, dy: Math.round(L.dirY * 100) / 100, dash: L.dashT > 0 ? 1 : 0, sk: inp.skill - (L.skBase ?? inp.skill), us: inp.use - (L.usBase ?? inp.use) };
             getSocket()?.emit(SocketEvents.SurvInput, { partyId: s.partyId, d: gi });
           }
           view = { ...view, players: view.players.map((p) => (p.uid === myId && !p.dead ? { ...p, x: L.x, y: L.y, face: L.face, moving: L.moving, dashT: L.dashT } : p)) };
@@ -2734,6 +2738,15 @@ ${PASSIVES[id].desc}
           )}
           {me_ && mode !== "spec" && (
             <div className="sv-abilities">
+              {(me_.bag ?? []).length > 0 && (
+                <button className="sv-ability sv-cons" onClick={() => inputRef.current.use++} onPointerDown={(e) => e.stopPropagation()} title={(me_.bag ?? []).map((k, i) => `${i === 0 ? "▶ " : ""}${CONS[k]?.icon} ${CONS[k]?.name} — ${CONS[k]?.desc}`).join("\n") + "\n(R — ползва първото)"}>
+                  <span>{CONS[me_.bag![0]!]?.icon}</span>
+                  <small className="sv-cons-more">
+                    {(me_.bag ?? []).slice(1).map((k) => CONS[k]?.icon).join("")}
+                  </small>
+                  <em className="sv-key">R</em>
+                </button>
+              )}
               <button className="sv-ability" onClick={() => inputRef.current.dash++} onPointerDown={(e) => e.stopPropagation()} title="Претъркулване (Space)">
                 <span>💨</span>
                 {me_.dashCd > 0 && <i style={{ height: `${(me_.dashCd / 2.2) * 100}%` }} />}
@@ -2887,6 +2900,7 @@ ${HEROES[me_.hero].skill.desc}`}>
                     <small className={`sv-range ${WEAPON_RANGE[o.id]}`}>{RANGE_TEXT[WEAPON_RANGE[o.id]]}</small>
                   </div>
                 )}
+                {o.kind === "weapon" && WEAPON_ELEMENT[o.id] && <div className="sv-hl elem">{ELEMENT_TEXT[WEAPON_ELEMENT[o.id]!]}</div>}
                 {/* one short line each: what + what (levels) → what you get · what it does */}
                 {o.kind === "weapon" &&
                   (() => {
@@ -3011,8 +3025,8 @@ ${HEROES[me_.hero].skill.desc}`}>
             const total = endInfo.dmg.reduce((a, [, x]) => a + x, 0) || 1;
             return (
               <div key={wi} className="sv-dmg-row">
-                {id ? <img src={weaponIcon(id)} alt="" /> : <i>{wi === -3 ? "⚡" : wi === -4 ? "💎" : wi === -5 ? "🔗" : wi === -6 ? "✦" : "✨"}</i>}
-                <span>{id ? WEAPONS[id].name : wi === -3 ? "Дарове от боговете" : wi === -4 ? "Реликви" : wi === -5 ? "Съчетания" : wi === -6 ? "Уникални сили" : "Умение и други"}</span>
+                {id ? <img src={weaponIcon(id)} alt="" /> : <i>{wi === -3 ? "⚡" : wi === -4 ? "💎" : wi === -5 ? "🔗" : wi === -6 ? "✦" : wi === -7 ? "☣️" : "✨"}</i>}
+                <span>{id ? WEAPONS[id].name : wi === -3 ? "Дарове от боговете" : wi === -4 ? "Реликви" : wi === -5 ? "Съчетания" : wi === -6 ? "Уникални сили" : wi === -7 ? "Стихийни реакции" : "Умение и други"}</span>
                 <div className="sv-dmg-bar">
                   <div style={{ width: `${(v / endInfo.dmg[0]![1]) * 100}%` }} />
                 </div>

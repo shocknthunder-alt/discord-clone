@@ -629,6 +629,57 @@ export class Renderer {
           const sp = shrineSprite();
           c.drawImage(sp, m.x - sp.width / 4, m.y - sp.height / 2 + 6, sp.width / 2, sp.height / 2);
         }
+      } else if (m.kind === MK.fire) {
+        // 🔥 an old fireplace: a ring of stones + logs; lit = flames
+        c.save();
+        c.translate(m.x, m.y);
+        c.beginPath();
+        c.arc(0, 0, m.r, 0, Math.PI * 2);
+        c.fillStyle = m.p >= 1 ? "rgba(255,150,40,0.16)" : "rgba(255,200,120,0.07)";
+        c.fill();
+        if (m.p < 1) {
+          c.setLineDash([6, 6]);
+          c.strokeStyle = "rgba(255,190,90,0.7)";
+          c.lineWidth = 2;
+          c.stroke();
+          c.setLineDash([]);
+        }
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2;
+          c.beginPath();
+          c.ellipse(Math.cos(a) * 17, Math.sin(a) * 11 + 4, 5, 4, 0, 0, Math.PI * 2);
+          c.fillStyle = "#7d766c";
+          c.fill();
+          c.strokeStyle = "#2a241e";
+          c.lineWidth = 1.2;
+          c.stroke();
+        }
+        c.strokeStyle = "#5a3a1e";
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(-10, 6);
+        c.lineTo(10, 0);
+        c.moveTo(-10, 0);
+        c.lineTo(10, 6);
+        c.stroke();
+        if (m.p >= 1) {
+          for (let i = 0; i < 3; i++) {
+            const h = 22 + Math.sin(this.clock * 9 + i * 2) * 5 - i * 5;
+            c.beginPath();
+            c.moveTo(-8 + i * 3, 2);
+            c.quadraticCurveTo(-10 + i * 4, -h * 0.5, i * 2 - 2, -h);
+            c.quadraticCurveTo(8 - i * 2, -h * 0.5, 8 - i * 3, 2);
+            c.fillStyle = ["#ff6a1a", "#ffb02e", "#fff2a0"][i]!;
+            c.fill();
+          }
+        } else if (m.p > 0) {
+          c.beginPath();
+          c.arc(0, 0, m.r + 6, -Math.PI / 2, -Math.PI / 2 + m.p * Math.PI * 2);
+          c.strokeStyle = "#ffb02e";
+          c.lineWidth = 5;
+          c.stroke();
+        }
+        c.restore();
       } else if (m.kind === MK.deal) {
         // ⚖️ the crossroads: a dark altar on two crossing roads, red runes, fills while you stand in it
         c.save();
@@ -819,7 +870,7 @@ export class Renderer {
         c.restore();
       }
     };
-    for (const m of v.marks) if (m.kind === MK.shrine || m.kind === MK.portal || m.kind === MK.deal) drawMark(m);
+    for (const m of v.marks) if (m.kind === MK.shrine || m.kind === MK.portal || m.kind === MK.deal || m.kind === MK.fire) drawMark(m);
 
     // ground cracks (Баткан's punch)
     for (let i = this.cracks.length - 1; i >= 0; i--) {
@@ -1219,7 +1270,7 @@ export class Renderer {
       c.fillStyle = `rgba(170,230,30,${0.14 + 0.3 * v.fog})`;
       c.fillRect(x0 - 50, y0 - 50, x1 - x0 + 100, y1 - y0 + 100);
     }
-    for (const m of v.marks) if (m.kind !== MK.shrine && m.kind !== MK.portal && m.kind !== MK.deal) drawMark(m);
+    for (const m of v.marks) if (m.kind !== MK.shrine && m.kind !== MK.portal && m.kind !== MK.deal && m.kind !== MK.fire) drawMark(m);
     for (const q of v.projs) {
       if (q.kind !== PK.poison || !onScreen(q.x, q.y, q.r + 20)) continue;
       // still arming (q.a < 1): a faint growing spot + a bright ring closing in = "move away", no harm yet
@@ -1777,6 +1828,7 @@ export class Renderer {
     c.restore();
     for (const m of v.marks) if (m.kind === MK.shrine) arrow(m.x, m.y, "#ffe27a", "🕯️");
     for (const m of v.marks) if (m.kind === MK.deal) arrow(m.x, m.y, "#ff4d6a", "⚖️");
+    for (const m of v.marks) if (m.kind === MK.fire && m.p < 1) arrow(m.x, m.y, "#ffb02e", "🔥");
     for (const m of v.marks) if (m.kind === MK.portal) arrow(m.x, m.y, "#c890ff", "🌀");
     for (const e of v.enemies) if (e.type === "altar") arrow(e.x, e.y, "#ffb02a", "🗿");
     for (const e of v.enemies) if (ENEMIES[e.type].boss) arrow(e.x, e.y, "#ff4a3a", "💀");

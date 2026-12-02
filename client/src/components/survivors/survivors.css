@@ -2632,3 +2632,21 @@
   font-size: 13px;
   font-weight: 400;
 }
+.sv-hl.elem {
+  color: #9fd0ff;
+}
+
+.sv-cons {
+  position: relative;
+}
+.sv-cons-more {
+  position: absolute;
+  bottom: -2px;
+  right: 2px;
+  font-size: 11px;
+}
+.sv-hl img {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}

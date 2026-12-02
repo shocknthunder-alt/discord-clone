@@ -18,6 +18,8 @@ import {
   DIFF_SPELL_NAMES,
   RARITY,
   RELICS,
+  WEAPON_ELEMENT,
+  type Element,
   TEMPERS,
   TEMPER_IDS,
   COMBOS,
@@ -242,11 +244,18 @@ const POISON_ARM = 1;
 const NO_HITS = new Set<number>([PK.cauldron, PK.jack, PK.scarecrow]);
 
 /** gem kinds */
-export const GK = { blue: 0, green: 1, red: 2, coin: 3, food: 4, magnet: 5, chest: 6, bomb: 7, bag: 8, relic: 9, item: 10 } as const;
+export const GK = { blue: 0, green: 1, red: 2, coin: 3, food: 4, magnet: 5, chest: 6, bomb: 7, bag: 8, relic: 9, item: 10, cons: 15 } as const;
+/** 🎒 things you carry and use with R (up to 3): v of a GK.cons pickup */
+export const CONS = [
+  { icon: "💣", name: "Бомба", desc: "голям взрив около теб + зашеметява" },
+  { icon: "🧪", name: "Билкова отвара", desc: "+40% живот и 2 с неуязвимост" },
+  { icon: "❄️", name: "Ледена шишарка", desc: "замразява враговете наоколо за 3 с (босовете за 1 с)" },
+] as const;
+export const CONS_MAX = 3;
 /** 🎒 an item pickup is k = GK.item + rarity (10..13) */
 export const isItemGem = (k: number) => k >= GK.item && k <= GK.item + 4;
 /** map marks */
-export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12, deal: 13 } as const;
+export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12, deal: 13, fire: 14 } as const;
 
 export type { BossMove };
 
@@ -383,6 +392,9 @@ export interface Player extends RPlayer {
   banned: Set<WeaponId>;
   /** 🤝 when the skill was last cast (two players within 2 s = a joint strike) */
   skillAt: number;
+  /** 💣🧪❄️ carried things (CONS indexes), the use counter */
+  bag: number[];
+  lastUse: number;
 }
 
 /** 🎯 the wave's task */
@@ -426,6 +438,9 @@ export interface Enemy extends REnemy {
   life: number;
   /** ⚖️ the boss of a "Залог" deal */
   bet?: boolean;
+  /** 💧 wet (seconds), ⏱ no new reaction before this runs out */
+  wetT?: number;
+  reactT?: number;
   vx: number;
   vy: number;
   dead: boolean;
@@ -541,6 +556,8 @@ export interface Input {
   /** counters: each press adds 1 */
   dash: number;
   skill: number;
+  /** R: use the first thing in the bag */
+  use?: number;
 }
 
 export interface PlayerSetup {
@@ -832,6 +849,8 @@ export class World {
         deal: { hp: 1, might: 0, taken: 0, cd: 0, speed: 1 },
         banned: new Set(),
         skillAt: -99,
+        bag: [],
+        lastUse: 0,
         swaps: 0,
         gear: s.gear ?? {},
         look: s.look ?? "",
@@ -1269,7 +1288,7 @@ export class World {
   /* ───────── 🎯 wave tasks ───────── */
 
   private newTask(w: number) {
-    const kinds: TaskKind[] = ["kill", "kill", "nohit", "gems", "pots", "streak"];
+    const kinds: TaskKind[] = ["kill", "kill", "nohit", "gems", "pots", "streak", "runner", "fires"];
     if (w >= 3) kinds.push("elite");
     const kind = pickOne(kinds);
     const t: Task = { kind, text: "", target: 1, progress: 0, state: 0 };
@@ -1304,6 +1323,29 @@ export class World {
         t.target = 50 + w * 8;
         t.text = `Серия от ${t.target} убийства`;
         break;
+      case "runner": {
+        // 🏃 a chest on legs runs away: catch it before it digs itself in
+        t.target = 1;
+        t.text = "Хвани бягащия сандък!";
+        const [x, y] = this.spawnPoint(undefined, 420);
+        const e = this.spawn("runchest", x, y, { hp: 60 * this.hpMul() * 0.6 });
+        e.life = 0;
+        e.ai2 = 22;
+        break;
+      }
+      case "fires": {
+        // 🔥 light 3 old fires (stand next to each for 1.5 s)
+        t.target = 3;
+        t.text = "Запали 3 огнища (застани до всяко)";
+        const p = pickOne(this.alive.length ? this.alive : this.players);
+        const a0 = Math.random() * Math.PI * 2;
+        for (let i = 0; i < 3; i++) {
+          const a = a0 + (i / 3) * Math.PI * 2;
+          const r = rand(300, 480);
+          this.marks.push({ kind: MK.fire, x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, r: 50, p: 0, t: WAVE_SECONDS + 4, a: 0 });
+        }
+        break;
+      }
       case "elite": {
         t.target = 1;
         t.text = "Повали елита преди края на вълната";
@@ -1525,6 +1567,9 @@ export class World {
       }
     }
     if (this.shatterT > 0 && e.frozenT > 0) d *= 2;
+    // 🔥💧⚡☣️ elements: the weapon's element + what the enemy already has = a reaction
+    const el = p && wi >= 0 ? WEAPON_ELEMENT[WEAPON_IDS[wi]!] : undefined;
+    if (el && p && e.type !== "pot" && e.type !== "altar") d = this.react(e, el, d, p, wi);
     if (p) {
       p.dmgBy[wi] = (p.dmgBy[wi] ?? 0) + Math.min(d, Math.max(0, e.hp));
       if (p.relics.includes("vampking") && e.type !== "pot") this.heal(p, Math.min(2, Math.min(d, Math.max(0, e.hp)) * 0.02));
@@ -1892,8 +1937,20 @@ export class World {
       if (g.veles_bloom && Math.random() < 0.08 * g.veles_bloom) this.explode(p, e.x, e.y, 70 + 10 * g.veles_bloom, (20 + 15 * g.veles_bloom) * p.st.might, 6, -3);
       else if (g.dazh_burn && Math.random() < 0.1 * g.dazh_burn) this.explode(p, e.x, e.y, (60 + 10 * g.dazh_burn) * (p.blessed.has("dazhbog") ? 1.5 : 1), (15 + 15 * g.dazh_burn) * p.st.might, 3, -3);
     }
+    if (e.type === "runchest") {
+      // 🏃 caught: two chests + gold
+      this.taskStep("runner");
+      for (let i = 0; i < 2; i++) this.gems.push({ x: e.x + rand(-40, 40), y: e.y + rand(-40, 40), k: GK.chest, v: 0, mag: false, sp: 0 });
+      for (let i = 0; i < 10; i++) this.gems.push({ x: e.x + rand(-60, 60), y: e.y + rand(-60, 60), k: GK.coin, v: 1, mag: false, sp: 0 });
+      return;
+    }
     if (e.type === "pot") {
       this.taskStep("pots");
+      // 💣🧪❄️ one in four pots has something to carry
+      if (Math.random() < 0.25) {
+        this.gems.push({ x: e.x, y: e.y, k: GK.cons, v: Math.floor(Math.random() * CONS.length), mag: false, sp: 0 });
+        return;
+      }
       // a pot: always something inside
       const r = Math.random();
       const k = r < 0.32 ? GK.food : r < 0.58 ? GK.bag : r < 0.74 ? GK.magnet : r < 0.86 ? GK.bomb : r < 0.9 + luck * 0.1 ? GK.chest : GK.coin;
@@ -1965,6 +2022,7 @@ export class World {
         this.gems.push({ x: e.x, y: e.y, k: GK.chest, v: 0, mag: false, sp: 0 });
       }
       else this.dropGem(e.x, e.y, e.xp);
+      if (Math.random() < 0.22) this.gems.push({ x: e.x + 20, y: e.y - 10, k: GK.cons, v: Math.floor(Math.random() * CONS.length), mag: false, sp: 0 });
       for (let i = 0; i < 3; i++) this.gems.push({ x: e.x + rand(-30, 30), y: e.y + rand(-30, 30), k: GK.coin, v: 1, mag: false, sp: 0 });
       return;
     }
@@ -2196,9 +2254,13 @@ export class World {
   /* ───────── co-op hooks ───────── */
 
   /** A guest's own position (guests move themselves; the host runs everything else). */
-  setRemote(uid: string, x: number, y: number, face: number, moving: boolean, dirX: number, dirY: number, dashing: boolean, skill: number) {
+  setRemote(uid: string, x: number, y: number, face: number, moving: boolean, dirX: number, dirY: number, dashing: boolean, skill: number, use = 0) {
     const p = this.players.find((q) => q.uid === uid);
     if (!p || p.dead || p.gone) return;
+    if (use > p.lastUse) {
+      p.lastUse = use;
+      this.useCons(p);
+    }
     if (Number.isFinite(x) && Number.isFinite(y)) {
       if (!p.netInit || Math.hypot(x - p.x, y - p.y) > 300) {
         p.x = x;
@@ -2381,6 +2443,10 @@ export class World {
       if (inp.skill > p.lastSkill) {
         p.lastSkill = inp.skill;
         this.castSkill(p);
+      }
+      if ((inp.use ?? 0) > p.lastUse) {
+        p.lastUse = inp.use!;
+        this.useCons(p);
       }
       p.rootT = Math.max(0, p.rootT - dt);
       const sp = BASE_SPEED * p.st.speed * (p.rootT > 0 ? 0.3 : 1);
@@ -2640,6 +2706,8 @@ export class World {
         }
       }
       e.frozenT = Math.max(0, e.frozenT - dt);
+      if (e.wetT) e.wetT = Math.max(0, e.wetT - dt);
+      if (e.reactT) e.reactT = Math.max(0, e.reactT - dt);
       e.stunT = Math.max(0, e.stunT - dt);
       if (e.boss) {
         e.dizzyT = Math.max(0, e.dizzyT - dt);
@@ -2731,6 +2799,29 @@ export class World {
         const ty = (tgt.y - e.y) / (dist || 1);
         this.bossAI(e, tgt, tx, ty, dist, dt);
         this.touch(e);
+        continue;
+      }
+      if (e.type === "runchest") {
+        // 🏃 away from the nearest hero, zig-zagging; after its time it digs itself in
+        e.ai2 -= dt;
+        if (e.ai2 <= 0) {
+          e.dead = true;
+          e.hp = 0;
+          this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - 30), "🕳️ Избяга…", "#c8b8a8"]);
+          if (this.task?.kind === "runner" && this.task.state === 0) {
+            this.task.state = -1;
+            this.fx.push([FX.task, 0, "🎯 Сандъкът избяга…"]);
+          }
+          continue;
+        }
+        const zig = Math.sin(this.t * 3 + e.id) * 0.6;
+        const ax = -dx + -dy * zig;
+        const ay = -dy + dx * zig;
+        const al = Math.hypot(ax, ay) || 1;
+        const slow = dist > 500 ? 0.45 : 1;
+        e.x += (ax / al) * sp * slow * dt;
+        e.y += (ay / al) * sp * slow * dt;
+        e.face = ax < 0 ? -1 : 1;
         continue;
       }
 
@@ -4295,6 +4386,83 @@ export class World {
     this.addProj(p, PK.kob, p.x, p.y, 0, 0, { dmg, pierce: 999, life, r: 26 * area, hitCd: 0.35, knock: 140, d: [(i / n) * Math.PI * 2, 150 * area, s.speed], weapon: wi });
   }
 
+  /** 💣🧪❄️ use the first carried thing */
+  useCons(p: Player) {
+    if (p.dead) return;
+    const k = p.bag.shift();
+    if (k === undefined) return;
+    const pi = this.players.indexOf(p);
+    this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 46), `${CONS[k]!.icon} ${CONS[k]!.name}!`, "#ffe27a"]);
+    if (k === 0) {
+      this.explode(p, p.x, p.y, 260, this.skillDmg(p, 150), 0, -1, 1.2);
+    } else if (k === 1) {
+      this.heal(p, p.maxHp * 0.4);
+      p.invulnT = Math.max(p.invulnT, 2);
+      this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 120, 6]);
+    } else {
+      this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 340, 1]);
+      for (const e of this.within(p.x, p.y, 340)) if (e.type !== "pot" && e.type !== "altar") e.frozenT = Math.max(e.frozenT, e.boss ? 1 : 3);
+    }
+    void pi;
+  }
+
+  /** 🔥💧⚡☣️ a hit of element el on e: put the status on, or set off a reaction (returns the hit's damage) */
+  private react(e: Enemy, el: Element, d: number, p: Player, wi: number): number {
+    const pi = this.players.indexOf(p);
+    const ready = (e.reactT ?? 0) <= 0;
+    const say = (t: string, col: string) => {
+      if (this.fx.length < 400) this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - e.r - 14), t, col]);
+    };
+    if (el === "fire") {
+      if (e.poisonT > 0 && ready) {
+        // ☣️💥 a poisoned enemy blows up
+        e.reactT = 0.6;
+        const pd = Math.max(e.poisonD * 3, d);
+        e.poisonT = 0;
+        say("☣️💥", "#b6ff5a");
+        this.explode(p, e.x, e.y, 95, pd, 3, -7);
+        return d;
+      }
+      if ((e.wetT ?? 0) > 0 && ready) {
+        // 💨 steam
+        e.reactT = 0.6;
+        e.wetT = 0;
+        if (!e.boss) e.slowT = Math.max(e.slowT, 2);
+        say("💨", "#e0f0ff");
+        return d * 1.5;
+      }
+    } else if (el === "water") {
+      e.wetT = 3;
+    } else if (el === "poison") {
+      e.poisonT = Math.max(e.poisonT, 2.5);
+      e.poisonD = Math.max(e.poisonD, d * 0.15);
+      e.poisonBy = pi;
+    } else if (el === "lightning" && ready) {
+      if (e.frozenT > 0) {
+        // ❄️⚡ shatter
+        e.reactT = 0.5;
+        e.frozenT = 0;
+        say("❄️⚡", "#9fe8ff");
+        return d * 3;
+      }
+      if ((e.wetT ?? 0) > 0) {
+        // ⚡💧 the current runs through the wet ones next to it
+        e.reactT = 0.5;
+        say("⚡💧", "#9fd0ff");
+        let n = 0;
+        this.grid.each(e.x, e.y, 170, (o) => {
+          if (n >= 2 || o === e || o.dead || dist2(o.x, o.y, e.x, e.y) > 170 * 170) return;
+          n++;
+          o.reactT = 0.5;
+          this.fx.push([FX.bolt, Math.round(e.x), Math.round(e.y), Math.round(o.x), Math.round(o.y)]);
+          this.hurt(o, d * 0.8, p, 0, 0, 0, 2, -7);
+        });
+        return d * 1.6;
+      }
+    }
+    return d;
+  }
+
   private explode(p: Player | null, x: number, y: number, r: number, dmg: number, kind: number, wi = -1, stun = 0) {
     this.fx.push([FX.boom, Math.round(x), Math.round(y), Math.round(r), kind]);
     this.grid.each(x, y, r + 30, (e) => {
@@ -4734,6 +4902,15 @@ export class World {
       case GK.chest:
         this.openChest(p);
         break;
+      case GK.cons:
+        if (p.bag.length < CONS_MAX) {
+          p.bag.push(g.v);
+          this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 30), `${CONS[g.v]?.icon ?? "?"} ${CONS[g.v]?.name ?? ""} (R)`, "#ffe27a"]);
+        } else {
+          this.gold += 5;
+          this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 30), "+5 🪙", "#ffd34d"]);
+        }
+        break;
       case GK.item:
       case GK.item + 1:
       case GK.item + 2:
@@ -4808,6 +4985,19 @@ export class World {
           m.t = 0;
           this.bless();
         }
+      } else if (m.kind === MK.fire) {
+        if (m.a < 1) {
+          const inside = this.alive.some((p) => dist2(p.x, p.y, m.x, m.y) < m.r * m.r);
+          m.p = inside ? m.p + dt / 1.5 : Math.max(0, m.p - dt / 4);
+          if (m.p >= 1) {
+            m.p = 1;
+            m.a = 1;
+            this.fx.push([FX.boom, Math.round(m.x), Math.round(m.y), 90, 3]);
+            this.taskStep("fires");
+          }
+        }
+        // the fires go out with the wave
+        if (this.task?.kind !== "fires" || this.task.state !== 0) m.t = Math.min(m.t, 6);
       } else if (m.kind === MK.deal) {
         const inside = this.alive.some((p) => dist2(p.x, p.y, m.x, m.y) < m.r * m.r);
         m.p = inside ? m.p + dt / 2 : Math.max(0, m.p - dt / 6);
