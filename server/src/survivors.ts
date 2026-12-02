@@ -18,6 +18,9 @@ import {
   cleanSurvCurses,
   emptySurvStats,
   survGoldMul,
+  survGreedOf,
+  survMetaOpen,
+  survCraftGold,
   survHeroesUnlockedBy,
   survMetaCost,
   type SurvHeroId,
@@ -297,7 +300,7 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
   // ☠️ difficulty: no higher than what this person has open on that map
   const diff = map ? Math.min(int(b.diff, SURV_DIFF_MAX) ?? 0, survDiffOpen(before.diffs, map)) : 0;
   const runeGold = 1 + (before.equipped?.includes("zlato") ? (before.runes?.zlato ?? 0) * 0.1 : 0);
-  let goldEarned = Math.round((gold + Math.floor(seconds / 10)) * survGoldMul(curses, before.upgrades.greed ?? 0) * runeGold * survDiffGold(diff));
+  let goldEarned = Math.round((gold + Math.floor(seconds / 10)) * survGoldMul(curses, survGreedOf(before.upgrades)) * runeGold * survDiffGold(diff));
   const missions = { ...(before.missions ?? {}) };
   const diffs = { ...(before.diffs ?? {}) };
   let newDiff: number | undefined;
@@ -452,14 +455,23 @@ survivorsRouter.post("/text-channels/:channelId/survivors/craft", async (req, re
   const tier = typeof req.body?.tier === "number" ? Math.floor(req.body.tier) : -1;
   const info = SURV_CRAFT[tier];
   if (!hero || !kind || !info) return res.status(400).json({ error: "Bad craft" });
+  // 🏪 (2026-12-02) pay: "gold" = the same forging for gold
+  const withGold = req.body?.pay === "gold";
   const userId = req.userId!;
   const p = await profileOf(userId);
-  if ((p.dust ?? 0) < info.cost) return res.status(400).json({ error: "Not enough dust" });
-  if ((p.items ?? []).length >= SURV_INV_MAX) return res.status(400).json({ error: "Bag full" });
   const diff = Math.max(0, ...Object.values(p.diffs ?? {}).map((d) => d ?? 0));
+  const goldCost = survCraftGold(tier, diff);
+  if (withGold ? p.gold < goldCost : (p.dust ?? 0) < info.cost) return res.status(400).json({ error: withGold ? "Not enough gold" : "Not enough dust" });
+  if ((p.items ?? []).length >= SURV_INV_MAX) return res.status(400).json({ error: "Bag full" });
   const item = survRollCraft(Math.random, hero, kind, tier, diff, newItemId());
   if (!item) return res.status(400).json({ error: "Bad craft" });
-  await prisma.survivorProfile.update({ where: { userId }, data: { extra: extraOf(p, { items: [...(p.items ?? []), item], dust: (p.dust ?? 0) - info.cost }) } });
+  if (withGold) {
+    const done = await prisma.survivorProfile.updateMany({
+      where: { userId, gold: { gte: goldCost } },
+      data: { gold: { decrement: goldCost }, extra: extraOf(p, { items: [...(p.items ?? []), item] }) },
+    });
+    if (!done.count) return res.status(400).json({ error: "Not enough gold" });
+  } else await prisma.survivorProfile.update({ where: { userId }, data: { extra: extraOf(p, { items: [...(p.items ?? []), item], dust: (p.dust ?? 0) - info.cost }) } });
   res.json({ item, ...(await lists(ch.serverId, userId)) });
 });
 
@@ -549,6 +561,7 @@ survivorsRouter.post("/text-channels/:channelId/survivors/buy", async (req, res)
   const p = await profileOf(userId);
   const lvl = p.upgrades[info.key as SurvMetaKey] ?? 0;
   if (lvl >= info.max) return res.status(400).json({ error: "Maxed" });
+  if (!survMetaOpen(info, p.upgrades)) return res.status(400).json({ error: "Locked" });
   const cost = survMetaCost(info, lvl);
   if (p.gold < cost) return res.status(400).json({ error: "Not enough gold" });
   // only take the gold if it is still there (two tabs buying at once)

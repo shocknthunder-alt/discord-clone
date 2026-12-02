@@ -137,6 +137,8 @@ test.describe("🧟 Шмиркленд", () => {
     await api(ana.token, "POST", url, { ...ok, seconds: 600, kills: 1000, gold: 1000, bosses: 3 }); // enough for a purchase
     const after = await api(ana.token, "POST", `/text-channels/${textChannel.id}/survivors/buy`, { key: "health" });
     expect(after.profile.upgrades.health).toBe(1);
+    // ⭐ glory opens only when the base upgrade is maxed
+    await expect(api(ana.token, "POST", `/text-channels/${textChannel.id}/survivors/buy`, { key: "gHealth" })).rejects.toThrow();
     expect(after.profile.heroes).toContain("strahil"); // killed a boss → unlocked
     expect(after.profile.heroes).toContain("gitsa"); // survived 5 min
     expect(after.profile.gold).toBeGreaterThan(goldBefore);
@@ -434,6 +436,16 @@ test.describe("🧟 Шмиркленд", () => {
     const cr = await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/craft`, { hero: "strahil", kind: "ring", tier: 0 });
     expect(["srebaren", "venchalen", "rubin", "pechat", "zmiya"]).toContain(cr.item.b);
     expect(cr.profile.dust).toBe(prof.dust - 16);
+    // 🏪 forging for gold: dust stays, gold goes (or refused without enough)
+    {
+      const g0 = cr.profile.gold as number;
+      const want = 600 * (1 + 0.2 * Math.max(0, ...Object.values((cr.profile.diffs ?? {}) as Record<string, number>)));
+      if (g0 >= want) {
+        const cg = await api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/craft`, { hero: "strahil", kind: "ring", tier: 0, pay: "gold" });
+        expect(cg.profile.gold).toBe(g0 - Math.round(want));
+        expect(cg.profile.dust).toBe(cr.profile.dust);
+      } else await expect(api(bo.token, "POST", `/text-channels/${textChannel.id}/survivors/craft`, { hero: "strahil", kind: "ring", tier: 0, pay: "gold" })).rejects.toThrow();
+    }
 
     // 🔒 a run saved while an item is put on at the same moment: nothing is lost (one change at a time per person)
     {

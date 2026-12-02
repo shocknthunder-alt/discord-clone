@@ -298,6 +298,41 @@
 .sv-pips i.on {
   background: #ffd34d;
 }
+.sv-glory {
+  border-color: rgba(255, 211, 77, 0.35);
+  background: linear-gradient(180deg, rgba(255, 211, 77, 0.08), rgba(0, 0, 0, 0.2));
+}
+.sv-glory.locked {
+  opacity: 0.5;
+}
+.sv-glory-bar {
+  position: relative;
+  width: 100%;
+  height: 16px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.sv-glory-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #c98a1a, #ffd34d);
+}
+.sv-glory-bar span {
+  position: relative;
+  line-height: 16px;
+  font-size: 11px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px #000;
+}
+.sv-gold-forge {
+  font-size: 12px;
+  opacity: 0.9;
+}
 .sv-menu .sv-refund {
   grid-column: 1 / -1;
   justify-self: center;

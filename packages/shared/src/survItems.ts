@@ -358,6 +358,8 @@ export const SURV_CRAFT: { cost: number; weights: [number, number, number, numbe
   { cost: 48, weights: [0, 58, 37, 5, 0] },
   { cost: 120, weights: [0, 0, 70, 25, 5] },
 ];
+/** 🏪 (2026-12-02) the same forging paid with gold (a sink for long-time players): dearer for higher item levels */
+export const survCraftGold = (tier: number, diff: number) => Math.round([600, 1800, 5000][tier]! * (1 + 0.2 * Math.max(0, diff)));
 export const SURV_ITEM_KINDS: SurvItemKind[] = ["weapon", "helmet", "shoulders", "armor", "gloves", "pants", "boots", "amulet", "ring"];
 export function survRollCraft(rand: () => number, hero: SurvHeroId, kind: SurvItemKind, tier: number, diff: number, id: string): SurvItem | null {
   const t = SURV_CRAFT[tier];

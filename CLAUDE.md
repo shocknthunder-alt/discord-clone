@@ -437,6 +437,10 @@ Owner pronouns unknown: use they/them.
   hard, ranged multi-hit (кавал 7, кошер 7, мартеница 7, Тесла 12, пищов 13, тебешир 11, цървул 10) less; `RANGE_TEXT` on cards.
   Texts: ⚡ "оръжията стрелят по-често" = weapon cooldown only, 🔮 "умението (Q/E)" = hero skill; `weaponUpText` shows before → after.
   Kept game input bug: `synced` WeakMap lines the world's lastDash/lastSkill up with the view's counters (e2e 16).
+  🪙 GOLD SINKS for long-time players (2026-12-02): ⭐ Слава = extra `SURV_META` keys gMight/gHealth/gHaste/gLuck/gWisdom/gGreed
+  (`after` = the base upgrade that must be maxed, `survMetaOpen`; 20–30 levels, cost base × (lvl+1); engine statsOf +2% dmg /
+  +3% hp / +1% cd / +3% luck / +2% xp, gold via `survGreedOf` = greed + gGreed·0.4; ride in co-op `meta` like the others; refund
+  returns them too). 🏪 forging for gold: POST craft with `pay: "gold"`, `survCraftGold(tier, diff)` = 600/1800/5000 × (1+0.2·diff).
   Stream (2026-12-02): `SfuMediaManager.startEncoderGuard` — media-source frames rise but framesEncoded doesn't for ~4 s = the GPU
   encoder hung (a friend saw 2 s then black) → `forceCpu` + saved setting "cpu" + `refreshScreenVideo`; no frames at all in
   the first 40 s → a hint (`onScreenNotice`).

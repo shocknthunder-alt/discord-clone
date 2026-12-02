@@ -18,6 +18,9 @@ import {
   SocketEvents,
   survGoldMul,
   survMetaCost,
+  survMetaOpen,
+  survGreedOf,
+  survCraftGold,
   type SurvCurseId,
   type SurvHeroId,
   type SurvListsDTO,
@@ -1313,14 +1316,14 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       .catch(() => setError("Не става."));
   };
   /** ⚒️ make a thing of the chosen kind */
-  const craft = (h: SurvHeroId, kind: SurvItemKind, tier: number) =>
+  const craft = (h: SurvHeroId, kind: SurvItemKind, tier: number, gold = false) =>
     http
-      .post<SurvListsDTO & { item: SurvItem }>(`/api/text-channels/${channelId}/survivors/craft`, { hero: h, kind, tier })
+      .post<SurvListsDTO & { item: SurvItem }>(`/api/text-channels/${channelId}/survivors/craft`, { hero: h, kind, tier, ...(gold ? { pay: "gold" } : {}) })
       .then((r) => {
         setLists(r.data);
         setCrafted(r.data.item);
       })
-      .catch((e: { response?: { data?: { error?: string } } }) => setError(e.response?.data?.error === "Bag full" ? "Торбата е пълна." : "Не стига прахът."));
+      .catch((e: { response?: { data?: { error?: string } } }) => setError(e.response?.data?.error === "Bag full" ? "Торбата е пълна." : gold ? "Не стига златото." : "Не стига прахът."));
   /** an item the way the classic loot games show it: coloured header, properties, blue mods */
   const itemView = (it: SurvItem, extra?: React.ReactNode, vs?: SurvItem) => {
     const b = survItemBase(it.b);
@@ -1460,7 +1463,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   const startParty = () => myParty && getSocket()?.emit(SocketEvents.SurvStart, { partyId: myParty.id });
   const spectate = (partyId: string) => getSocket()?.emit(SocketEvents.SurvSpectate, { partyId });
 
-  const goldMul = survGoldMul(curses, profile?.upgrades.greed ?? 0);
+  const goldMul = survGoldMul(curses, survGreedOf(profile?.upgrades ?? {}));
 
   /* ───────── render ───────── */
 
@@ -1795,7 +1798,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
 
       {tab === "shop" && (
         <div className="sv-shop">
-          {SURV_META.map((m) => {
+          {SURV_META.filter((m) => !m.after).map((m) => {
             const lvl = profile?.upgrades[m.key] ?? 0;
             const max = lvl >= m.max;
             const cost = survMetaCost(m, lvl);
@@ -1812,6 +1815,36 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                 <button onClick={() => buy(m.key)} disabled={max || (profile?.gold ?? 0) < cost}>
                   {max ? "Макс." : `🪙 ${cost}`}
                 </button>
+              </div>
+            );
+          })}
+          <h3 className="sv-pets-title">
+            ⭐ Слава <span className="sv-dim">(за дълго играещите: много нива, всяко малко по-силно и по-скъпо — отваря се, когато обикновеното подобрение е на макс.)</span>
+          </h3>
+          {SURV_META.filter((m) => m.after).map((m) => {
+            const up = profile?.upgrades ?? {};
+            const lvl = up[m.key] ?? 0;
+            const max = lvl >= m.max;
+            const open = survMetaOpen(m, up);
+            const cost = survMetaCost(m, lvl);
+            return (
+              <div key={m.key} className={`sv-meta sv-glory ${open ? "" : "locked"}`}>
+                <span className="sv-meta-icon">{META_TEXT[m.key].icon}</span>
+                <b>⭐ {META_TEXT[m.key].name}</b>
+                <small>{META_TEXT[m.key].per}</small>
+                <div className="sv-glory-bar" title={`ниво ${lvl} от ${m.max}`}>
+                  <i style={{ width: `${(lvl / m.max) * 100}%` }} />
+                  <span>
+                    {lvl} / {m.max}
+                  </span>
+                </div>
+                {open ? (
+                  <button onClick={() => buy(m.key)} disabled={max || (profile?.gold ?? 0) < cost}>
+                    {max ? "Макс." : `🪙 ${cost}`}
+                  </button>
+                ) : (
+                  <small className="sv-dim">🔒 първо {META_TEXT[m.after!].name} на макс.</small>
+                )}
               </div>
             );
           })}
@@ -2027,6 +2060,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           setRecSel((sel) => (allOn ? sel.filter((id) => !ids.includes(id)) : [...new Set([...sel, ...ids])]));
         };
         const dust = profile.dust ?? 0;
+        // item level of forged things = the highest difficulty open (as on the server)
+        const forgeDiff = Math.max(0, ...Object.values(profile.diffs ?? {}).map((d) => d ?? 0));
         return (
           <div className="sv-gear" onClick={(e) => (e.target as HTMLElement).closest(".poe-pop, .poe-cell, .sv-doll-slot") || setPopItem(null)}>
             <div className="sv-gear-tabs">
@@ -2265,6 +2300,9 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                             Изкови за {t.cost} ✨
                           </button>
                           {!can && <small className="sv-dim">не стигат {t.cost - dust} ✨</small>}
+                          <button className="sv-gold-forge" disabled={(profile.gold ?? 0) < survCraftGold(i, forgeDiff)} onClick={() => craft(gh, craftKind, i, true)} title="Същото коване, платено със злато (по-скъпо за по-високо ниво на предмета)">
+                            или за 🪙 {survCraftGold(i, forgeDiff)}
+                          </button>
                         </div>
                       );
                     })}

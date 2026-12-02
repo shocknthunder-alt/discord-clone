@@ -126,13 +126,22 @@ export type SurvMetaKey =
   | "haste"
   | "revival"
   | "reroll"
-  | "greed";
+  | "greed"
+  /** (2026-12-02) ⭐ Слава: endless levels for long-time players, each opens when its base upgrade is maxed */
+  | "gMight"
+  | "gHealth"
+  | "gHaste"
+  | "gLuck"
+  | "gWisdom"
+  | "gGreed";
 
 export interface SurvMetaInfo {
   key: SurvMetaKey;
   max: number;
   /** price of the first level; level n costs base × n */
   base: number;
+  /** ⭐ a glory track: opens when this upgrade is maxed */
+  after?: SurvMetaKey;
 }
 
 export const SURV_META: SurvMetaInfo[] = [
@@ -148,7 +157,19 @@ export const SURV_META: SurvMetaInfo[] = [
   { key: "revival", max: 1, base: 1500 },
   { key: "reroll", max: 5, base: 200 },
   { key: "greed", max: 5, base: 250 },
+  // ⭐ Слава (2026-12-02): a gold sink for people who have everything — small steps, many levels, dearer each time
+  { key: "gMight", max: 30, base: 1500, after: "might" },
+  { key: "gHealth", max: 30, base: 1200, after: "health" },
+  { key: "gHaste", max: 20, base: 2500, after: "haste" },
+  { key: "gLuck", max: 20, base: 1500, after: "luck" },
+  { key: "gWisdom", max: 20, base: 1200, after: "wisdom" },
+  { key: "gGreed", max: 20, base: 2000, after: "greed" },
 ];
+/** can this upgrade be bought now (glory tracks need their base maxed) */
+export const survMetaOpen = (info: SurvMetaInfo, upgrades: Partial<Record<SurvMetaKey, number>>) =>
+  !info.after || (upgrades[info.after] ?? 0) >= (SURV_META.find((m) => m.key === info.after)?.max ?? 0);
+/** the greed level for survGoldMul: Алчност + ⭐ Слава: Алчност (+4% each) */
+export const survGreedOf = (upgrades: Partial<Record<SurvMetaKey, number>>) => (upgrades.greed ?? 0) + (upgrades.gGreed ?? 0) * 0.4;
 
 export const survMetaCost = (info: SurvMetaInfo, currentLevel: number) => info.base * (currentLevel + 1);
 

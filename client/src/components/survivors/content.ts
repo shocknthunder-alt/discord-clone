@@ -1186,6 +1186,12 @@ export const META_TEXT: Record<SurvMetaKey, { name: string; icon: string; per: s
   revival: { name: "Второ раждане", icon: "🕯️", per: "веднъж на игра ставаш след смърт" },
   reroll: { name: "Пак!", icon: "🎲", per: "+1 ново теглене на картите за ниво (🎲)" },
   greed: { name: "Алчност", icon: "🪙", per: "+10% злато в края на играта на ниво" },
+  gMight: { name: "Слава: Сила", icon: "💪", per: "+2% щети на ниво (оръжия и умение)" },
+  gHealth: { name: "Слава: Здраве", icon: "❤️", per: "+3% максимален живот на ниво" },
+  gHaste: { name: "Слава: Сръчност", icon: "⚡", per: "⚡ оръжията стрелят 1% по-често на ниво" },
+  gLuck: { name: "Слава: Късмет", icon: "🍀", per: "+3% късмет на ниво (критични удари, по-добри сандъци и предмети)" },
+  gWisdom: { name: "Слава: Мъдрост", icon: "📖", per: "+2% опит на ниво" },
+  gGreed: { name: "Слава: Алчност", icon: "🪙", per: "+4% злато в края на играта на ниво" },
 };
 
 /** 🎨 skins: a palette for the clothes, or a tint over the whole hero */

@@ -18,5 +18,9 @@ test("menu pictures", async ({ browser }) => {
   await a.page.getByRole("button", { name: /Рециклиране/ }).first().click();
   await expect(a.page.locator(".sv-recycle")).toBeVisible();
   await a.page.locator(".sv-recycle-view").screenshot({ path: "explore/surv-recycle.png" });
+  await a.page.getByRole("button", { name: /Ковачница/ }).first().click();
+  await a.page.locator(".sv-forge").screenshot({ path: "explore/surv-forge.png" });
+  await a.page.locator(".sv-tabs button, .sv-menu button").filter({ hasText: /Магазин/ }).first().click();
+  await a.page.locator(".sv-shop").screenshot({ path: "explore/surv-shop.png" });
   await closeAll(a.context);
 });
