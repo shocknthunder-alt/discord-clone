@@ -629,6 +629,56 @@ export class Renderer {
           const sp = shrineSprite();
           c.drawImage(sp, m.x - sp.width / 4, m.y - sp.height / 2 + 6, sp.width / 2, sp.height / 2);
         }
+      } else if (m.kind === MK.deal) {
+        // ⚖️ the crossroads: a dark altar on two crossing roads, red runes, fills while you stand in it
+        c.save();
+        c.translate(m.x, m.y);
+        c.fillStyle = "rgba(60,40,30,0.55)";
+        c.fillRect(-m.r * 1.6, -9, m.r * 3.2, 18);
+        c.fillRect(-9, -m.r * 1.6, 18, m.r * 3.2);
+        c.beginPath();
+        c.arc(0, 0, m.r, 0, Math.PI * 2);
+        c.fillStyle = "rgba(120,10,30,0.18)";
+        c.fill();
+        c.setLineDash([6, 8]);
+        c.lineDashOffset = -this.clock * 20;
+        c.strokeStyle = "rgba(255,70,90,0.85)";
+        c.lineWidth = 2;
+        c.stroke();
+        c.setLineDash([]);
+        for (let i = 0; i < 6; i++) {
+          const a = this.clock * 0.6 + (i / 6) * Math.PI * 2;
+          c.fillStyle = `rgba(255,90,110,${0.5 + 0.4 * Math.sin(this.clock * 3 + i)})`;
+          c.font = "bold 14px serif";
+          c.textAlign = "center";
+          c.fillText("ᛉᚦᛟᛞᛗᚱ"[i]!, Math.cos(a) * (m.r - 10), Math.sin(a) * (m.r - 10) + 5);
+        }
+        // the altar stone + a pair of scales
+        c.fillStyle = "#2a2224";
+        c.strokeStyle = "#0d0a0b";
+        c.lineWidth = 2;
+        c.fillRect(-20, -14, 40, 24);
+        c.strokeRect(-20, -14, 40, 24);
+        c.strokeStyle = "#d8b25a";
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(0, -14);
+        c.lineTo(0, -40);
+        const tilt = Math.sin(this.clock * 1.5) * 4;
+        c.moveTo(-18, -36 - tilt);
+        c.lineTo(18, -36 + tilt);
+        c.stroke();
+        for (const s of [-1, 1]) {
+          c.beginPath();
+          c.arc(s * 18, -28 + s * tilt, 7, 0, Math.PI);
+          c.stroke();
+        }
+        c.beginPath();
+        c.arc(0, 0, m.r + 6, -Math.PI / 2, -Math.PI / 2 + m.p * Math.PI * 2);
+        c.strokeStyle = "#ff4d6a";
+        c.lineWidth = 5;
+        if (m.p > 0) c.stroke();
+        c.restore();
       } else if (m.kind === MK.portal) {
         // 🌀 the portal of the giant: swirling rings, fills while you stand in it
         for (let i = 0; i < 4; i++) {
@@ -769,7 +819,7 @@ export class Renderer {
         c.restore();
       }
     };
-    for (const m of v.marks) if (m.kind === MK.shrine || m.kind === MK.portal) drawMark(m);
+    for (const m of v.marks) if (m.kind === MK.shrine || m.kind === MK.portal || m.kind === MK.deal) drawMark(m);
 
     // ground cracks (Баткан's punch)
     for (let i = this.cracks.length - 1; i >= 0; i--) {
@@ -1169,7 +1219,7 @@ export class Renderer {
       c.fillStyle = `rgba(170,230,30,${0.14 + 0.3 * v.fog})`;
       c.fillRect(x0 - 50, y0 - 50, x1 - x0 + 100, y1 - y0 + 100);
     }
-    for (const m of v.marks) if (m.kind !== MK.shrine && m.kind !== MK.portal) drawMark(m);
+    for (const m of v.marks) if (m.kind !== MK.shrine && m.kind !== MK.portal && m.kind !== MK.deal) drawMark(m);
     for (const q of v.projs) {
       if (q.kind !== PK.poison || !onScreen(q.x, q.y, q.r + 20)) continue;
       // still arming (q.a < 1): a faint growing spot + a bright ring closing in = "move away", no harm yet
@@ -1726,6 +1776,7 @@ export class Renderer {
     }
     c.restore();
     for (const m of v.marks) if (m.kind === MK.shrine) arrow(m.x, m.y, "#ffe27a", "🕯️");
+    for (const m of v.marks) if (m.kind === MK.deal) arrow(m.x, m.y, "#ff4d6a", "⚖️");
     for (const m of v.marks) if (m.kind === MK.portal) arrow(m.x, m.y, "#c890ff", "🌀");
     for (const e of v.enemies) if (e.type === "altar") arrow(e.x, e.y, "#ffb02a", "🗿");
     for (const e of v.enemies) if (ENEMIES[e.type].boss) arrow(e.x, e.y, "#ff4a3a", "💀");

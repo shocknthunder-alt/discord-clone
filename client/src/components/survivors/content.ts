@@ -1194,6 +1194,16 @@ export const META_TEXT: Record<SurvMetaKey, { name: string; icon: string; per: s
   gGreed: { name: "Слава: Алчност", icon: "🪙", per: "+4% злато в края на играта на ниво" },
 };
 
+/** ⚖️ crossroads deals: what you pay, what you get */
+export const DEAL_TEXT: Record<"blood" | "bossbet" | "trade" | "glass" | "greed" | "haste", { icon: string; name: string; price: string; gain: string }> = {
+  blood: { icon: "🩸", name: "Кървава клетва", price: "−25% максимален живот до края", gain: "всички твои оръжия +1 ниво сега" },
+  bossbet: { icon: "🎲", name: "Залог", price: "следващият бос е с двоен живот", gain: "като падне — митичен предмет за ВСИЧКИ" },
+  trade: { icon: "🔀", name: "Размяна", price: "губиш едно случайно пасивно умение", gain: "случайно твое оръжие става еволюирано веднага" },
+  glass: { icon: "🔪", name: "Стъклено острие", price: "ударите по теб са с 40% по-силни", gain: "+40% щети" },
+  greed: { icon: "💰", name: "Сребърници", price: "враговете +15% живот до края", gain: "злато веднага (150 + 30 на вълна)" },
+  haste: { icon: "⏳", name: "Чуждо време", price: "ходиш 15% по-бавно", gain: "⚡ оръжията стрелят 20% по-често" },
+};
+
 /** 🎨 skins: a palette for the clothes, or a tint over the whole hero */
 export const SKIN_TEXT: Record<SurvSkinId, { name: string; how?: string }> = {
   classic: { name: "Обикновен" },

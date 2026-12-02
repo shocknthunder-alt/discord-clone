@@ -2608,3 +2608,27 @@
   background: linear-gradient(transparent, var(--c-backdrop, #1e1f22) 35%);
   z-index: 1;
 }
+
+/* 🛒 the merchant / ⚖️ deals */
+.sv-card-price {
+  margin-top: auto;
+  font-weight: 800;
+  color: #ffd34d;
+}
+.sv-card.shop:disabled {
+  opacity: 0.45;
+}
+.sv-card.deal {
+  border-color: rgba(200, 60, 80, 0.6);
+  background: linear-gradient(180deg, rgba(90, 10, 30, 0.55), rgba(20, 5, 12, 0.8));
+}
+.sv-deal-price {
+  color: #ff8a8a;
+}
+.sv-deal-gain {
+  color: #9dffb0;
+}
+.sv-offers-title small {
+  font-size: 13px;
+  font-weight: 400;
+}

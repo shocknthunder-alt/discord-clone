@@ -366,7 +366,7 @@ export function lerpView(a: Snapshot | null, b: Snapshot, k: number): RView {
 /* ───────── reliable messages (surv:msg) ───────── */
 
 export type HostMsg =
-  | { k: "offer"; offers: Offer[]; level: number; rerolls: number }
+  | { k: "offer"; offers: Offer[]; level: number; rerolls: number; rk?: "level" | "shop" | "deal" }
   | { k: "offerDone" };
 export type GuestMsg = { k: "pick"; i: number } | { k: "reroll" };
 

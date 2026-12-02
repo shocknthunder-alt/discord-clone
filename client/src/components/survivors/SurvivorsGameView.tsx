@@ -69,8 +69,9 @@ function dmgLine(id: WId, lvl: number, only = false) {
 }
 import { COMBOS, COMBO_IDS, TEMPERS, TIER_ROMAN, comboTier, combosOf, type TemperId } from "./content";
 import { GIFTS, GODS, MAPS, RELICS, RUNE_TEXT, MISSION_ALTARS, isRelic, type GiftId } from "./content";
+import { DEAL_TEXT } from "./content";
 import { ACH_TEXT, BOSS_MOVE_DESC, BOSS_ORDER, BOSS_SPELLS, SKIN_TEXT, BOSS_WAVE_EVERY, CURSE_TEXT, ENEMIES, HEROES, HERO_IDS, META_TEXT, PASSIVES, WAVE_SECONDS, WEAPONS, WEAPON_IDS, fmtTime, weaponUpText, type EnemyId, type PassiveId, type WeaponId } from "./content";
-import { FX, World, isBossWave, offerTitle, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
+import { FX, World, isBossWave, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
 import { SNAP_HZ, decodeSnapshot, encodeSnapshot, lerpView, type GuestInput, type GuestMsg, type HostMsg, type NetPlayer, type Snapshot } from "./net";
 import { Renderer } from "./render";
 import type { Renderer3D } from "./render3d";
@@ -117,6 +118,7 @@ interface Session {
   local: { x: number; y: number; face: number; moving: boolean; dirX: number; dirY: number; dashT: number; dashCd: number; init: boolean; lastDash: number; skBase?: number };
   specIdx: number;
   sentRound: number;
+  shopVer?: number;
   roundAt: number;
   fxBuf: Fx[];
   snapN: number;
@@ -167,6 +169,8 @@ interface Offers {
   offers: Offer[];
   rerolls: number;
   level: number;
+  /** what the cards are: a level-up, 🛒 the merchant, ⚖️ a deal */
+  rk?: "level" | "shop" | "deal";
 }
 
 const BASE_SPEED = 165;
@@ -750,11 +754,11 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         if (d?.k === "reroll") {
           const o = s.world.reroll(m.from);
           const p = s.world.players.find((q) => q.uid === m.from);
-          if (o && p) socket.emit(SocketEvents.SurvMsg, { partyId: s.partyId, to: m.from, d: { k: "offer", offers: o, level: s.world.level, rerolls: p.rerolls } satisfies HostMsg });
+          if (o && p) socket.emit(SocketEvents.SurvMsg, { partyId: s.partyId, to: m.from, d: { k: "offer", offers: o, level: s.world.level, rerolls: p.rerolls, rk: s.world.roundKind } satisfies HostMsg });
         }
       } else if (s.mode === "guest") {
         const d = m.d as HostMsg;
-        if (d?.k === "offer") setOffers({ offers: d.offers, rerolls: d.rerolls, level: d.level });
+        if (d?.k === "offer") setOffers(d.offers.length ? { offers: d.offers, rerolls: d.rerolls, level: d.level, rk: d.rk ?? "level" } : null);
       }
     };
     const onMember = (e: SurvMemberEventDTO) => {
@@ -828,7 +832,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           if (s?.mode === "solo") setPaused((p) => !p);
           else setSetOpen((o) => !o);
         }
-      } else if (offersRef.current && /^Digit[1-4]$/.test(e.code)) {
+      } else if (offersRef.current && /^Digit[1-6]$/.test(e.code)) {
         pickRef.current(Number(e.code.slice(5)) - 1);
       } else if (s?.mode === "spec" && e.code === "Tab") {
         s.specIdx++;
@@ -947,11 +951,17 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     if (!s || !o) return;
     // -1 = skip (+3 gold); any other index must be one of the cards (keys 1–4 past the end do nothing)
     if (i !== -1 && (i < 0 || i >= o.offers.length)) return;
-    // 🔁 a swap you can't pay for (keys 1–4 skip the disabled button)
+    // 🔁 a swap / 🛒 a purchase you can't pay for (keys skip the disabled button)
     const so = o.offers[i];
-    if (so?.kind === "swap" && (s.world ? s.world.gold : (hud?.gold ?? 0)) < so.cost) return;
+    if (so && offerCost(so) > (s.world ? s.world.gold : (hud?.gold ?? 0))) return;
     setOffers(null);
-    if (s.world) s.world.pick(myId, i);
+    if (s.world) {
+      s.world.pick(myId, i);
+      // 🛒 the merchant stays open after a purchase
+      const left = s.world.offers.get(myId);
+      if (s.world.choosing && s.world.roundKind === "shop" && !s.world.picked.has(myId) && left) setOffers({ ...o, offers: left });
+      return;
+    }
     else if (s.partyId) getSocket()?.emit(SocketEvents.SurvMsg, { partyId: s.partyId, d: { k: "pick", i } satisfies GuestMsg });
   };
   const pickRef = useRef(pick);
@@ -1049,17 +1059,27 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           s.roundAt = now;
           const mineOffers = w.offers.get(myId);
           const p = w.players.find((q) => q.uid === myId);
-          if (mineOffers && p && !w.picked.has(myId)) setOffers({ offers: mineOffers, rerolls: p.rerolls, level: w.level });
+          if (mineOffers && p && !w.picked.has(myId)) setOffers({ offers: mineOffers, rerolls: p.rerolls, level: w.level, rk: w.roundKind });
+          s.shopVer = w.shopVer;
           if (s.mode === "host") {
             for (const q of w.players) {
               if (!q.remote || q.gone || w.picked.has(q.uid)) continue;
-              getSocket()?.emit(SocketEvents.SurvMsg, { partyId: s.partyId, to: q.uid, d: { k: "offer", offers: w.offers.get(q.uid) ?? [], level: w.level, rerolls: q.rerolls } satisfies HostMsg });
+              getSocket()?.emit(SocketEvents.SurvMsg, { partyId: s.partyId, to: q.uid, d: { k: "offer", offers: w.offers.get(q.uid) ?? [], level: w.level, rerolls: q.rerolls, rk: w.roundKind } satisfies HostMsg });
             }
           }
         }
-        // co-op: nobody waits forever for a slow picker
-        if (w.choosing && s.mode === "host" && now - s.roundAt > 15000) {
-          for (const q of w.players) if (!w.picked.has(q.uid)) w.pick(q.uid, 0);
+        // 🛒 someone bought something: the guests see the merchant's cards that are left
+        if (w.choosing && w.roundKind === "shop" && s.shopVer !== w.shopVer) {
+          s.shopVer = w.shopVer;
+          if (s.mode === "host")
+            for (const q of w.players) {
+              if (!q.remote || q.gone || w.picked.has(q.uid)) continue;
+              getSocket()?.emit(SocketEvents.SurvMsg, { partyId: s.partyId, to: q.uid, d: { k: "offer", offers: w.offers.get(q.uid) ?? [], level: w.level, rerolls: q.rerolls, rk: "shop" } satisfies HostMsg });
+            }
+        }
+        // co-op: nobody waits forever for a slow picker (the merchant / a deal: they just leave)
+        if (w.choosing && s.mode === "host" && now - s.roundAt > (w.roundKind === "level" ? 15000 : 25000)) {
+          for (const q of w.players) if (!w.picked.has(q.uid)) w.pick(q.uid, w.roundKind === "level" ? 0 : -1);
           if (offersRef.current) setOffers(null);
         }
         const fx = w.drainFx();
@@ -2759,12 +2779,61 @@ ${HEROES[me_.hero].skill.desc}`}>
       )}
       {offers && (
         <div className="sv-offers" onPointerDown={(e) => e.stopPropagation()}>
-          <div className="sv-offers-title">⭐ Ниво {offers.level}! Избери:</div>
+          <div className="sv-offers-title">
+            {offers.rk === "shop" ? (
+              <>
+                🛒 Пътуващият търговец <small className="sv-dim">— купувай с монетите от тази игра (🪙 {hud?.gold ?? 0}; каквото похарчиш, не го носиш накрая)</small>
+              </>
+            ) : offers.rk === "deal" ? (
+              <>
+                ⚖️ Кръстопът <small className="sv-dim">— всяка сделка има цена. Избери една или откажи.</small>
+              </>
+            ) : (
+              <>⭐ Ниво {offers.level}! Избери:</>
+            )}
+          </div>
           <div className="sv-cards">
             {offers.offers.map((o, i) => (
-              <button key={i} className={`sv-card ${o.kind === "gift" ? "gift" : ""} ${o.kind === "swap" ? "swap" : ""}`} onClick={() => pick(i)} disabled={o.kind === "swap" && (hud?.gold ?? 0) < o.cost} style={o.kind === "gift" ? { ["--god" as string]: GODS[GIFTS[o.id].god].color } : undefined}>
+              <button key={i} className={`sv-card ${o.kind === "gift" ? "gift" : ""} ${o.kind === "swap" ? "swap" : ""} ${o.kind === "deal" ? "deal" : ""} ${offers.rk === "shop" ? "shop" : ""}`} onClick={() => pick(i)} disabled={offerCost(o) > (hud?.gold ?? 0)} style={o.kind === "gift" ? { ["--god" as string]: GODS[GIFTS[o.id].god].color } : undefined}>
                 <span className="sv-card-key">{i + 1}</span>
-                {o.kind === "gift" ? (
+                {o.kind === "deal" ? (
+                  <>
+                    <span className="sv-card-emoji">{DEAL_TEXT[o.id].icon}</span>
+                    <b>{DEAL_TEXT[o.id].name}</b>
+                    <small className="sv-deal-price">💀 Цена: {DEAL_TEXT[o.id].price}</small>
+                    <small className="sv-deal-gain">✨ Награда: {DEAL_TEXT[o.id].gain}</small>
+                  </>
+                ) : o.kind === "chest" || o.kind === "reroll" || o.kind === "banish" ? (
+                  <>
+                    <span className="sv-card-emoji">{o.kind === "chest" ? "📦" : o.kind === "reroll" ? "🎲" : "🚫"}</span>
+                    <b>{o.kind === "chest" ? "Сандък" : o.kind === "reroll" ? "+1 ново теглене" : `Без ${WEAPONS[o.id].name}`}</b>
+                    <small>
+                      {o.kind === "chest"
+                        ? "Отваря се веднага: еволюция, ако имаш готова, иначе 1–5 подобрения."
+                        : o.kind === "reroll"
+                          ? "Още едно 🎲 Пак за картите при ниво."
+                          : "Това оръжие няма да ти се пада повече в тази игра — повече шанс за другите."}
+                    </small>
+                    <span className="sv-card-price">🪙 {o.cost}</span>
+                  </>
+                ) : o.kind === "buy" ? (
+                  <>
+                    {o.what.kind === "weapon" ? <img src={weaponIcon(o.what.id)} alt="" /> : <span className="sv-card-emoji">{o.what.kind === "passive" ? pIcon(o.what.id) : o.what.kind === "temper" ? TEMPERS[o.what.id].icon : "🍞"}</span>}
+                    <b>{offerTitle(o.what)}</b>
+                    <small>
+                      {o.what.kind === "weapon"
+                        ? o.what.lvl === 1
+                          ? WEAPONS[o.what.id].desc
+                          : weaponUpText(o.what.id, o.what.lvl)
+                        : o.what.kind === "passive"
+                          ? PASSIVES[o.what.id].desc
+                          : o.what.kind === "temper"
+                            ? TEMPERS[o.what.id].desc
+                            : "Възстановява половината живот."}
+                    </small>
+                    <span className="sv-card-price">🪙 {o.cost}</span>
+                  </>
+                ) : o.kind === "gift" ? (
                   <>
                     <span className="sv-card-god">
                       {GODS[GIFTS[o.id].god].icon} Дар от {GODS[GIFTS[o.id].god].name}
@@ -2791,7 +2860,7 @@ ${HEROES[me_.hero].skill.desc}`}>
                 ) : (
                   <span className="sv-card-emoji">{o.kind === "passive" ? pIcon(o.id) : o.kind === "temper" ? TEMPERS[o.id].icon : o.kind === "gold" ? "🪙" : "🍞"}</span>
                 )}
-                {o.kind !== "gift" && o.kind !== "swap" && (
+                {(o.kind === "weapon" || o.kind === "passive" || o.kind === "temper" || o.kind === "gold" || o.kind === "heal") && (
                   <>
                     <b>{o.kind === "weapon" ? WEAPONS[o.id].name : o.kind === "passive" ? PASSIVES[o.id].name : o.kind === "temper" ? TEMPERS[o.id].name : offerTitle(o)}</b>
                     <span className={`sv-card-lvl ${(o.kind === "weapon" || o.kind === "passive") && o.lvl === 1 ? "new" : ""}`}>
@@ -2853,10 +2922,18 @@ ${HEROES[me_.hero].skill.desc}`}>
             ))}
           </div>
           <div className="sv-row center">
-            <button onClick={reroll} disabled={offers.rerolls <= 0}>
-              🎲 Пак ({offers.rerolls})
-            </button>
-            <button onClick={() => pick(-1)}>Пропусни (+3 🪙)</button>
+            {offers.rk === "shop" ? (
+              <button onClick={() => pick(-1)}>🚶 Тръгни си</button>
+            ) : offers.rk === "deal" ? (
+              <button onClick={() => pick(-1)}>✋ Откажи всички</button>
+            ) : (
+              <>
+                <button onClick={reroll} disabled={offers.rerolls <= 0}>
+                  🎲 Пак ({offers.rerolls})
+                </button>
+                <button onClick={() => pick(-1)}>Пропусни (+3 🪙)</button>
+              </>
+            )}
           </div>
         </div>
       )}

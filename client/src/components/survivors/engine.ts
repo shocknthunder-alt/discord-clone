@@ -246,7 +246,7 @@ export const GK = { blue: 0, green: 1, red: 2, coin: 3, food: 4, magnet: 5, ches
 /** 🎒 an item pickup is k = GK.item + rarity (10..13) */
 export const isItemGem = (k: number) => k >= GK.item && k <= GK.item + 4;
 /** map marks */
-export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12 } as const;
+export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12, deal: 13 } as const;
 
 export type { BossMove };
 
@@ -377,6 +377,12 @@ export interface Player extends RPlayer {
   gear: Partial<Record<SurvGearStat, number>>;
   loot: number[];
   comboT: { svatba: number; prolet: number; roy: number; krik: number };
+  /** ⚖️ deals taken: max hp ×, +might, +damage taken, +weapon speed, speed × */
+  deal: { hp: number; might: number; taken: number; cd: number; speed: number };
+  /** 🚫 weapons banned from the cards (bought from the merchant) */
+  banned: Set<WeaponId>;
+  /** 🤝 when the skill was last cast (two players within 2 s = a joint strike) */
+  skillAt: number;
 }
 
 /** 🎯 the wave's task */
@@ -418,6 +424,8 @@ export interface Enemy extends REnemy {
   ty: number;
   /** swarm bats: fly straight, then vanish */
   life: number;
+  /** ⚖️ the boss of a "Залог" deal */
+  bet?: boolean;
   vx: number;
   vy: number;
   dead: boolean;
@@ -513,7 +521,19 @@ export type Offer =
   /** 🔁 a full build: pay gold, one of your weapons becomes another random one (same level, not evolved) */
   | { kind: "swap"; from: WeaponId; id: WeaponId; lvl: number; cost: number }
   | { kind: "gold" }
-  | { kind: "heal" };
+  | { kind: "heal" }
+  /** 🛒 the travelling merchant (party gold of this game): an upgrade, a chest, +1 🎲, ban a weapon from the cards */
+  | { kind: "buy"; what: Offer; cost: number }
+  | { kind: "chest"; cost: number }
+  | { kind: "reroll"; cost: number }
+  | { kind: "banish"; id: WeaponId; cost: number }
+  /** ⚖️ a crossroads deal */
+  | { kind: "deal"; id: DealId };
+
+/** ⚖️ crossroads deals: a price + a reward */
+export type DealId = "blood" | "bossbet" | "trade" | "glass" | "greed" | "haste";
+export const DEAL_IDS: DealId[] = ["blood", "bossbet", "trade", "glass", "greed", "haste"];
+export const offerCost = (o: Offer) => ("cost" in o ? o.cost : 0);
 
 export interface Input {
   mx: number;
@@ -654,6 +674,17 @@ export class World {
   picked = new Set<string>();
   /** +1 every time new cards are dealt */
   round = 0;
+  /** what the open cards are: a level-up, 🛒 the merchant, ⚖️ a crossroads deal */
+  roundKind: "level" | "shop" | "deal" = "level";
+  private specials: ("shop" | "deal")[] = [];
+  /** ⚖️ "Залог": the next boss has double hp and gives everyone a mythic item; "Алчност": hordes +15% hp each */
+  bossBet = 0;
+  dealHp = 1;
+  /** 🤝 joint strikes: cool-down */
+  private jointCd = 0;
+  private lastDeal = -9;
+  /** 🛒 +1 on every purchase (the view re-shows the merchant's cards) */
+  shopVer = 0;
 
   /** the current wave (1..), seconds into it, and the breather before the next one */
   wave = 0;
@@ -798,6 +829,9 @@ export class World {
         heartUsed: false,
         bellT: 6,
         tempers: {},
+        deal: { hp: 1, might: 0, taken: 0, cd: 0, speed: 1 },
+        banned: new Set(),
+        skillAt: -99,
         swaps: 0,
         gear: s.gear ?? {},
         look: s.look ?? "",
@@ -945,6 +979,13 @@ export class World {
     if (rl("samqueen")) (s.cooldown += 0.12), (s.regen += 0.5);
     if (rl("ghostking")) s.amount += 1;
     if (rl("bearking")) (s.maxHp *= 1.4), (s.armor += 2);
+    // ⚖️ deals
+    if (p.deal) {
+      s.maxHp *= p.deal.hp;
+      s.might += p.deal.might;
+      s.cooldown += p.deal.cd;
+      s.speed *= p.deal.speed;
+    }
     if (this.curses.has("glass")) s.maxHp *= 0.5;
     if (this.curses.has("nomagnet")) s.magnet *= 0.5;
     if (this.curses.has("winter")) s.regen *= 0.5;
@@ -978,7 +1019,7 @@ export class World {
   }
   private hpMul() {
     const w = this.w;
-    return 1.3 * (1 + w * 0.27 + w * w * 0.019) * (1 + 0.5 * (this.pf - 1)) * (this.curses.has("evileye") ? 1.5 : 1) * this.mapDef.hpMul * this.giftHp() * this.diffHp() * this.hordeHp() * this.bossGrow() * this.bossGrow();
+    return 1.3 * (1 + w * 0.27 + w * w * 0.019) * (1 + 0.5 * (this.pf - 1)) * (this.curses.has("evileye") ? 1.5 : 1) * this.mapDef.hpMul * this.giftHp() * this.diffHp() * this.hordeHp() * this.bossGrow() * this.bossGrow() * this.dealHp;
   }
   /** 💀 each boss beaten: the hordes +3% hp (+2% damage) — bosses come every 2nd wave (was 5th with +8% / +5%) */
   private bossGrow() {
@@ -1175,6 +1216,14 @@ export class World {
     this.waveElites = w >= 3 ? 1 + Math.floor(w / 4) + Math.floor(this.diff / 2) : this.diff >= 4 ? 1 : 0;
     this.eliteChests = 0;
     this.waveEvent = !isBossWave(w) && w >= 2 && Math.random() < 0.45;
+    // ⚖️ the crossroads: now and then a dark altar offers a deal (stand in it 2 s)
+    if (!isBossWave(w) && w >= 3 && w - this.lastDeal >= 3 && Math.random() < 0.3) {
+      this.lastDeal = w;
+      const p = pickOne(this.alive.length ? this.alive : this.players);
+      const a = Math.random() * Math.PI * 2;
+      this.marks.push({ kind: MK.deal, x: p.x + Math.cos(a) * 380, y: p.y + Math.sin(a) * 380, r: 70, p: 0, t: 28, a: 0 });
+      this.fx.push([FX.banner, "⚖️ Кръстопът — тъмен олтар предлага сделка", 0]);
+    }
     this.waveBosses = [];
     this.spawnAcc = 0;
     this.task = null;
@@ -1185,7 +1234,14 @@ export class World {
         const type = this.nextBossType();
         const [x, y] = this.spawnPoint(undefined, 600);
         const hp = 1.9 * ENEMIES[type].hp * (1 + 0.13 * w) * this.mapDef.hpMul * this.giftHp() * this.diffHp() * this.hordeHp() * (1 + 0.6 * this.bossCycle) * (1 + 0.7 * (this.pf - 1)) * (this.curses.has("evileye") ? 1.3 : 1) * (count > 1 ? 0.8 : 1);
-        const b = this.spawn(type, x, y, { boss: true, hp: hp * this.bossHpX() });
+        // (2026-12-02, owner: with a big build bosses fell in 1–2 s) from wave 7 on bosses grow much faster with the wave
+        const late = w > 6 ? 1 + 0.04 * Math.pow(w - 6, 1.6) : 1;
+        const bet = this.bossBet > 0 && k === 0 ? 2 : 1;
+        const b = this.spawn(type, x, y, { boss: true, hp: hp * this.bossHpX() * late * bet });
+        if (bet > 1) {
+          this.bossBet--;
+          b.bet = true;
+        }
         this.waveBosses.push(b);
         this.boss = b;
       }
@@ -1363,6 +1419,12 @@ export class World {
     this.breakT = isBossWave(this.wave) ? WAVE_BREAK + 2 : WAVE_BREAK;
     this.waveLeft = 0;
     this.boss = null;
+    // 🛒 the travelling merchant after every 4th wave
+    if (this.wave % 4 === 0 && !this.mission) {
+      this.breakT += 3;
+      this.fx.push([FX.banner, "🛒 Пътуващият търговец спря каруцата!", 2]);
+      this.openSpecial("shop");
+    }
   }
 
   private startEvent(id: MapEventId) {
@@ -1871,6 +1933,10 @@ export class World {
       this.gems.push({ x: e.x, y: e.y, k: GK.chest, v: 0, mag: false, sp: 0 });
       for (let i = 0; i < 8; i++) this.gems.push({ x: e.x + rand(-60, 60), y: e.y + rand(-60, 60), k: GK.bag, v: 5, mag: false, sp: 0 });
       this.bossLoot(e);
+      if (e.bet) {
+        this.giveItem(4);
+        this.fx.push([FX.banner, "⚖️ Залогът спечели — митичен предмет за всички!", 2]);
+      }
       this.gems.push({ x: e.x - 30, y: e.y + 10, k: GK.food, v: 0, mag: false, sp: 0 });
       this.dropGem(e.x + 20, e.y, e.xp);
       if (Math.random() < 0.35 + 0.04 * this.diff + 0.02 * hordeOver(this.level)) this.dropItem(e.x + 30, e.y + 30, p);
@@ -2054,6 +2120,7 @@ export class World {
       return;
     }
     let d = Math.max(1, dmg - p.st.armor);
+    if (p.deal?.taken) d *= 1 + p.deal.taken;
     if (p.skillT > 0 && (p.hero === "strahil" || p.hero === "mitko")) d *= 0.5;
     if (BOSS_SRC.test(src)) d = Math.min(d, p.maxHp * BOSS_HIT_CAP);
     if (p.gifts.perun_storm && p.gT.storm <= 0) {
@@ -2178,6 +2245,7 @@ export class World {
       for (const p of this.players) if (!p.gone && !p.dead && !this.picked.has(p.uid)) p.buffs.shield = Math.max(p.buffs.shield, 0.2);
     }
     this.t += dt;
+    this.jointCd = Math.max(0, this.jointCd - dt);
     this.shatterT = Math.max(0, this.shatterT - dt);
     if (this.streakT > 0) {
       this.streakT -= dt;
@@ -2468,6 +2536,10 @@ export class World {
     const pi = this.players.indexOf(p);
     this.fx.push([FX.skill, pi, Math.round(p.x), Math.round(p.y), HEROES_ORDER.indexOf(p.hero)]);
     this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 40), `✨ ${def.name}!`, "#ffe27a"]);
+    // 🤝 two heroes' skills within 2 s of each other = a joint strike between them
+    const mate = this.players.find((q) => q !== p && !q.dead && !q.gone && this.t - q.skillAt < 2);
+    p.skillAt = this.t;
+    if (mate && this.jointCd <= 0) this.jointStrike(p, mate);
     switch (p.hero) {
       case "peyo": {
         for (const dir of [1, -1]) {
@@ -4736,6 +4808,13 @@ export class World {
           m.t = 0;
           this.bless();
         }
+      } else if (m.kind === MK.deal) {
+        const inside = this.alive.some((p) => dist2(p.x, p.y, m.x, m.y) < m.r * m.r);
+        m.p = inside ? m.p + dt / 2 : Math.max(0, m.p - dt / 6);
+        if (m.p >= 1) {
+          m.t = 0;
+          this.openSpecial("deal");
+        }
       } else if (m.kind === MK.portal) {
         const inside = this.alive.some((p) => dist2(p.x, p.y, m.x, m.y) < m.r * m.r);
         m.p = inside ? m.p + dt / 4 : Math.max(0, m.p - dt / 8);
@@ -4806,7 +4885,7 @@ export class World {
       if (l > 0 && l < PASSIVES[id].max) out.push({ kind: "passive", id, lvl: l + 1 });
     }
     if (ownedOnly) return out;
-    if (p.weapons.length < MAX_WEAPONS) for (const id of WEAPON_IDS) if (!p.weapons.some((w) => w.id === id)) out.push({ kind: "weapon", id, lvl: 1 });
+    if (p.weapons.length < MAX_WEAPONS) for (const id of WEAPON_IDS) if (!p.weapons.some((w) => w.id === id) && !p.banned?.has(id)) out.push({ kind: "weapon", id, lvl: 1 });
     if (Object.keys(p.passives).length < MAX_PASSIVES) for (const id of PASSIVE_IDS) if (!p.passives[id]) out.push({ kind: "passive", id, lvl: 1 });
     return out;
   }
@@ -4902,10 +4981,113 @@ export class World {
     return out;
   }
 
+  /** 🛒 / ⚖️ a card round that isn't a level-up (waits if cards are already out) */
+  openSpecial(kind: "shop" | "deal") {
+    if (this.choosing) {
+      this.specials.push(kind);
+      return;
+    }
+    this.choosing = true;
+    this.round++;
+    this.roundKind = kind;
+    this.offers.clear();
+    this.picked.clear();
+    for (const p of this.players) {
+      if (p.gone || p.dead) this.picked.add(p.uid);
+      else this.offers.set(p.uid, kind === "shop" ? this.shopOffers(p) : this.dealOffers(p));
+    }
+    if (this.players.every((p) => this.picked.has(p.uid))) this.checkPicks();
+  }
+
+  /** 🛒 what the merchant has: 2 upgrades, bread, a chest, +1 🎲 or a ban — dearer every wave */
+  shopOffers(p: Player): Offer[] {
+    const w = this.wave;
+    const out: Offer[] = [];
+    const ups = this.candidates(p, true).sort(() => Math.random() - 0.5);
+    const fresh = this.candidates(p).filter((o) => "lvl" in o && o.lvl === 1).sort(() => Math.random() - 0.5);
+    for (const o of [...ups.slice(0, 2), ...fresh].slice(0, 2)) out.push({ kind: "buy", what: o, cost: Math.round((25 + 9 * w) * ("lvl" in o && o.lvl === 1 ? 1.2 : 1)) });
+    if (out.length < 2) for (const o of this.temperOffers(p, 2 - out.length)) out.push({ kind: "buy", what: o, cost: Math.round(30 + 8 * w) });
+    out.push({ kind: "buy", what: { kind: "heal" }, cost: Math.round(15 + 3 * w) });
+    out.push({ kind: "chest", cost: Math.round(60 + 16 * w) });
+    const ban = WEAPON_IDS.filter((id) => !p.weapons.some((x) => x.id === id) && !p.banned.has(id));
+    if (Math.random() < 0.5 && ban.length > 3 && p.weapons.length < MAX_WEAPONS) out.push({ kind: "banish", id: pickOne(ban), cost: Math.round(10 + 2 * w) });
+    else out.push({ kind: "reroll", cost: Math.round(20 + 4 * w) });
+    return out;
+  }
+
+  /** ⚖️ three deals (only the ones that make sense now) */
+  dealOffers(p: Player): Offer[] {
+    const ok = DEAL_IDS.filter((id) => {
+      if (id === "blood") return p.weapons.some((x) => !x.evo && x.lvl < MAX_WEAPON_LEVEL);
+      if (id === "trade") return Object.keys(p.passives).length > 0 && p.weapons.some((x) => !x.evo);
+      if (id === "bossbet") return this.bossBet === 0;
+      return true;
+    });
+    return ok.sort(() => Math.random() - 0.5).slice(0, 3).map((id) => ({ kind: "deal" as const, id }));
+  }
+
+  private applyDeal(p: Player, id: DealId) {
+    const pi = this.players.indexOf(p);
+    const say = (t: string) => this.fx.push([FX.chest, pi, ["⚖️ Сделката е сключена", t]]);
+    if (id === "blood") {
+      p.deal.hp *= 0.75;
+      for (const x of p.weapons) if (!x.evo) x.lvl = Math.min(MAX_WEAPON_LEVEL, x.lvl + 1);
+      say("−25% живот, всички оръжия +1 ниво");
+    } else if (id === "bossbet") {
+      this.bossBet = 1;
+      say("следващият бос — двоен живот, но пуска митичен предмет за всички");
+    } else if (id === "trade") {
+      const ids = Object.keys(p.passives) as PassiveId[];
+      const gone = pickOne(ids);
+      delete p.passives[gone];
+      const w = pickOne(p.weapons.filter((x) => !x.evo));
+      w.lvl = MAX_WEAPON_LEVEL;
+      w.evo = true;
+      p.evos++;
+      this.fx.push([FX.evolve, pi, WEAPON_IDS.indexOf(w.id)]);
+      say(`${PASSIVES[gone].name} изчезна → ${WEAPONS[w.id].evo.name}!`);
+    } else if (id === "glass") {
+      p.deal.might += 0.4;
+      p.deal.taken += 0.4;
+      say("+40% щети, но ударите по теб са с 40% по-силни");
+    } else if (id === "greed") {
+      this.gold += 150 + 30 * this.wave;
+      this.dealHp *= 1.15;
+      say(`+${150 + 30 * this.wave} злато сега, враговете +15% живот до края`);
+    } else if (id === "haste") {
+      p.deal.cd += 0.2;
+      p.deal.speed *= 0.85;
+      say("оръжията стрелят 20% по-често, ходиш 15% по-бавно");
+    }
+  }
+
+  /** 🤝 a joint strike: a blast between the two + both get a short power-up */
+  private jointStrike(a: Player, b: Player) {
+    this.jointCd = 12;
+    const x = (a.x + b.x) / 2;
+    const y = (a.y + b.y) / 2;
+    const dmg = (this.skillDmg(a, 160) + this.skillDmg(b, 160)) * 0.5;
+    this.fx.push([FX.banner, `🤝 Сдружен удар — ${a.name} и ${b.name}!`, 2]);
+    this.fx.push([FX.boom, Math.round(x), Math.round(y), 420, 0]);
+    this.fx.push([FX.boom, Math.round(a.x), Math.round(a.y), 200, 0]);
+    this.fx.push([FX.boom, Math.round(b.x), Math.round(b.y), 200, 0]);
+    this.grid.each(x, y, 440, (e) => {
+      if (dist2(e.x, e.y, x, y) < 440 * 440) {
+        this.hurt(e, e.boss ? dmg * 1.5 : dmg, a);
+        this.stun(e, 1.2);
+      }
+    });
+    for (const p of [a, b]) {
+      p.buffs.might = Math.max(p.buffs.might, 6);
+      this.refreshStats(p);
+    }
+  }
+
   private openOffers() {
     if (this.pendingLevels <= 0) return;
     this.choosing = true;
     this.round++;
+    this.roundKind = "level";
     this.giftRound = this.giftRounds > 0;
     if (this.giftRound) this.giftRounds--;
     this.offers.clear();
@@ -4916,13 +5098,37 @@ export class World {
     }
   }
 
-  /** index = -1 → skip (a little gold instead) */
+  /** index = -1 → skip (a little gold instead); the merchant: buy (stays open) or -1 = leave */
   pick(uid: string, index: number) {
     if (!this.choosing || this.picked.has(uid)) return;
     const p = this.players.find((q) => q.uid === uid);
     const offers = this.offers.get(uid);
     if (!p || !offers) return;
     const o = offers[index];
+    if (this.roundKind === "shop") {
+      if (o) {
+        if (this.gold < offerCost(o)) return;
+        this.gold -= offerCost(o);
+        if (o.kind === "buy") this.apply(p, o.what);
+        else if (o.kind === "chest") this.openChest(p);
+        else if (o.kind === "reroll") p.rerolls++;
+        else if (o.kind === "banish") p.banned.add(o.id);
+        this.refreshStats(p);
+        this.offers.set(uid, offers.filter((_, i) => i !== index));
+        this.shopVer++;
+        if (offers.length > 1) return;
+      }
+      this.picked.add(uid);
+      this.checkPicks();
+      return;
+    }
+    if (this.roundKind === "deal") {
+      if (o?.kind === "deal") this.applyDeal(p, o.id);
+      this.refreshStats(p);
+      this.picked.add(uid);
+      this.checkPicks();
+      return;
+    }
     if (o) this.apply(p, o);
     else this.gold += 3;
     this.picked.add(uid);
@@ -4931,7 +5137,7 @@ export class World {
 
   reroll(uid: string): Offer[] | null {
     const p = this.players.find((q) => q.uid === uid);
-    if (!this.choosing || !p || p.rerolls <= 0 || this.picked.has(uid)) return null;
+    if (!this.choosing || this.roundKind !== "level" || !p || p.rerolls <= 0 || this.picked.has(uid)) return null;
     p.rerolls--;
     const o = this.makeOffers(p);
     this.offers.set(uid, o);
@@ -4941,9 +5147,12 @@ export class World {
   private checkPicks() {
     if (!this.choosing) return;
     if (this.players.every((p) => p.gone || this.picked.has(p.uid))) {
-      this.pendingLevels--;
+      if (this.roundKind === "level") this.pendingLevels--;
       this.choosing = false;
-      if (this.pendingLevels > 0) this.openOffers();
+      this.roundKind = "level";
+      const sp = this.specials.shift();
+      if (sp) this.openSpecial(sp);
+      else if (this.pendingLevels > 0) this.openOffers();
     }
   }
 
@@ -4995,5 +5204,10 @@ export function offerTitle(o: Offer): string {
   if (o.kind === "passive") return `${PASSIVES[o.id].icon} ${PASSIVES[o.id].name}${o.lvl > 1 ? ` ${o.lvl}` : ""}`;
   if (o.kind === "temper") return `${TEMPERS[o.id].icon} ${TEMPERS[o.id].name} ×${o.n}`;
   if (o.kind === "swap") return `🔁 ${WEAPONS[o.from].name} → ${WEAPONS[o.id].name} ${o.lvl}`;
+  if (o.kind === "buy") return offerTitle(o.what);
+  if (o.kind === "chest") return "📦 Сандък";
+  if (o.kind === "reroll") return "🎲 +1 ново теглене";
+  if (o.kind === "banish") return `🚫 Без ${WEAPONS[o.id].name}`;
+  if (o.kind === "deal") return "⚖️ Сделка";
   return o.kind === "gold" ? "🪙 +25 злато" : "❤️ Хляб и сол (+50% живот)";
 }
