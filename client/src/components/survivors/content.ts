@@ -536,7 +536,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   // 🎯 (2026-12-02) a task: a chest on legs that runs away from you (harmless, digs itself in after 22 s)
   runchest: { id: "runchest", name: "Бягащ сандък", hp: 60, speed: 150, dmg: 0, r: 16, xp: 10, from: 999 },
   // 🧹🎒 (2026-12-02) two more bosses, appended LAST (network indexes)
-  babakriva: { id: "babakriva", name: "Баба Кривоноска", hp: 3400, speed: 56, dmg: 24, r: 40, xp: 120, from: 999, boss: true, ranged: true },
+  babakriva: { id: "babakriva", name: "Баба Кукуруз", hp: 3400, speed: 56, dmg: 24, r: 40, xp: 120, from: 999, boss: true, ranged: true },
   torbalan: { id: "torbalan", name: "Торбалан", hp: 5800, speed: 64, dmg: 30, r: 46, xp: 170, from: 999, boss: true },
 };
 
@@ -569,7 +569,7 @@ export type BossMove =
   | "quake"
   // (2026-12-01) Крали Марко
   | "mustache"
-  // (2026-12-02) Баба Кривоноска + Торбалан
+  // (2026-12-02) Баба Кукуруз + Торбалан
   | "broom"
   | "jars"
   | "hoe"
@@ -1160,7 +1160,7 @@ export const RELICS: Record<RelicId, { name: string; icon: string; desc: string 
   ghostking: { name: "Плащът на Таласъмския цар", icon: "👻", desc: "+1 снаряд за всички оръжия" },
   bearking: { name: "Кожата на Мечия цар", icon: "🐻", desc: "+40% живот, +2 броня" },
   kralimarko: { name: "Мустакът на Крали Марко", icon: "🥨", desc: "+15% сила, +15% живот, +1 броня" },
-  babakriva: { name: "Метлата на Баба Кривоноска", icon: "🧹", desc: "+15% бързина, претъркулването се зарежда 30% по-бързо" },
+  babakriva: { name: "Метлата на Баба Кукуруз", icon: "🧹", desc: "+15% бързина, претъркулването се зарежда 30% по-бързо" },
   torbalan: { name: "Чувалът на Торбалана", icon: "🎒", desc: "+50% обхват за вдигане, +15% живот, +10% злато" },
 };
 export const RELIC_IDS = Object.keys(RELICS) as RelicId[];

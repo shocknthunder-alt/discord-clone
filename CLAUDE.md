@@ -462,7 +462,7 @@ Owner pronouns unknown: use they/them.
   (`after` = the base upgrade that must be maxed, `survMetaOpen`; 20–30 levels, cost base × (lvl+1); engine statsOf +2% dmg /
   +3% hp / +1% cd / +3% luck / +2% xp, gold via `survGreedOf` = greed + gGreed·0.4; ride in co-op `meta` like the others; refund
   returns them too). 🏪 forging for gold: POST craft with `pay: "gold"`, `survCraftGold(tier, diff)` = 600/1800/5000 × (1+0.2·diff).
-  🧹🎒 Two more bosses (2026-12-02, appended LAST in ENEMIES): **Баба Кривоноска** (`babakriva`, BOSS_EASY: fat granny, red
+  🧹🎒 Two more bosses (2026-12-02, appended LAST in ENEMIES): **Баба Кукуруз** (`babakriva`, BOSS_EASY: fat granny, red
   polka-dot headscarf, huge hooked nose with a wart, apron, hoe; own AI lobs jars) — spells `broom` (MK.broom 18 strip, flies
   1150 px/s 2×/3×, `Enemy.ride` → renderer draws the broom + lifts her), `jars` (MK.jar 15 falling jar → glass shards + MK.brine 16
   sticky pickle = `Player.stickT` ×0.55 speed; big ult jars only break), `hoe` (MK.hoe 17 strip `HOE_LEN` 400, enraged a fan of 3,

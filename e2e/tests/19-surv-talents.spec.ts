@@ -47,6 +47,21 @@ test("talents + bestiary", async ({ browser }) => {
   await a.page.locator(".sv-talents").screenshot({ path: "explore/surv-talents.png" });
   await a.page.locator(".sv-tn.key").nth(1).hover();
   await a.page.locator(".sv-talents").screenshot({ path: "explore/surv-talents-tip.png" });
+  // the leftmost node's box stays on the screen (it used to be cut off by the menu's scroll box)
+  for (const w of [1500, 900]) {
+    await a.page.setViewportSize({ width: w, height: 1000 });
+    await a.page.locator(".sv-tn").nth(1).hover();
+    const TIP = a.page.locator(".sv-float-tip.sv-tn-tip");
+    await expect(TIP).toBeVisible();
+    const vp = a.page.viewportSize()!;
+    const bb = (await TIP.boundingBox())!;
+    expect(bb.x).toBeGreaterThanOrEqual(0);
+    expect(bb.y).toBeGreaterThanOrEqual(0);
+    expect(bb.x + bb.width).toBeLessThanOrEqual(vp.width);
+    expect(bb.y + bb.height).toBeLessThanOrEqual(vp.height);
+  }
+  await a.page.locator(".sv-talents").screenshot({ path: "explore/surv-talents-tip-left.png" });
+  await a.page.setViewportSize({ width: 1500, height: 1000 });
   await a.page.getByRole("button", { name: "🏆 Класация" }).click();
   await expect(a.page.locator(".sv-kt b", { hasText: "+6%" })).toHaveCount(1);
   // the game gets the talent (+5% hp) and the bestiary bonus

@@ -86,6 +86,17 @@ test.describe("🧟 Шмиркленд", () => {
     // the weapons / passives up top tell what they do on hover
     await a.page.locator(".sv-loadout .sv-slot").first().hover();
     await a.page.waitForTimeout(150);
+    {
+      // the hover box sits on the window, never cut off
+      const TIP = a.page.locator(".sv-float-tip.sv-data-tip");
+      await expect(TIP).toBeVisible();
+    const vp = a.page.viewportSize()!;
+    const bb = (await TIP.boundingBox())!;
+    expect(bb.x).toBeGreaterThanOrEqual(0);
+    expect(bb.y).toBeGreaterThanOrEqual(0);
+    expect(bb.x + bb.width).toBeLessThanOrEqual(vp.width);
+    expect(bb.y + bb.height).toBeLessThanOrEqual(vp.height);
+    }
     await a.page.locator(".sv-game").screenshot({ path: "explore/surv-hud-tip.png" });
     await expect(a.page.locator(".sv-settings")).toHaveCount(0);
 

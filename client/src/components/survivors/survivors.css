@@ -1877,6 +1877,8 @@
   position: fixed;
   z-index: 60;
   width: 320px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
 }
 .poe-pop.up {
   transform: translateY(-100%);
@@ -2491,14 +2493,10 @@
   pointer-events: auto;
   position: relative;
 }
-.sv-loadout .sv-slot[data-tip]:hover::after {
-  content: attr(data-tip);
-  position: absolute;
-  left: 0;
-  top: calc(100% + 6px);
-  z-index: 50;
+/* (2026-12-02) drawn by FloatTip (fixed to the window, never cut off) */
+.sv-data-tip {
   width: max-content;
-  max-width: 280px;
+  max-width: min(300px, calc(100vw - 16px));
   padding: 6px 9px;
   border: 1px solid rgba(255, 210, 120, 0.45);
   border-radius: 8px;
@@ -2867,7 +2865,7 @@
   color: #ffe9a8;
   font-size: 13px;
 }
-.sv-tn.key .sv-tn-tip strong {
+.sv-tn-tip.key strong {
   color: #ffd34d;
 }
 .sv-tn:hover .sv-tn-tip {
@@ -2890,4 +2888,15 @@
 .sv-tn.top .sv-tn-tip {
   bottom: auto;
   top: calc(100% + 14px);
+}
+/* hover boxes drawn fixed to the window (FloatTip) — never cut off by a scroll box */
+.sv-float-tip.sv-float-tip {
+  position: fixed;
+  display: block;
+  transform: none;
+  bottom: auto;
+  z-index: 100000;
+  max-width: calc(100vw - 16px);
+  color: #eee;
+  font-family: inherit;
 }

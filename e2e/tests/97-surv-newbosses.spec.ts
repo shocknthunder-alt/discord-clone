@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { api, closeAll, openAs, openServer, openTextChannel, register, serverWith } from "./helpers";
 
-// 🧹 Баба Кривоноска + 🎒 Торбалан: every spell of theirs runs, pictures (on demand: SURV_NEWBOSS=1 npm test -- tests/94)
+// 🧹 Баба Кукуруз + 🎒 Торбалан: every spell of theirs runs, pictures (on demand: SURV_NEWBOSS=1 npm test -- tests/94)
 test.skip(!process.env.SURV_NEWBOSS, "pictures only on demand");
 
-test("Баба Кривоноска and Торбалан", async ({ browser }) => {
+test("Баба Кукуруз and Торбалан", async ({ browser }) => {
   test.setTimeout(180_000);
   const u = await register("newboss");
   const server = await serverWith(u);

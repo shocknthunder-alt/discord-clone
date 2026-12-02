@@ -2186,7 +2186,7 @@ const ENEMY_DRAW0: Record<Exclude<EnemyId, "altar" | "velikan" | "gorskicar" | "
     },
   },
   babakriva: {
-    // 🧹 Баба Кривоноска (2026-12-02, owner: "a fat granny with a big crooked nose"): round in a dark dress with an
+    // 🧹 Баба Кукуруз (2026-12-02, owner: "a fat granny with a big crooked nose"): round in a dark dress with an
     // apron, a red polka-dot headscarf knotted under the chin, a HUGE hooked nose with a wart, a hoe in her hand
     w: 128,
     h: 132,
@@ -2318,12 +2318,13 @@ const ENEMY_DRAW0: Record<Exclude<EnemyId, "altar" | "velikan" | "gorskicar" | "
       // his boots: a narrow neck, two big lobes (one hangs lower), a crease between them, wrinkles, swaying as he walks
       {
         const sw = f * 2;
-        const L = { x: -11 + sw, y: 47, rx: 12.5, ry: 13.5 };
-        const Rl = { x: 11 + sw, y: 51, rx: 12, ry: 13 };
+        // (2026-12-02, owner) a touch smaller
+        const L = { x: -9.5 + sw, y: 45, rx: 10.5, ry: 11.5 };
+        const Rl = { x: 9.5 + sw, y: 48.5, rx: 10, ry: 11 };
         const shape = (outline: boolean) => {
           const st = outline ? OUT : undefined;
           const lw = outline ? 4.5 : undefined;
-          poly(c, [-8, 22, 8, 22, 15 + sw, 40, -15 + sw, 40], "#c59a78", st, lw);
+          poly(c, [-7, 22, 7, 22, 13 + sw, 38, -13 + sw, 38], "#c59a78", st, lw);
           ell(c, L.x, L.y, L.rx, L.ry, "#c59a78", st, lw);
           ell(c, Rl.x, Rl.y, Rl.rx, Rl.ry, "#c59a78", st, lw);
         };
@@ -2339,7 +2340,7 @@ const ENEMY_DRAW0: Record<Exclude<EnemyId, "altar" | "velikan" | "gorskicar" | "
         // the crease between them
         c.beginPath();
         c.moveTo(sw * 0.4, 30);
-        c.bezierCurveTo(-1 + sw * 0.6, 40, 2 + sw, 50, 1 + sw, 62);
+        c.bezierCurveTo(-1 + sw * 0.6, 38, 2 + sw, 47, 1 + sw, 57);
         c.strokeStyle = "rgba(80,35,25,0.8)";
         c.lineWidth = 1.8;
         c.stroke();
@@ -2356,7 +2357,7 @@ const ENEMY_DRAW0: Record<Exclude<EnemyId, "altar" | "velikan" | "gorskicar" | "
             c.stroke();
           }
         // a few hairs
-        for (const [x, y, a] of [[-18, 40, -2.4], [17, 44, -0.6], [-6, 58, 2], [20, 56, 0.4], [-20, 52, 3]] as [number, number, number][])
+        for (const [x, y, a] of [[-16, 39, -2.4], [15, 42, -0.6], [-5, 54, 2], [17, 52, 0.4], [-17, 49, 3]] as [number, number, number][])
           line(c, [x + sw, y, x + sw + Math.cos(a) * 4, y + Math.sin(a) * 4], "rgba(40,25,15,0.7)", 0.9);
       }
       // vest over a white shirt, broad shoulders

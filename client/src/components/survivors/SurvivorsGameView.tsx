@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   SURV_ACHIEVEMENTS,
   SURV_SKINS,
@@ -210,6 +211,30 @@ const load = <T,>(key: string, fallback: T): T => {
 
 const BLESS_TEXT: Record<string, string> = { might: "💪 Двойни щети", speed: "🪽 +40% бързина", gather: "🧲 Събиране", shield: "🛡️ Закрила" };
 
+/** a hover box that never gets cut off: fixed to the window, above the anchor (below if no room), kept inside the screen */
+export function FloatTip({ at, className, children }: { at: { x: number; top: number; bottom: number }; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const M = 8;
+    const left = Math.max(M, Math.min(window.innerWidth - w - M, at.x - w / 2));
+    let top = at.top - h - 12;
+    if (top < M) top = Math.min(window.innerHeight - h - M, at.bottom + 12);
+    setPos({ left, top: Math.max(M, top) });
+  }, [at.x, at.top, at.bottom]);
+  // in the page's body (in full screen: in the full-screen element), so no scroll box or transform can cut it
+  return createPortal(
+    <div ref={ref} className={`sv-float-tip ${className ?? ""}`} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}>
+      {children}
+    </div>,
+    document.fullscreenElement ?? document.body,
+  );
+}
+
 export function SurvivorsGameView({ channelId }: { channelId: string }) {
   const me = useAuthStore((s) => s.user);
   const myId = me?.id ?? "";
@@ -221,6 +246,23 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   const [gearAll, setGearAll] = useState(false);
   /** 🎒 how the bag is sorted, whether the "worn by other heroes" part is open */
   const [bagSort, setBagSort] = useState<"rarity" | "level" | "slot">("rarity");
+  /** 🌳 the talent node under the mouse (its box is drawn fixed to the window, so nothing cuts it off) */
+  const [tTip, setTTip] = useState<{ id: string; x: number; top: number; bottom: number } | null>(null);
+  /** every [data-tip] in the game (HUD weapons, passives, relics…): one hover box fixed to the window */
+  const [dTip, setDTip] = useState<{ text: string; x: number; top: number; bottom: number } | null>(null);
+  useEffect(() => {
+    let cur: Element | null = null;
+    const over = (ev: MouseEvent) => {
+      const el = (ev.target as Element | null)?.closest?.("[data-tip]") ?? null;
+      if (el === cur) return;
+      cur = el;
+      if (!el || !el.closest(".sv-view")) return setDTip(null);
+      const r = el.getBoundingClientRect();
+      setDTip({ text: el.getAttribute("data-tip") ?? "", x: r.left + r.width / 2, top: r.top, bottom: r.bottom });
+    };
+    document.addEventListener("mouseover", over);
+    return () => document.removeEventListener("mouseover", over);
+  }, []);
   const [othersOpen, setOthersOpen] = useState(false);
   /** the slot picked on the hero (the bag then shows what fits there) */
   const [gearSlot, setGearSlot] = useState<SurvGearSlot | null>(null);
@@ -1775,6 +1817,11 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                       return (
                         <div
                           key={n.id}
+                          onMouseEnter={(ev) => {
+                            const r = ev.currentTarget.getBoundingClientRect();
+                            setTTip({ id: n.id, x: r.left + r.width / 2, top: r.top, bottom: r.bottom });
+                          }}
+                          onMouseLeave={() => setTTip((o) => (o?.id === n.id ? null : o))}
                           className={`sv-tn ${key ? "key" : ""} ${n.y < 0.5 ? "top" : ""} ${n.branch === "x" ? "bridge" : ""} ${r >= n.max ? "max" : r ? "has" : open ? "open" : "locked"} ${can ? "can" : ""}`}
                           style={{ left: px(n.x), top: py(n.y) }}
                         >
@@ -1785,7 +1832,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                             </i>
                             {n.cost > 1 && <b className="sv-tn-cost">{n.cost}т</b>}
                           </button>
-                          <div className="sv-tn-tip">
+                          {tTip?.id === n.id && (
+                          <FloatTip at={tTip} className={`sv-tn-tip ${key ? "key" : ""}`}>
                             <strong>
                               {key ? "★ " : ""}
                               {nm.name}
@@ -1795,7 +1843,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                             <div className="sv-dim">цена: {n.cost} {n.cost === 1 ? "точка" : "точки"} на ранг</div>
                             {!open && <div className="sv-tn-need">🔒 Напълни {reqNames.length > 1 ? `един от: ${reqNames.join(", ")}` : reqNames[0]}</div>}
                             {open && r < n.max && !can && <div className="sv-tn-need">Нямаш достатъчно свободни точки</div>}
-                          </div>
+                          </FloatTip>
+                          )}
                         </div>
                       );
                     })}
@@ -2581,6 +2630,15 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               <div
                 className={`poe-pop ${popItem.up ? "up" : ""} ${popItem.pinned ? "pinned" : ""}`}
                 style={{ left: popItem.x, top: popItem.y }}
+                ref={(el) => {
+                  // keep the whole box on the screen (a tall one near the top / bottom edge used to be cut off)
+                  if (!el) return;
+                  el.style.marginTop = "0px";
+                  const r = el.getBoundingClientRect();
+                  const M = 8;
+                  if (r.top < M) el.style.marginTop = `${M - r.top}px`;
+                  else if (r.bottom > window.innerHeight - M) el.style.marginTop = `${Math.max(M - r.top, window.innerHeight - M - r.bottom)}px`;
+                }}
                 onMouseEnter={() => (popHoverRef.current = true)}
                 onMouseLeave={() => {
                   popHoverRef.current = false;
@@ -3406,7 +3464,16 @@ ${HEROES[me_.hero].skill.desc}`}>
     </div>
   );
 
-  return <div className="sv-view">{phase === "menu" ? menu : phase === "playing" ? game : over}</div>;
+  return (
+    <div className="sv-view" onMouseLeave={() => setDTip(null)}>
+      {phase === "menu" ? menu : phase === "playing" ? game : over}
+      {dTip && dTip.text && (
+        <FloatTip at={dTip} className="sv-data-tip">
+          {dTip.text}
+        </FloatTip>
+      )}
+    </div>
+  );
 }
 
 function evoFor(p: PassiveId): string {

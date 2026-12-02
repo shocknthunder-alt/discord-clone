@@ -119,7 +119,7 @@ export interface REnemy {
   rage?: boolean;
   /** 🐍 poisoned */
   poison?: boolean;
-  /** 🦶 height of a jump (Торбалан), 🧹 riding the broom (Баба Кривоноска) — host / solo only */
+  /** 🦶 height of a jump (Торбалан), 🧹 riding the broom (Баба Кукуруз) — host / solo only */
   z?: number;
   ride?: boolean;
 }
@@ -260,7 +260,7 @@ export const CONS_MAX = 3;
 export const isItemGem = (k: number) => k >= GK.item && k <= GK.item + 4;
 /** map marks */
 export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12, deal: 13, fire: 14, jar: 15, brine: 16, hoe: 17, broom: 18 } as const;
-/** Баба Кривоноска: how long her hoe's strip is, how far a broom flight goes */
+/** Баба Кукуруз: how long her hoe's strip is, how far a broom flight goes */
 export const HOE_LEN = 400;
 export const BROOM_LEN = 640;
 
@@ -4239,7 +4239,7 @@ export class World {
         return;
       }
       case "babakriva": {
-        // 🧹 Баба Кривоноска: waddles after you and lobs jars of pickles
+        // 🧹 Баба Кукуруз: waddles after you and lobs jars of pickles
         walk(0.85);
         if (e.ai2 <= 0) {
           e.ai2 = e.rage ? 2.2 : 3.2;
@@ -5412,7 +5412,7 @@ export class World {
         m.p = 1 - m.t / m.a;
         if (m.t <= 0) {
           this.fx.push([FX.boom, Math.round(m.x), Math.round(m.y), m.r, 1]);
-          for (const p of this.alive) if (dist2(p.x, p.y, m.x, m.y) < (m.r + PLAYER_R) ** 2) this.hurtPlayer(p, m.dmg ?? 16 * this.dmgMul(), "Баба Кривоноска — буркан");
+          for (const p of this.alive) if (dist2(p.x, p.y, m.x, m.y) < (m.r + PLAYER_R) ** 2) this.hurtPlayer(p, m.dmg ?? 16 * this.dmgMul(), "Баба Кукуруз — буркан");
           this.grid.each(m.x, m.y, m.r + 20, (e) => {
             if (dist2(e.x, e.y, m.x, m.y) < (m.r + e.r) ** 2 && !e.boss) this.hurt(e, 40, null);
           });
@@ -5442,7 +5442,7 @@ export class World {
             const along = rx * ux + ry * uy;
             const side = Math.abs(rx * uy - ry * ux);
             if (along < -PLAYER_R || along > HOE_LEN + PLAYER_R || side > m.r + PLAYER_R) continue;
-            this.hurtPlayer(p, m.dmg ?? 24 * this.dmgMul(), "Баба Кривоноска — мотиката");
+            this.hurtPlayer(p, m.dmg ?? 24 * this.dmgMul(), "Баба Кукуруз — мотиката");
             if (!p.remote) p.rootT = Math.max(p.rootT, 0.6);
           }
         }
