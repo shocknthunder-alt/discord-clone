@@ -1,4 +1,5 @@
 import { Perm, SocketEvents, hasPerm, type TextChannelDTO, type VoiceChannelDTO, type VoicePeerInfo } from "@discord-clone/shared";
+import { ChannelIcon } from "./ChannelIcon";
 import { useState } from "react";
 import { fetchChannels, reorderChannels } from "../api/channels.api";
 import { startConversationWith } from "../api/dm.api";
@@ -373,7 +374,7 @@ export default function ChannelList({ onSelectText, onSelectVoice }: Props) {
                 }}
               >
                 <span className="channel-item-name">
-                  {channel.type === "trivia" ? "🎲" : channel.type === "forum" ? "🗂️" : channel.type === "draw" ? "🎨" : channel.type === "blocks" ? "🧱" : channel.type === "match" ? "🍬" : channel.type === "survivors" ? "🧟" : "#"} {channel.name}
+                  <ChannelIcon type={channel.type} /> {channel.name}
                   {isMutedHere(mutes, activeServerId, channel.id) && <span className="muted-icon" title={tr("Заглушен", "Muted")}> 🔕</span>}
                 </span>
                 {!!mentionCounts[channel.id] && channel.id !== activeTextChannelId && (
@@ -453,7 +454,7 @@ export default function ChannelList({ onSelectText, onSelectVoice }: Props) {
                   aria-expanded={gamesOpen}
                   title={gamesOpen ? tr("Скрий игрите", "Hide the games") : tr("Покажи игрите", "Show the games")}
                 >
-                  <span className="games-chevron">▸</span> 🎮 {tr("Игри", "Games")} <span className="games-count">({gameChannels.length})</span>
+                  <span className="games-chevron">▸</span> <span className="games-title">🎮 <span className="games-title-text">{tr("Игри", "Games")}</span></span> <span className="games-count">({gameChannels.length})</span>
                   {!gamesOpen && gamesBadge && <span className="games-dot" />}
                 </button>
                 {gameChannels.filter((c) => gamesOpen || c.id === activeTextChannelId).map(renderTextChannel)}

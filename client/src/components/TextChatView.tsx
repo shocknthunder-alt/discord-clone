@@ -1,4 +1,5 @@
 import { formatTime, notifyDesktop } from "../utils/appPrefs";
+import { ChannelIcon } from "./ChannelIcon";
 import { playNotifySound } from "../utils/voiceSounds";
 import MobileNavButton from "./MobileNavButton";
 import { attachmentLabel } from "../utils/attachments";
@@ -392,7 +393,7 @@ export default function TextChatView({ channelId }: Props) {
     <div className="main-content" data-drop-zone>
       <div className="chat-header">
         <MobileNavButton />
-        <span className="chat-header-title">{channel?.type === "trivia" ? "🎲" : channel?.type === "forum" ? "🗂️" : channel?.type === "draw" ? "🎨" : channel?.type === "blocks" ? "🧱" : channel?.type === "match" ? "🍬" : channel?.type === "survivors" ? "🧟" : "#"} {channel?.name ?? ""}</span>
+        <span className="chat-header-title"><ChannelIcon type={channel?.type} /> {channel?.name ?? ""}</span>
         {channel?.type !== "draw" && channel?.type !== "blocks" && channel?.type !== "match" && channel?.type !== "survivors" && (
           <button
             className={`server-settings-button pins-toggle ${showPins ? "on" : ""}`}

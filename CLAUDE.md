@@ -466,6 +466,9 @@ Owner pronouns unknown: use they/them.
   encoder hung (a friend saw 2 s then black) → `forceCpu` + saved setting "cpu" + `refreshScreenVideo`; no frames at all in
   the first 40 s → a hint (`onScreenNotice`).
 - **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`. ⛶ full screen for draw/match/survivors = `useGameFullscreen` (GameFullscreen.tsx) in TextChatView: header button + wrapper `.game-fs-wrap`, 🗗 bottom-left to leave; Шметрис keeps its own.
+- **Channel icons** (2026-12-02): `components/ChannelIcon.tsx` draws SVG icons for survivors (fur hat + huge mustache), match (cut gem),
+  blocks (falling T); other types stay emoji. The "🎮 Игри" title shimmers lilac (`.games-title-text`, like `.owner-name-text`).
+  e2e helper `openTextChannel` accepts names without an emoji prefix.
 - **🎨 Paint Wars** (draw & guess; 2026-11-20, channel type="draw"; migration 20261120120000 adds a
   channel to every server + `DrawScore`, 20261120180000 renames it "paint wars"; owner asked for
   "Skribbl" — refused, that's another game's name): server `server/src/draw/game.ts` (all in memory, per

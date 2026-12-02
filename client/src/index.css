@@ -3860,3 +3860,39 @@ input[type="range"] {
   opacity: 0.55;
 }
 .game-fs-exit:hover { opacity: 1; }
+
+/* 🎮 the Games section title shimmers like the owner's name, in a soft lilac (2026-12-02) */
+.games-title-text {
+  font-weight: 800;
+  background: linear-gradient(100deg, #a99cf5 0%, #c9a7ff 30%, #f1e8ff 50%, #c9a7ff 70%, #a99cf5 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 5px rgba(180, 150, 255, 0.4));
+  animation: owner-shine 6s linear infinite;
+}
+[data-mode="light"] .games-title-text {
+  background-image: linear-gradient(100deg, #6b46c1 0%, #805ad5 30%, #b794f4 50%, #805ad5 70%, #6b46c1 100%);
+  filter: none;
+}
+.reduce-motion .games-title-text {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .games-title-text {
+    animation: none;
+  }
+}
+@keyframes owner-shine {
+  from { background-position: 125% 0; }
+  to { background-position: -125% 0; }
+}
+/* drawn channel icons (Шмиркленд / Шмиксер / Шметрис) sit like an emoji */
+.ch-icon-svg {
+  width: 1.4em;
+  height: 1.4em;
+  vertical-align: -0.36em;
+  flex: none;
+}

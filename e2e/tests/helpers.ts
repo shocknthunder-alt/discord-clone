@@ -121,7 +121,7 @@ export async function openServer(page: Page, serverName: string) {
 }
 
 export async function openTextChannel(page: Page, channelName: string) {
-  await page.locator(".channel-item", { has: page.locator(".channel-item-name", { hasText: new RegExp(`^\\S+ ${escapeRe(channelName)}`) }) }).first().click();
+  await page.locator(".channel-item", { has: page.locator(".channel-item-name", { hasText: new RegExp(`^(\\S+ )?\\s*${escapeRe(channelName)}`) }) }).first().click();
   await expect(page.locator(".chat-header-title")).toContainText(channelName);
 }
 

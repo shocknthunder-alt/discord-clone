@@ -37,6 +37,7 @@ test.describe("🍬 Шмиксер + 🎮 раздел Игри", () => {
     await expect(toggle).toContainText("Игри");
     const gameItem = a.page.locator(".games-section .channel-item", { hasText: "шмиксер" });
     await expect(gameItem).toBeVisible();
+    await a.page.locator(".games-section").screenshot({ path: "explore/games-section.png" });
     await toggle.click();
     await expect(gameItem).toHaveCount(0);
     await a.page.reload();
