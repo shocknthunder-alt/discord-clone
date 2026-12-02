@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { api, closeAll, openAs, openServer, openTextChannel, register, serverWith } from "./helpers";
+import { api, closeAll, dbQuery, openAs, openServer, openTextChannel, register, serverWith } from "./helpers";
 
 // 🌳 hero talents from hero XP, 📜 bestiary bonuses from kills by kind
 test("talents + bestiary", async ({ browser }) => {
@@ -14,15 +14,23 @@ test("talents + bestiary", async ({ browser }) => {
   expect(r.profile.kt.zombie).toBe(1500);
   // the kinds can't add up to more than the kills
   expect((r.profile.kt.zombie ?? 0) + (r.profile.kt.rat ?? 0) + (r.profile.kt.bogus ?? 0)).toBeLessThanOrEqual(3000);
-  // a tier-2 talent needs 3 points below it; one point only
-  await expect(api(u.token, "POST", `${base}/talent`, { hero: "peyo", id: "w2" })).rejects.toThrow();
-  const t1 = await api(u.token, "POST", `${base}/talent`, { hero: "peyo", id: "w1" });
-  expect(t1.profile.talents.peyo).toEqual({ w1: 1 });
-  await expect(api(u.token, "POST", `${base}/talent`, { hero: "peyo", id: "w1" })).rejects.toThrow();
+  // a deeper node needs the one before it full; one point only
+  await expect(api(u.token, "POST", `${base}/talent`, { hero: "peyo", id: "W2" })).rejects.toThrow();
+  const t1 = await api(u.token, "POST", `${base}/talent`, { hero: "peyo", id: "W1" });
+  expect(t1.profile.talents.peyo).toEqual({ W1: 1 });
+  await expect(api(u.token, "POST", `${base}/talent`, { hero: "peyo", id: "W1" })).rejects.toThrow();
   const back = await api(u.token, "POST", `${base}/talent-reset`, { hero: "peyo" });
   expect(back.profile.talents.peyo).toBeUndefined();
   expect(back.profile.gold).toBe(t1.profile.gold - 300);
-  await api(u.token, "POST", `${base}/talent`, { hero: "peyo", id: "d1" });
+  await api(u.token, "POST", `${base}/talent`, { hero: "peyo", id: "D1" });
+  // 🌳 v2 tree: a full node opens the next ones, a bridge opens the neighbouring branch's deep node (2 points a rank)
+  await dbQuery(`UPDATE "SurvivorProfile" SET extra = jsonb_set(extra::jsonb, '{heroXp,peyo}', '20000')::json WHERE "userId" = $1`, [u.id]).catch(() =>
+    dbQuery(`UPDATE "SurvivorProfile" SET extra = jsonb_set(extra, '{heroXp,peyo}', '20000') WHERE "userId" = $1`, [u.id]),
+  );
+  await expect(api(u.token, "POST", `${base}/talent`, { hero: "peyo", id: "S4" })).rejects.toThrow();
+  for (const id of ["W1", "W1", "W1", "W3", "W3", "W3", "X1", "X1"]) await api(u.token, "POST", `${base}/talent`, { hero: "peyo", id });
+  const cross = await api(u.token, "POST", `${base}/talent`, { hero: "peyo", id: "S4" });
+  expect(cross.profile.talents.peyo).toEqual({ D1: 1, W1: 3, W3: 3, X1: 2, S4: 1 });
 
   const a = await openAs(browser, u);
   await a.page.addInitScript(() => {
@@ -37,14 +45,17 @@ test("talents + bestiary", async ({ browser }) => {
   await openTextChannel(a.page, "шмиркленд");
   await expect(a.page.locator(".sv-talents")).toBeVisible();
   await a.page.locator(".sv-talents").screenshot({ path: "explore/surv-talents.png" });
+  await a.page.locator(".sv-tn.key").nth(1).hover();
+  await a.page.locator(".sv-talents").screenshot({ path: "explore/surv-talents-tip.png" });
   await a.page.getByRole("button", { name: "🏆 Класация" }).click();
   await expect(a.page.locator(".sv-kt b", { hasText: "+6%" })).toHaveCount(1);
-  // the game gets the talent (+6% hp) and the bestiary bonus
+  // the game gets the talent (+5% hp) and the bestiary bonus
   await a.page.getByRole("button", { name: "⚔️ Игра" }).first().click();
   await a.page.getByRole("button", { name: /Играй сам/ }).click();
   await expect(a.page.locator(".sv-canvas")).toBeVisible();
   const W = <T,>(fn: string) => a.page.evaluate(`(${fn})(window.__survWorld())`) as Promise<T>;
   expect(await W<number>(`(w) => w.players[0].slay.zombie`)).toBe(0.06);
-  expect(await W<number>(`(w) => w.players[0].gear.maxHp`)).toBe(6);
+  expect(await W<number>(`(w) => w.players[0].gear.maxHp`)).toBe(5);
+  expect(await W<number>(`(w) => w.players[0].gear.luck`)).toBe(10);
   await closeAll(a.context);
 });

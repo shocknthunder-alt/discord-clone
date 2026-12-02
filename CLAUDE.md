@@ -462,6 +462,24 @@ Owner pronouns unknown: use they/them.
   (`after` = the base upgrade that must be maxed, `survMetaOpen`; 20–30 levels, cost base × (lvl+1); engine statsOf +2% dmg /
   +3% hp / +1% cd / +3% luck / +2% xp, gold via `survGreedOf` = greed + gGreed·0.4; ride in co-op `meta` like the others; refund
   returns them too). 🏪 forging for gold: POST craft with `pay: "gold"`, `survCraftGold(tier, diff)` = 600/1800/5000 × (1+0.2·diff).
+  🧹🎒 Two more bosses (2026-12-02, appended LAST in ENEMIES): **Баба Кривоноска** (`babakriva`, BOSS_EASY: fat granny, red
+  polka-dot headscarf, huge hooked nose with a wart, apron, hoe; own AI lobs jars) — spells `broom` (MK.broom 18 strip, flies
+  1150 px/s 2×/3×, `Enemy.ride` → renderer draws the broom + lifts her), `jars` (MK.jar 15 falling jar → glass shards + MK.brine 16
+  sticky pickle = `Player.stickT` ×0.55 speed; big ult jars only break), `hoe` (MK.hoe 17 strip `HOE_LEN` 400, enraged a fan of 3,
+  hit + root 0.6 s), root, summon (ravens); ult rockfall with jars. **Торбалан** (`torbalan`, BOSS_HARD: troll with a patched sack)
+  moves in hops (`Enemy.jump` + `startJump`/`stepJump`, `Enemy.z` lifts the 2D sprite, no touch damage in the air) — spells `sack`
+  (circle in front; caught = `Player.bagT`/`bagE`: carried, invulnerable, then `bagOut` throws you 230 px + hurts; host-local
+  players only), `hops` (3 big jumps + rock rings), meteors ("Изсипва чувала"), pull, quake; ult dark. Marks carry optional
+  `d` (total time) / `dmg`. Relics: broom +15% speed, dash cd ×0.7; sack +50% magnet, +15% hp, +10% gold. z / ride are not
+  networked (guests see them slide). Pictures: `SURV_NEWBOSS=1 npm test -- tests/97`.
+  🌳 TALENTS v2 (2026-12-02, owner: branching tree, deeper = needs investment + stronger, own per hero): `survTalentTree(hero)`
+  in survItems.ts (`TREES` per hero: W/S/D branches of root (3×1 pt) → two nodes (3×1) → deep (2×2 pt, "+1 снаряд" 1×4) → ★
+  keystone (1×3) + bridges X1 (W3|S2) / X2 (S3|D2) at 2 pts a rank that also open the neighbour's deep node); a node opens when
+  ONE node in `req` is full; `survTalentSpent/CanAdd/Open/Stats/cleanSurvTalents` all take the hero. Ids are uppercase (W1..X2):
+  the old w1..d3 points are dropped (points come from the level, so they're just free again). Keystones = talent-only gear
+  stats `t*` (`SURV_TALENT_KEYS`: tBoss, tFirst, tCrit, tLowHp, tSkillHeal, tSkillShield, tSkillRush, tRevive, tDashNova,
+  tKillHeal; engine hooks in hurt / kill / hurtPlayer / dashEnd / castSkill), names per hero `TALENT_KEY_NAME`, other nodes
+  named by stat `TALENT_STAT`. UI `.sv-ttree`: absolute nodes over an SVG of lines (lit = parent full, gold = used), hover tip.
   Stream (2026-12-02): `SfuMediaManager.startEncoderGuard` — media-source frames rise but framesEncoded doesn't for ~4 s = the GPU
   encoder hung (a friend saw 2 s then black) → `forceCpu` + saved setting "cpu" + `refreshScreenVideo`; no frames at all in
   the first 40 s → a hint (`onScreenNotice`).

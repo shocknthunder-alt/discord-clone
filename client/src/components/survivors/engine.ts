@@ -119,6 +119,9 @@ export interface REnemy {
   rage?: boolean;
   /** 🐍 poisoned */
   poison?: boolean;
+  /** 🦶 height of a jump (Торбалан), 🧹 riding the broom (Баба Кривоноска) — host / solo only */
+  z?: number;
+  ride?: boolean;
 }
 export interface RProj {
   id: number;
@@ -234,6 +237,7 @@ const BOSS_SRC = new RegExp(
 const HAZ: Record<BossMove, number> = {
   leap: 1.3, firering: 3, meteors: 2.2, shield: 0, summon: 0, nova: 1.4, spiral: 3, blink: 1.2, wall: 5, acid: 2.6,
   barrage: 2, dash3: 4, pull: 2.6, root: 1.2, drain: 0, trail: 4, clones: 0, quake: 2.4, mustache: 4.5, mark: 3.2, share: 3.2,
+  broom: 4, jars: 2.6, hoe: 1.8, sack: 2.4, hops: 3.6,
 };
 /** Крали Марко's mustache: how far the two halves reach, how long it spins up (no harm yet) */
 const MUSTACHE_R = 125;
@@ -255,7 +259,10 @@ export const CONS_MAX = 3;
 /** 🎒 an item pickup is k = GK.item + rarity (10..13) */
 export const isItemGem = (k: number) => k >= GK.item && k <= GK.item + 4;
 /** map marks */
-export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12, deal: 13, fire: 14 } as const;
+export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12, deal: 13, fire: 14, jar: 15, brine: 16, hoe: 17, broom: 18 } as const;
+/** Баба Кривоноска: how long her hoe's strip is, how far a broom flight goes */
+export const HOE_LEN = 400;
+export const BROOM_LEN = 640;
 
 export type { BossMove };
 
@@ -364,6 +371,8 @@ export interface Player extends RPlayer {
   /** 💎 boss relics (this game), the dragon's heart used, the bell timer */
   relics: RelicId[];
   heartUsed: boolean;
+  /** ★ the talent "get up once" was used */
+  talentRevived: boolean;
   bellT: number;
   /** 🔨 temper cards taken; 🔗 combo timers */
   tempers: Partial<Record<TemperId, number>>;
@@ -376,6 +385,10 @@ export interface Player extends RPlayer {
   stormMT: number;
   /** 🕸️ rooted by a boss (moves at 30%) */
   rootT: number;
+  /** 🎒 in Торбалан's sack (seconds) and whose; 🫙 in sticky pickle brine */
+  bagT: number;
+  bagE: Enemy | null;
+  stickT: number;
   /** ✦ unique-power timers */
   lastStandT: number;
   uniqT: number;
@@ -478,6 +491,8 @@ export interface Enemy extends REnemy {
   decoyOf: number;
   /** co-op moves: the mark on a player / the shared circle */
   coop: { k: "mark" | "share"; t: number; pi: number; x: number; y: number; m: Mark } | null;
+  /** 🦶 a jump in the air: from → to, time, landing circle, a big one (spell) */
+  jump?: { x0: number; y0: number; x1: number; y1: number; t: number; T: number; r: number; big: boolean } | null;
 }
 
 /** a boss's third-phase move: cast (an interruptible bar), then it runs for t seconds */
@@ -530,6 +545,9 @@ export interface Mark extends RMark {
   t: number;
   /** hail: seconds till it lands; charge: direction */
   a: number;
+  /** (2026-12-02) total time of a direction mark (broom / hoe), the damage it does */
+  d?: number;
+  dmg?: number;
 }
 
 export type Offer =
@@ -882,6 +900,7 @@ export class World {
         saved: false,
         relics: [],
         heartUsed: false,
+        talentRevived: false,
         bellT: 6,
         tempers: {},
         deal: { hp: 1, might: 0, taken: 0, cd: 0, speed: 1 },
@@ -901,6 +920,9 @@ export class World {
         phoenixUsed: false,
         stormMT: 3,
         rootT: 0,
+        bagT: 0,
+        bagE: null,
+        stickT: 0,
         uniqT: 0,
         recap: { by: {}, last: [], killer: "" },
         petT: 0,
@@ -1040,6 +1062,8 @@ export class World {
     if (rl("samqueen")) (s.cooldown += 0.12), (s.regen += 0.5);
     if (rl("ghostking")) s.amount += 1;
     if (rl("bearking")) (s.maxHp *= 1.4), (s.armor += 2);
+    if (rl("babakriva")) s.speed += 0.15;
+    if (rl("torbalan")) (s.magnet += 0.5), (s.maxHp *= 1.15), (s.greed += 0.1);
     // ⚖️ deals
     if (p.deal) {
       s.maxHp *= p.deal.hp;
@@ -1566,10 +1590,15 @@ export class World {
     let crit = false;
     if (p) {
       if (Math.random() < 0.05 + p.st.luck * 0.4 + p.st.crit) {
-        d *= critMul;
+        d *= critMul * (1 + (p.gear.tCrit ?? 0) / 100);
         crit = true;
       }
       if (p.st.slayer && (e.boss || e.elite)) d *= 1 + p.st.slayer;
+      // ★ talent keystones
+      const tg = p.gear;
+      if (tg.tBoss && (e.boss || e.elite)) d *= 1 + tg.tBoss / 100;
+      if (tg.tFirst && e.hp >= e.maxHp * 0.9) d *= 1 + tg.tFirst / 100;
+      if (tg.tLowHp && p.hp < p.maxHp * 0.35) d *= 1 + tg.tLowHp / 100;
       // 📜 bestiary: you know this kind well
       const sl = p.slay?.[e.type];
       if (sl) d *= 1 + sl;
@@ -2048,6 +2077,7 @@ export class World {
     if (p) {
       p.kills++;
       if (p.relics.includes("wolfking") && p.kills % 10 === 0) this.heal(p, p.maxHp * 0.04);
+      if (p.gear.tKillHeal && p.kills % 10 === 0) this.heal(p, (p.maxHp * p.gear.tKillHeal) / 100);
     }
     this.streak++;
     this.streakT = 2.5;
@@ -2280,6 +2310,15 @@ export class World {
       this.fx.push([FX.revive, this.players.indexOf(p)]);
       return;
     }
+    if (p.gear.tRevive && !p.talentRevived && p.hp - d <= 0) {
+      // ★ talent: get up once a game
+      p.talentRevived = true;
+      p.hp = (p.maxHp * Math.min(100, p.gear.tRevive)) / 100;
+      p.invulnT = 2;
+      this.fx.push([FX.banner, `🌳 ${p.name} не се дава!`, 2]);
+      this.fx.push([FX.revive, this.players.indexOf(p)]);
+      return;
+    }
     if (p.relics.includes("zmey") && !p.heartUsed && p.hp - d <= 0) {
       p.heartUsed = true;
       p.hp = p.maxHp * 0.5;
@@ -2502,6 +2541,18 @@ export class World {
     this.stepUniques(p, dt);
     const dashing = p.dashT > 0;
 
+    if (!p.remote && inp && p.bagT > 0) {
+      // 🎒 in the sack: carried by Торбалан, no running, no dashing out
+      p.bagT -= dt;
+      const b = p.bagE;
+      if (b && !b.dead) {
+        p.x = b.x - b.face * 22;
+        p.y = b.y + 8;
+      }
+      p.lastDash = inp.dash;
+      p.moving = false;
+      if (p.bagT <= 0 || !b || b.dead) this.bagOut(p);
+    }
     if (!p.remote && inp) {
       let mx = inp.mx;
       let my = inp.my;
@@ -2521,7 +2572,7 @@ export class World {
         p.lastDash = inp.dash;
         if (p.dashCd <= 0) {
           p.dashT = 0.18;
-          p.dashCd = 2.2;
+          p.dashCd = 2.2 * (p.relics.includes("babakriva") ? 0.7 : 1);
           p.invulnT = Math.max(p.invulnT, 0.3);
           p.dvx = p.dirX * 900;
           p.dvy = p.dirY * 900;
@@ -2537,7 +2588,8 @@ export class World {
         this.useCons(p);
       }
       p.rootT = Math.max(0, p.rootT - dt);
-      const sp = BASE_SPEED * p.st.speed * (p.rootT > 0 ? 0.3 : 1);
+      p.stickT = Math.max(0, p.stickT - dt);
+      const sp = BASE_SPEED * p.st.speed * (p.rootT > 0 ? 0.3 : 1) * (p.stickT > 0 ? 0.55 : 1) * (p.bagT > 0 ? 0 : 1);
       if (p.dashT > 0) {
         p.dashT -= dt;
         p.x += p.dvx * dt;
@@ -2669,6 +2721,7 @@ export class World {
   /** ⚡ Гръмовен скок */
   private dashEnd(p: Player) {
     if (p.relics.includes("karak")) this.explode(p, p.x, p.y, 120 * p.st.area, this.skillDmg(p, 30), 3, -4, 0.3);
+    if (p.gear.tDashNova) this.explode(p, p.x, p.y, 130 * p.st.area, this.skillDmg(p, p.gear.tDashNova * 0.5), 3, -4, 0.3);
     const l = p.gifts.perun_dash ?? 0;
     if (!l) return;
     const r = (90 + 20 * l) * p.st.area;
@@ -2688,6 +2741,13 @@ export class World {
     const def = HEROES[p.hero].skill;
     p.skillCd = def.cd * Math.max(0.5, 1 - (p.gear.skillCd ?? 0) / 100);
     const pi = this.players.indexOf(p);
+    // ★ talent keystones that go with the skill
+    if (p.gear.tSkillHeal) this.heal(p, (p.maxHp * p.gear.tSkillHeal) / 100);
+    if (p.gear.tSkillShield) p.buffs.shield = Math.max(p.buffs.shield, p.gear.tSkillShield);
+    if (p.gear.tSkillRush) {
+      p.buffs.speed = Math.max(p.buffs.speed, p.gear.tSkillRush);
+      this.refreshStats(p);
+    }
     this.fx.push([FX.skill, pi, Math.round(p.x), Math.round(p.y), HEROES_ORDER.indexOf(p.hero)]);
     this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 40), `✨ ${def.name}!`, "#ffe27a"]);
     // 🤝 two heroes' skills within 2 s of each other = a joint strike between them
@@ -2970,9 +3030,9 @@ export class World {
 
   /** contact damage */
   private touch(e: Enemy) {
-    if (e.frozenT > 0 || e.stunT > 0 || e.dmg <= 0) return;
+    if (e.frozenT > 0 || e.stunT > 0 || e.dmg <= 0 || (e.z ?? 0) > 18) return;
     for (const p of this.players) {
-      if (p.dead || p.gone) continue;
+      if (p.dead || p.gone || p.bagT > 0) continue;
       const rr = e.r + PLAYER_R - 4;
       if (dist2(p.x, p.y, e.x, e.y) < rr * rr) {
         e.hitT = this.t;
@@ -3018,6 +3078,77 @@ export class World {
     return Math.max(0.6, t * (1 - 0.03 * this.diff));
   }
 
+  /** 🦶 a jump towards the target (at most maxD), the landing circle shows where */
+  private startJump(e: Enemy, tgt: { x: number; y: number }, maxD: number, T: number, r: number, big: boolean) {
+    const dx = tgt.x - e.x;
+    const dy = tgt.y - e.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const k = Math.min(d, maxD) / d;
+    let x1 = e.x + dx * k;
+    let y1 = e.y + dy * k;
+    if (this.arena) {
+      const ax = x1 - this.arena.x;
+      const ay = y1 - this.arena.y;
+      const al = Math.hypot(ax, ay);
+      const lim = this.arena.r - e.r;
+      if (al > lim) (x1 = this.arena.x + (ax / al) * lim), (y1 = this.arena.y + (ay / al) * lim);
+    }
+    e.jump = { x0: e.x, y0: e.y, x1, y1, t: 0, T, r, big };
+    if (Math.abs(dx) > 0.15) e.face = dx < 0 ? -1 : 1;
+    this.marks.push({ kind: MK.leap, x: x1, y: y1, r, p: 0, t: T, a: T });
+  }
+
+  /** flies along the jump; true when it has landed this frame */
+  private stepJump(e: Enemy, dt: number): boolean {
+    const j = e.jump;
+    if (!j) return false;
+    j.t += dt;
+    const k = Math.min(1, j.t / j.T);
+    e.x = j.x0 + (j.x1 - j.x0) * k;
+    e.y = j.y0 + (j.y1 - j.y0) * k;
+    e.z = Math.sin(k * Math.PI) * (j.big ? 95 : 55);
+    if (k < 1) return false;
+    e.z = 0;
+    e.jump = null;
+    this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), j.r, 5]);
+    for (const p of this.alive)
+      if (dist2(p.x, p.y, e.x, e.y) < (j.r + PLAYER_R) ** 2) {
+        e.hitT = this.t;
+        this.hurtPlayer(p, e.dmg * (j.big ? 1.1 : 0.7), `${this.nameOf(e)} — скок`);
+      }
+    if (j.big || e.rage) {
+      const n = j.big ? 10 : 6;
+      const off = Math.random() * 6;
+      for (let i = 0; i < n; i++) {
+        const a = off + (i / n) * Math.PI * 2;
+        this.enemyShot(e, Math.cos(a), Math.sin(a), 230, PK.rock, 14, 2.2);
+      }
+    }
+    return true;
+  }
+
+  /** 🎒 out of the sack: thrown away, it hurts */
+  private bagOut(p: Player) {
+    const b = p.bagE;
+    p.bagT = 0;
+    p.bagE = null;
+    p.invulnT = 0;
+    if (!p.remote) {
+      const a = Math.random() * Math.PI * 2;
+      p.x += Math.cos(a) * 230;
+      p.y += Math.sin(a) * 230;
+      if (this.arena) {
+        const ax = p.x - this.arena.x;
+        const ay = p.y - this.arena.y;
+        const al = Math.hypot(ax, ay);
+        if (al > this.arena.r - 30) (p.x = this.arena.x + (ax / al) * (this.arena.r - 30)), (p.y = this.arena.y + (ay / al) * (this.arena.r - 30));
+      }
+    }
+    this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 70, 5]);
+    if (b && !b.dead) this.hurtPlayer(p, b.dmg * 0.5, `${this.nameOf(b)} — изхвърля те от чувала`);
+    p.invulnT = Math.max(p.invulnT, 0.8);
+  }
+
   /** it missed (a charge / leap that hit nobody): stands dazed and takes double damage */
   private dizzy(e: Enemy, t: number) {
     if (e.invT > 0 || e.dead) return;
@@ -3031,6 +3162,9 @@ export class World {
     e.phase = ph;
     e.invT = 2;
     e.pending = null;
+    e.ride = false;
+    e.jump = null;
+    e.z = 0;
     e.hz = [];
     this.clearHazards();
     this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), 160, 7]);
@@ -3062,7 +3196,7 @@ export class World {
 
   /** the bosses' dangers on the ground go away (a phase change) */
   private clearHazards() {
-    const kinds = new Set<number>([MK.hail, MK.acid, MK.leap, MK.nova, MK.charge, MK.lane, MK.safe, MK.target, MK.share, MK.tongue]);
+    const kinds = new Set<number>([MK.hail, MK.acid, MK.leap, MK.nova, MK.charge, MK.lane, MK.safe, MK.target, MK.share, MK.tongue, MK.jar, MK.hoe, MK.broom]);
     this.marks = this.marks.filter((m) => !kinds.has(m.kind));
     for (const q of this.projs) if (q.enemy && !q.follow) q.dead = true;
     for (const e of this.enemies) e.coop = null;
@@ -3188,7 +3322,7 @@ export class World {
               if (skip.has(i + j * N)) continue;
               const x = C.x + (i - (N - 1) / 2) * S;
               const y = C.y + (j - (N - 1) / 2) * S;
-              this.marks.push({ kind: MK.hail, x, y, r: 92, p: 0, t: T, a: T });
+              this.marks.push({ kind: e.type === "babakriva" ? MK.jar : MK.hail, x, y, r: 92, p: 0, t: T, a: T });
             }
         }
         break;
@@ -3440,6 +3574,80 @@ export class World {
         }
         return true;
       }
+      if (pm.move === "broom") {
+        // 🧹 aim (a strip on the ground) → she flies down it on the broom; 2 flights (enraged: 3)
+        pm.y -= dt;
+        const n = e.rage ? 6 : 4;
+        if ((pm.x >= n && pm.y <= 0) || pm.t < -1) {
+          e.pending = null;
+          e.ride = false;
+          if (e.hitT < e.chargeT0) this.dizzy(e, 1.5);
+          return false;
+        }
+        if (pm.y <= 0) {
+          if (pm.x % 2 === 0) {
+            const dx = tgt.x - e.x;
+            const dy = tgt.y - e.y;
+            const l = Math.hypot(dx, dy) || 1;
+            e.tx = dx / l;
+            e.ty = dy / l;
+            if (Math.abs(dx) > 0.15) e.face = dx < 0 ? -1 : 1;
+            const aim = this.tele(0.95);
+            this.marks.push({ kind: MK.broom, x: e.x, y: e.y, r: e.r + 6, p: 0, t: aim, a: Math.atan2(dy, dx), d: aim });
+            pm.y = aim;
+            e.ride = true;
+          } else pm.y = BROOM_LEN / 1150;
+          pm.x++;
+        }
+        if (pm.x % 2 === 0 && pm.x > 0) {
+          e.x += e.tx * 1150 * dt;
+          e.y += e.ty * 1150 * dt;
+          // a puff of dust behind the broom
+          if (Math.random() < dt * 30) this.fx.push([FX.boom, Math.round(e.x - e.tx * 40), Math.round(e.y - e.ty * 40 + 20), 22, 5]);
+        }
+        return true;
+      }
+      if (pm.move === "hoe") {
+        // ⛏️ stands with the hoe up while the strip warns; the mark itself hits
+        if (pm.t > 0) return true;
+        e.pending = null;
+        return false;
+      }
+      if (pm.move === "sack") {
+        // 🎒 the sack opens in front of him; whoever stands in the circle goes in
+        if (pm.t > 0) return true;
+        e.pending = null;
+        this.fx.push([FX.boom, Math.round(pm.x), Math.round(pm.y), 115, 5]);
+        let got = false;
+        for (const p of this.alive) {
+          if (p.bagT > 0 || dist2(p.x, p.y, pm.x, pm.y) > (115 + PLAYER_R) ** 2) continue;
+          got = true;
+          e.hitT = this.t;
+          this.hurtPlayer(p, e.dmg * 0.6, `${this.nameOf(e)} — чувалът`);
+          if (p.dead || (p.skillT > 0 && p.hero === "mitko")) continue;
+          p.bagT = e.rage ? 1.8 : 1.4;
+          p.bagE = e;
+          p.invulnT = Math.max(p.invulnT, p.bagT);
+          this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 46), "🎒 В чувала!", "#ffcf6a"]);
+        }
+        if (!got) this.dizzy(e, 1.3);
+        return false;
+      }
+      if (pm.move === "hops") {
+        // 🦶 three big jumps one after another (the landing circles show first)
+        if (e.jump) {
+          this.stepJump(e, dt);
+          return true;
+        }
+        if (pm.x >= 3 || pm.t < -2) {
+          e.pending = null;
+          if (e.hitT < e.chargeT0) this.dizzy(e, 1.5);
+          return false;
+        }
+        pm.x++;
+        this.startJump(e, tgt, 380, this.tele(0.85), 125, true);
+        return true;
+      }
       if (pm.move === "pull") {
         // the warning circle first (0.9 s), then it drags you in — only inside that circle; run out of it
         if (pm.t > 1.7) return false;
@@ -3674,6 +3882,47 @@ export class World {
         }
         return true;
       }
+      case "broom":
+        e.pending = { move, t: 9, x: 0, y: 0 };
+        e.chargeT0 = this.t;
+        return true;
+      case "jars": {
+        // 🫙 jars at you and where you're going
+        const n = e.rage ? 7 : 5;
+        for (let i = 0; i < n; i++) {
+          const t = 1 + i * 0.16;
+          const lead = i === 0 ? 0 : 1;
+          const x = tgt.x + tgt.dirX * 160 * lead * Math.random() + rand(-150, 150) * (i ? 1 : 0.2);
+          const y = tgt.y + tgt.dirY * 160 * lead * Math.random() + rand(-120, 120) * (i ? 1 : 0.2);
+          this.marks.push({ kind: MK.jar, x, y, r: 54, p: 0, t, a: t, dmg: e.dmg * 0.7 });
+        }
+        return false;
+      }
+      case "hoe": {
+        // ⛏️ a long strip in front of her (enraged: a fan of three), then she slams it down
+        const T = this.tele(1.05);
+        const base = Math.atan2(tgt.y - e.y, tgt.x - e.x);
+        const lines = e.rage ? [-0.5, 0, 0.5] : [0];
+        for (const o of lines) this.marks.push({ kind: MK.hoe, x: e.x, y: e.y, r: 40, p: 0, t: T, a: base + o, d: T, dmg: e.dmg * 1.25 });
+        e.pending = { move, t: T, x: 0, y: 0 };
+        return true;
+      }
+      case "sack": {
+        const dx = tgt.x - e.x;
+        const dy = tgt.y - e.y;
+        const l = Math.hypot(dx, dy) || 1;
+        const reach = Math.min(l, 150);
+        const x = e.x + (dx / l) * reach;
+        const y = e.y + (dy / l) * reach;
+        const T = this.tele(1);
+        e.pending = { move, t: T, x, y };
+        this.marks.push({ kind: MK.leap, x, y, r: 115, p: 0, t: T, a: T });
+        return true;
+      }
+      case "hops":
+        e.pending = { move, t: 7, x: 0, y: 0 };
+        e.chargeT0 = this.t;
+        return true;
       case "pull":
         e.pending = { move, t: 2.6, x: 0, y: 0 };
         this.marks.push({ kind: MK.nova, x: e.x, y: e.y, r: PULL_R, p: 0, t: 0.9, a: 0.9 });
@@ -3986,6 +4235,38 @@ export class World {
         if (e.ai2 <= 0) {
           e.ai2 = 7;
           for (let i = 0; i < 6; i++) this.spawn("ghost", e.x + rand(-80, 80), e.y + rand(-80, 80));
+        }
+        return;
+      }
+      case "babakriva": {
+        // 🧹 Баба Кривоноска: waddles after you and lobs jars of pickles
+        walk(0.85);
+        if (e.ai2 <= 0) {
+          e.ai2 = e.rage ? 2.2 : 3.2;
+          const n = e.rage ? 3 : 2;
+          for (let i = 0; i < n; i++) {
+            const t = 0.95 + i * 0.2;
+            this.marks.push({ kind: MK.jar, x: tgt.x + rand(-90, 90) + tgt.dirX * 70, y: tgt.y + rand(-70, 70) + tgt.dirY * 70, r: 46, p: 0, t, a: t, dmg: e.dmg * 0.55 });
+          }
+          if (Math.random() < 0.35) this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - e.r - 20), pickOne(["🫙 На ти туршийка!", "👵 Ела при баба!", "🫙 Зимнина!"]), "#ffcf6a"]);
+        }
+        return;
+      }
+      case "torbalan": {
+        // 🎒 Торбалан: gets around in short hops (the landing circle shows), throws rocks from his sack
+        if (e.jump) {
+          this.stepJump(e, dt);
+          return;
+        }
+        if (e.ai2 <= 0) {
+          e.ai2 = e.rage ? 5 : 7;
+          fan(e.rage ? 7 : 5, 0.2, 240, PK.rock, 15);
+          this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - e.r - 20), pickOne(["🎒 Кой не слуша?!", "🎒 Хоп в чувала!", "👹 Хъррр!"]), "#ffcf6a"]);
+        }
+        if (e.ai <= 0) {
+          e.ai = e.rage ? 0.35 : 0.6;
+          this.startJump(e, tgt, 240, e.rage ? 0.5 : 0.62, 80, false);
+          return;
         }
         return;
       }
@@ -5125,6 +5406,45 @@ export class World {
           const uy = Math.sin(m.a);
           this.enemyShot({ x: m.x, y: m.y, type: this.boss?.type }, ux, uy, 1050, PK.eball, 18, 1.7);
           this.projs[this.projs.length - 1]!.r = m.r * 0.85;
+        }
+      } else if (m.kind === MK.jar) {
+        // 🫙 a jar falls, breaks: glass flies, sticky brine stays (the big ult jars only break)
+        m.p = 1 - m.t / m.a;
+        if (m.t <= 0) {
+          this.fx.push([FX.boom, Math.round(m.x), Math.round(m.y), m.r, 1]);
+          for (const p of this.alive) if (dist2(p.x, p.y, m.x, m.y) < (m.r + PLAYER_R) ** 2) this.hurtPlayer(p, m.dmg ?? 16 * this.dmgMul(), "Баба Кривоноска — буркан");
+          this.grid.each(m.x, m.y, m.r + 20, (e) => {
+            if (dist2(e.x, e.y, m.x, m.y) < (m.r + e.r) ** 2 && !e.boss) this.hurt(e, 40, null);
+          });
+          if (m.r < 70) {
+            const off = Math.random() * 6;
+            for (let i = 0; i < 6; i++) {
+              const a = off + (i / 6) * Math.PI * 2;
+              this.enemyShot({ x: m.x, y: m.y, type: "babakriva" }, Math.cos(a), Math.sin(a), 230, PK.ebolt, 9, 0.55);
+            }
+            this.marks.push({ kind: MK.brine, x: m.x, y: m.y, r: m.r * 1.15, p: 1, t: 4, a: 4 });
+          }
+        }
+      } else if (m.kind === MK.brine) {
+        // sticky: slower while you stand in it
+        m.p = Math.min(1, m.t / 1);
+        for (const p of this.alive) if (!p.remote && dist2(p.x, p.y, m.x, m.y) < m.r * m.r) p.stickT = Math.max(p.stickT, 0.12);
+      } else if (m.kind === MK.hoe || m.kind === MK.broom) {
+        m.p = 1 - m.t / (m.d ?? 1);
+        if (m.kind === MK.hoe && m.t <= 0) {
+          // ⛏️ the hoe comes down: the whole strip, the ground cracks along it
+          const ux = Math.cos(m.a);
+          const uy = Math.sin(m.a);
+          for (let s = 50; s <= HOE_LEN; s += 70) this.fx.push([FX.boom, Math.round(m.x + ux * s), Math.round(m.y + uy * s), 44, 5]);
+          for (const p of this.alive) {
+            const rx = p.x - m.x;
+            const ry = p.y - m.y;
+            const along = rx * ux + ry * uy;
+            const side = Math.abs(rx * uy - ry * ux);
+            if (along < -PLAYER_R || along > HOE_LEN + PLAYER_R || side > m.r + PLAYER_R) continue;
+            this.hurtPlayer(p, m.dmg ?? 24 * this.dmgMul(), "Баба Кривоноска — мотиката");
+            if (!p.remote) p.rootT = Math.max(p.rootT, 0.6);
+          }
         }
       } else if (m.kind === MK.acid) {
         m.p = 1 - m.t / m.a;

@@ -2694,52 +2694,188 @@
 .sv-free {
   color: #7cff8a;
 }
-.sv-talent-tree {
+/* v2 (2026-12-02): a branching tree — nodes on lines, a full node lights the lines to the next ones */
+.sv-ttree {
+  position: relative;
+  height: 420px;
+  margin: 10px 0 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(201, 167, 255, 0.22);
+  background:
+    radial-gradient(ellipse at 50% 100%, rgba(150, 100, 255, 0.16), transparent 65%),
+    radial-gradient(ellipse at 15% 0%, rgba(255, 120, 80, 0.1), transparent 55%),
+    radial-gradient(ellipse at 85% 0%, rgba(90, 200, 140, 0.1), transparent 55%),
+    rgba(10, 8, 16, 0.55);
+}
+.sv-ttree-head {
+  position: absolute;
+  top: 6px;
+  transform: translateX(-50%);
+  max-width: 32%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 800;
+  font-size: 12.5px;
+  color: #e8dcff;
+  text-shadow: 0 1px 3px #000;
+}
+.sv-ttree-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.sv-ttree-lines line {
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.sv-ttree-lines line.lit {
+  stroke: rgba(201, 167, 255, 0.85);
+  stroke-dasharray: 6 5;
+  animation: sv-tline 1.2s linear infinite;
+}
+.sv-ttree-lines line.has {
+  stroke: #ffd34d;
+  stroke-width: 4;
+  filter: drop-shadow(0 0 3px rgba(255, 211, 77, 0.8));
+}
+@keyframes sv-tline {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+.sv-tn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+.sv-tn:hover {
+  z-index: 6;
+}
+.sv-tn > button {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 8px 0;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #4a405a;
+  background: radial-gradient(circle at 35% 30%, #3a3048, #17121f);
+  cursor: default;
+  transition: transform 0.12s, box-shadow 0.2s;
 }
-.sv-talent-branch {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-align: center;
+.sv-tn > button span {
+  font-size: 22px;
+  line-height: 1;
 }
-.sv-talent {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  text-align: center;
-  padding: 5px 4px;
-  border-radius: 8px;
-  hyphens: auto;
-}
-.sv-talent span {
-  font-size: 18px;
-}
-.sv-talent em {
-  font-style: normal;
-  font-weight: 700;
-  font-size: 12px;
-}
-.sv-talent small {
-  font-size: 10.5px;
-  line-height: 1.2;
-  opacity: 0.75;
-}
-.sv-talent i {
+.sv-tn > button i {
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  transform: translateX(-50%);
   font-style: normal;
   font-weight: 800;
-  font-size: 11px;
+  font-size: 10.5px;
+  padding: 0 5px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.8);
+  color: #ddd;
+  white-space: nowrap;
 }
-.sv-talent.has {
-  border-color: rgba(124, 255, 138, 0.55);
+.sv-tn-cost {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: #6b3fa0;
+  color: #fff;
 }
-.sv-talent.max {
+.sv-tn.bridge > button {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+.sv-tn.key > button {
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  border-width: 3px;
+  background: radial-gradient(circle at 50% 35%, #5a3a8a, #1c1028);
+}
+.sv-tn.key > button span {
+  font-size: 30px;
+}
+.sv-tn.locked > button {
+  opacity: 0.42;
+  filter: grayscale(0.85);
+}
+.sv-tn.open > button {
+  border-color: #8a7aa8;
+}
+.sv-tn.has > button {
+  border-color: #7cff8a;
+  background: radial-gradient(circle at 35% 30%, #2f5a36, #11201a);
+}
+.sv-tn.max > button {
   border-color: #ffd34d;
+  background: radial-gradient(circle at 35% 30%, #6a5320, #221a08);
+  box-shadow: 0 0 14px rgba(255, 211, 77, 0.55);
+}
+.sv-tn.max > button i {
+  color: #ffd34d;
+}
+.sv-tn.can > button {
+  cursor: pointer;
+  border-color: #7cff8a;
+  animation: sv-tn-pulse 1.6s ease-in-out infinite;
+}
+.sv-tn.can > button:hover {
+  transform: scale(1.1);
+}
+@keyframes sv-tn-pulse {
+  50% {
+    box-shadow: 0 0 16px rgba(124, 255, 138, 0.75);
+  }
+}
+.sv-tn-tip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 230px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #6a5a8a;
+  background: rgba(14, 10, 22, 0.97);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  pointer-events: none;
+}
+.sv-tn-tip strong {
+  display: block;
+  margin-bottom: 3px;
+  color: #ffe9a8;
+  font-size: 13px;
+}
+.sv-tn.key .sv-tn-tip strong {
+  color: #ffd34d;
+}
+.sv-tn:hover .sv-tn-tip {
+  display: block;
+}
+.sv-tn-need {
+  margin-top: 3px;
+  color: #ff9a7a;
 }
 .sv-kt {
   font-size: 11px;
@@ -2750,4 +2886,8 @@
 .sv-pet-lvl {
   color: #ffd34d;
   font-size: 12px;
+}
+.sv-tn.top .sv-tn-tip {
+  bottom: auto;
+  top: calc(100% + 14px);
 }

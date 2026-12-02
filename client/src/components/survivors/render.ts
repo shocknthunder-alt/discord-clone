@@ -1,6 +1,6 @@
 import type { SurvHeroId, SurvMapId } from "@discord-clone/shared";
 import { AFFIXES, AFFIX_TEXT, COMBO_IDS, ENEMIES, ENEMY_IDS, HEROES, RARITY, type EnemyId } from "./content";
-import { FX, GK, HEROES_ORDER, MK, PK, type Fx, type RPlayer, type RView } from "./engine";
+import { BROOM_LEN, FX, GK, HEROES_ORDER, HOE_LEN, MK, PK, type Fx, type RPlayer, type RView } from "./engine";
 import { decorSprite, enemySize, enemySprite, garlicSprite, groundTile, heroSprite, petSprite, pickupSprite, projSprite, shrineSprite } from "./sprites";
 
 // 🧟 Шмиркленд — draws a view (the host's world, or a guest's snapshot) onto the canvas: meadow, scenery,
@@ -751,6 +751,81 @@ export class Renderer {
           c.lineWidth = 6;
           c.stroke();
         }
+      } else if (m.kind === MK.jar) {
+        // 🫙 a jar of pickles falling (its shadow grows where it lands)
+        const k = m.r / 54;
+        c.beginPath();
+        c.arc(m.x, m.y, m.r * (0.35 + 0.65 * m.p), 0, Math.PI * 2);
+        c.fillStyle = `rgba(40,30,10,${0.2 + 0.3 * m.p})`;
+        c.fill();
+        c.beginPath();
+        c.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        c.strokeStyle = `rgba(255,${(170 - 100 * m.p) | 0},60,${0.65 + 0.35 * m.p})`;
+        c.lineWidth = 2.5;
+        c.setLineDash([7, 5]);
+        c.stroke();
+        c.setLineDash([]);
+        c.save();
+        c.translate(m.x, m.y - (1 - m.p) * 260 - 14 * k);
+        c.rotate(m.p * 5 + m.x * 0.01);
+        c.scale(k, k);
+        c.fillStyle = "rgba(170,220,190,0.75)";
+        c.strokeStyle = "rgba(30,50,40,0.9)";
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.roundRect(-10, -12, 20, 26, 5);
+        c.fill();
+        c.stroke();
+        c.fillStyle = "#4f8a2a";
+        for (const [x, y] of [[-4, 0], [4, 5], [-3, 8], [3, -4]] as [number, number][]) {
+          c.beginPath();
+          c.ellipse(x, y, 2.6, 5, 0.4, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.fillStyle = "#d33a2c";
+        c.fillRect(-11, -17, 22, 6);
+        c.fillStyle = "#fff";
+        for (let x = -9; x < 10; x += 6) c.fillRect(x, -17, 3, 3);
+        c.fillStyle = "rgba(255,255,255,0.5)";
+        c.fillRect(-7, -9, 3, 16);
+        c.restore();
+      } else if (m.kind === MK.brine) {
+        // the sticky pickle brine on the ground
+        c.beginPath();
+        c.ellipse(m.x, m.y, m.r, m.r * 0.72, 0, 0, Math.PI * 2);
+        c.fillStyle = `rgba(190,200,60,${0.32 * m.p})`;
+        c.fill();
+        c.strokeStyle = `rgba(230,240,120,${0.5 * m.p})`;
+        c.lineWidth = 2;
+        c.stroke();
+        c.fillStyle = `rgba(90,140,30,${0.8 * m.p})`;
+        for (let i = 0; i < 3; i++) {
+          const a = i * 2.1 + m.x * 0.05;
+          c.beginPath();
+          c.ellipse(m.x + Math.cos(a) * m.r * 0.45, m.y + Math.sin(a) * m.r * 0.3, 3, 6, a, 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (m.kind === MK.hoe || m.kind === MK.broom) {
+        // ⛏️ the hoe's strip / 🧹 the broom's flight path
+        const a = (m as { a?: number }).a ?? 0;
+        const L = m.kind === MK.hoe ? HOE_LEN : BROOM_LEN;
+        c.save();
+        c.translate(m.x, m.y);
+        c.rotate(a);
+        c.fillStyle = m.kind === MK.hoe ? `rgba(150,70,20,${0.14 + 0.26 * m.p})` : `rgba(255,40,30,${0.1 + 0.22 * m.p})`;
+        c.fillRect(0, -m.r, L, m.r * 2);
+        c.fillStyle = m.kind === MK.hoe ? `rgba(255,140,60,${0.25 + 0.3 * m.p})` : `rgba(255,120,80,${0.2 + 0.25 * m.p})`;
+        c.fillRect(0, -m.r, L * m.p, m.r * 2);
+        c.setLineDash([12, 8]);
+        c.strokeStyle = m.kind === MK.hoe ? `rgba(255,150,60,${0.6 + 0.4 * m.p})` : `rgba(255,80,60,${0.5 + 0.45 * m.p})`;
+        c.lineWidth = 2.5;
+        c.strokeRect(0, -m.r, L, m.r * 2);
+        c.setLineDash([]);
+        c.rotate(-a);
+        c.font = "bold 26px sans-serif";
+        c.textAlign = "center";
+        c.fillText(m.kind === MK.hoe ? "⛏️" : "🧹", Math.cos(a) * (L + 22), Math.sin(a) * (L + 22) + 9);
+        c.restore();
       } else if (m.kind === MK.hail) {
         c.beginPath();
         c.arc(m.x, m.y, m.r * (0.4 + 0.6 * m.p), 0, Math.PI * 2);
@@ -1349,12 +1424,42 @@ export class Renderer {
           const hop = still ? 0 : Math.abs(Math.sin(ph)) * (boss ? 2 : 2.5);
           const w = (sp.width / 2) * scale * (1 + sq);
           const h = (sp.height / 2) * scale * (1 - sq);
-          if (!T) c.drawImage(sp, e.x - w / 2, e.y - h / 2 - hop + ((sp.height / 2) * scale - h) / 2, w, h);
+          // 🦶 up in a jump / 🧹 flying on the broom
+          const lift = hop + (e.z ?? 0) + (e.ride ? 26 + Math.sin(this.clock * 9) * 3 : 0);
+          if (e.ride && !T) {
+            // the broom under her: a long handle, the straw tied at the back
+            const fl = e.face < 0 ? -1 : 1;
+            const by = e.y + h * 0.32 - lift + 10;
+            c.save();
+            c.translate(e.x, by);
+            c.scale(fl, 1);
+            c.strokeStyle = "#6b4423";
+            c.lineWidth = 5;
+            c.beginPath();
+            c.moveTo(62, -6);
+            c.lineTo(-40, 4);
+            c.stroke();
+            c.fillStyle = "#d8b45a";
+            c.strokeStyle = "rgba(60,40,10,0.8)";
+            c.lineWidth = 1.5;
+            c.beginPath();
+            c.moveTo(-36, -2);
+            c.lineTo(-78, -12 + Math.sin(this.clock * 20) * 3);
+            c.lineTo(-82, 16 + Math.sin(this.clock * 20 + 1) * 3);
+            c.lineTo(-36, 10);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.fillStyle = "#b3262b";
+            c.fillRect(-40, -3, 6, 15);
+            c.restore();
+          }
+          if (!T) c.drawImage(sp, e.x - w / 2, e.y - h / 2 - lift + ((sp.height / 2) * scale - h) / 2, w, h);
           if (e.rage && !T) {
             c.save();
             c.globalCompositeOperation = "lighter";
             c.globalAlpha = 0.25 + Math.sin(this.clock * 10) * 0.1;
-            c.drawImage(sp, e.x - w / 2, e.y - h / 2 - hop + ((sp.height / 2) * scale - h) / 2, w, h);
+            c.drawImage(sp, e.x - w / 2, e.y - h / 2 - lift + ((sp.height / 2) * scale - h) / 2, w, h);
             c.restore();
           }
           if (e.shield) {
@@ -1437,6 +1542,15 @@ export class Renderer {
               c.lineWidth = 4;
               c.stroke();
             }
+          } else if (((p as { bagT?: number }).bagT ?? 0) > 0) {
+            // 🎒 in Торбалан's sack: only a wriggling sack and the name
+            c.save();
+            c.translate(p.x, p.y - 4);
+            c.rotate(Math.sin(this.clock * 18) * 0.18);
+            c.font = "34px sans-serif";
+            c.textAlign = "center";
+            c.fillText("🎒", 0, 10);
+            c.restore();
           } else {
             const f = p.moving ? Math.floor(this.clock * 13) % 8 : 8 + (Math.floor(this.clock * 1.4) % 2);
             const blink = p.invulnT > 0 && p.dashT <= 0 && Math.floor(this.clock * 20) % 2 === 0;

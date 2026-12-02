@@ -466,6 +466,8 @@ export type EnemyId =
   | "mimic"
   | "kralimarko"
   | "runchest"
+  | "babakriva"
+  | "torbalan"
   | "totem"
   | "altar"
   | "velikan"
@@ -533,12 +535,15 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   kralimarko: { id: "kralimarko", name: "Крали Марко", hp: 3000, speed: 70, dmg: 24, r: 38, xp: 110, from: 999, boss: true, ranged: true },
   // 🎯 (2026-12-02) a task: a chest on legs that runs away from you (harmless, digs itself in after 22 s)
   runchest: { id: "runchest", name: "Бягащ сандък", hp: 60, speed: 150, dmg: 0, r: 16, xp: 10, from: 999 },
+  // 🧹🎒 (2026-12-02) two more bosses, appended LAST (network indexes)
+  babakriva: { id: "babakriva", name: "Баба Кривоноска", hp: 3400, speed: 56, dmg: 24, r: 40, xp: 120, from: 999, boss: true, ranged: true },
+  torbalan: { id: "torbalan", name: "Торбалан", hp: 5800, speed: 64, dmg: 30, r: 46, xp: 170, from: 999, boss: true },
 };
 
 export const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
 /** the easier ones come first (shuffled among themselves), then the rest — no boss twice until all were seen */
-export const BOSS_EASY: EnemyId[] = ["karak", "mora", "lamia", "kukerchief", "kralimarko"];
-export const BOSS_HARD: EnemyId[] = ["wolfking", "chuma", "zmey", "hala", "vampking", "ispolin", "samqueen", "swampking", "ghostking", "bearking", "mimic"];
+export const BOSS_EASY: EnemyId[] = ["karak", "mora", "lamia", "kukerchief", "kralimarko", "babakriva"];
+export const BOSS_HARD: EnemyId[] = ["wolfking", "chuma", "zmey", "hala", "vampking", "ispolin", "samqueen", "swampking", "ghostking", "bearking", "mimic", "torbalan"];
 export const BOSS_ORDER: EnemyId[] = [...BOSS_EASY, ...BOSS_HARD];
 
 /** 💀 spells the bosses cast on top of their own attacks */
@@ -564,6 +569,12 @@ export type BossMove =
   | "quake"
   // (2026-12-01) Крали Марко
   | "mustache"
+  // (2026-12-02) Баба Кривоноска + Торбалан
+  | "broom"
+  | "jars"
+  | "hoe"
+  | "sack"
+  | "hops"
   // co-op only (2+ players, from phase 2)
   | "mark"
   | "share";
@@ -587,6 +598,11 @@ export const BOSS_MOVE_DESC: Record<BossMove, string> = {
   clones: "вика свои двойници / слуги",
   quake: "три вълни камъни падат около него",
   mustache: "върти се с мустака и те гони — стой извън кръга (удря чак щом мустакът се разпери)",
+  broom: "яхва метлата и прелита през арената по червената ивица — 2 пъти (побесняла: 3), мръдни встрани",
+  jars: "мята буркани по теб — падат в кръговете, пръскат стъкла и оставят лепкава туршия (забавя)",
+  hoe: "вдига мотиката — дълга ивица пред нея (побесняла: три), после я забива и земята се цепи",
+  sack: "разтваря чувала пред себе си — хване ли те, си в чувала: не мърдаш, боли, после те изхвърля",
+  hops: "три тролски скока един след друг — всяко приземяване удря в кръга и пръска камъни",
   mark: "(кооп) бележи един от вас — той да избяга от другите, взривът удря всички около него",
   share: "(кооп) голям кръг — застанете вътре заедно, ударът се дели между всички в него",
 };
@@ -618,6 +634,8 @@ export const BOSS_ULT: Partial<Record<EnemyId, { k: BossUltKind; name: string }>
   swampking: { k: "safe", name: "🌊 Блатото прелива" },
   ghostking: { k: "dark", name: "👻 Нощта на мъртвите" },
   bearking: { k: "rockfall", name: "🐻 Лавина" },
+  babakriva: { k: "rockfall", name: "🫙 Цялата зимнина от тавана" },
+  torbalan: { k: "dark", name: "🌑 Нощта на Торбалана" },
   mimic: { k: "decoy", name: "📦 Кой е истинският?" },
   velikan: { k: "rockfall", name: "⛰️ Свлачище" },
   gorskicar: { k: "stampede", name: "🦌 Горският бяг" },
@@ -645,6 +663,8 @@ export const BOSS_SUMMON: Partial<Record<EnemyId, EnemyId>> = {
   bearking: "wolf",
   gorskicar: "wolf",
   blatnamaika: "blatnik",
+  babakriva: "raven",
+  torbalan: "rat",
 };
 export const BOSS_CLONE: Partial<Record<EnemyId, EnemyId>> = {
   mora: "witch",
@@ -685,6 +705,11 @@ export const DIFF_SPELL_NAMES: Record<BossMove, string> = {
   clones: "☠️ Слуги",
   quake: "☠️ Земетръс",
   mustache: "🥨 Мустакова въртележка",
+  broom: "🧹 Метла",
+  jars: "🫙 Буркани",
+  hoe: "⛏️ Мотика",
+  sack: "🎒 Чувал",
+  hops: "🦶 Скокове",
   mark: "🎯 Белег",
   share: "🤝 Общ удар",
 };
@@ -827,6 +852,16 @@ export const GEAR_STAT_TEXT: Record<string, (v: number) => string> = {
   mChrono: (v) => `✧ Спряно време: на всеки 15 с враговете около теб замръзват за ${Math.min(2, v)} с`,
   mCritBoom: (v) => `✧ Метеори: на всеки 15 с 4 метеора падат върху враговете (${Math.min(70, v)} мощ)`,
   mVolley: () => `✧ Щит: на всеки 15 с си неуязвим за 1.5 с`,
+  tBoss: (v) => `★ +${v}% щети срещу босове и елитни`,
+  tFirst: (v) => `★ +${v}% щети срещу врагове с почти пълен живот`,
+  tCrit: (v) => `★ критичните удари са с ${v}% по-силни`,
+  tLowHp: (v) => `★ под 35% живот: +${v}% щети`,
+  tSkillHeal: (v) => `★ умението те лекува с ${v}% живот`,
+  tSkillShield: (v) => `★ след умението си неуязвим ${v} с`,
+  tSkillRush: (v) => `★ след умението +40% бързина за ${v} с`,
+  tRevive: (v) => `★ веднъж на игра ставаш с ${v}% живот, вместо да паднеш`,
+  tDashNova: (v) => `★ претъркулването завършва с взрив (${v} мощ)`,
+  tKillHeal: (v) => `★ всеки 10-и убит враг те лекува с ${v}%`,
 };
 
 /** every boss has its own two spells (with its own names) */
@@ -852,6 +887,8 @@ export const BOSS_SPELLS: Partial<Record<EnemyId, [BossMove, string][]>> = {
   gorskicar: [["summon", "🐺 Горската свита"], ["wall", "🌲 Стена от дървета"], ["leap", "🦌 Скок през гората"], ["root", "🌿 Корени"], ["dash3", "🦌 Тичане през гората"]],
   blatnamaika: [["acid", "🫧 Тинести мехури"], ["spiral", "🌀 Водовъртеж"], ["summon", "🐸 Децата на блатото"], ["pull", "🌀 Въртоп"], ["trail", "🫧 Тинеста диря"]],
   kralimarko: [["mustache", "🥨 Мустакова въртележка"], ["leap", "🐎 Скок от Шарколия"], ["quake", "🍒 Тежките топки"], ["barrage", "🔨 Боздугани"], ["dash3", "🐎 Шарколия препуска"]],
+  babakriva: [["broom", "🧹 На метлата!"], ["jars", "🫙 Буркани с туршия"], ["hoe", "⛏️ Мотиката"], ["root", "🧶 Плетката"], ["summon", "🐦‍⬛ Гарваните на бабата"]],
+  torbalan: [["sack", "🎒 В чувала!"], ["hops", "🦶 Тролски скокове"], ["meteors", "🎒 Изсипва чувала"], ["pull", "👃 Надушва непослушните"], ["quake", "👣 Тропот на трола"]],
   ledenvelikan: [["firering", "❄️ Леден обръч"], ["meteors", "🧊 Ледени късове"], ["wall", "🌨️ Виелица"], ["root", "🧊 Замръзване"], ["quake", "🧊 Ледена лавина"]],
 };
 
@@ -1044,18 +1081,36 @@ export const PET_TRICK: Record<string, string> = {
   zmeyche: "🐉 Духва огън по най-близкия враг",
 };
 /** 🌳 talents */
-export const TALENT_TEXT: Record<string, { name: string; icon: string; per: (v: number) => string }> = {
-  w1: { name: "Майсторство", icon: "🗡️", per: (v) => `+${v}% щети на оръжието на героя` },
-  w2: { name: "Сила", icon: "💪", per: (v) => `+${v}% щети (всичко)` },
-  w3: { name: "Бързи ръце", icon: "⚡", per: (v) => `⚡ оръжията стрелят ${v}% по-често` },
-  s1: { name: "Мощ", icon: "🔮", per: (v) => `умението удря с ${v}% по-силно` },
-  s2: { name: "Съсредоточаване", icon: "⏳", per: (v) => `умението се зарежда ${v}% по-бързо` },
-  s3: { name: "Размах", icon: "🌀", per: (v) => `атаките са ${v}% по-големи` },
-  d1: { name: "Здраве", icon: "❤️", per: (v) => `+${v}% максимален живот` },
-  d2: { name: "Кожа", icon: "🛡️", per: (v) => `+${v} броня` },
-  d3: { name: "Билки", icon: "🌿", per: (v) => `+${v} живот в секунда` },
+// v2 (2026-12-02): a node's name comes from what it gives; the ★ keystones have their own names per hero
+export const TALENT_STAT: Record<string, { name: string; icon: string }> = {
+  might: { name: "Сила", icon: "💪" },
+  heroWeapon: { name: "Майсторство", icon: "🗡️" },
+  cooldown: { name: "Бързи ръце", icon: "⚡" },
+  area: { name: "Размах", icon: "🌀" },
+  skillDmg: { name: "Мощ", icon: "🔮" },
+  skillCd: { name: "Съсредоточаване", icon: "⏳" },
+  maxHp: { name: "Здраве", icon: "❤️" },
+  armor: { name: "Кожа", icon: "🛡️" },
+  regen: { name: "Билки", icon: "🌿" },
+  speed: { name: "Бързи крака", icon: "👟" },
+  magnet: { name: "Дълги ръце", icon: "🧲" },
+  crit: { name: "Точно око", icon: "🎯" },
+  luck: { name: "Късмет", icon: "🍀" },
+  xp: { name: "Учение", icon: "📖" },
+  greed: { name: "Стиснатост", icon: "🪙" },
+  amount: { name: "Още един", icon: "➕" },
 };
-export const TALENT_BRANCH: Record<"w" | "s" | "d", string> = { w: "⚔️ Оръжие", s: "🔮 Умение", d: "🛡️ Оцеляване" };
+export const TALENT_KEY_NAME: Record<SurvHeroId, Record<"w" | "s" | "d", { name: string; icon: string }>> = {
+  peyo: { w: { name: "Овчарски гняв", icon: "🐏" }, s: { name: "Агнешко на чеверме", icon: "🍖" }, d: { name: "Як като бик", icon: "🐂" } },
+  tseko: { w: { name: "Първи ход", icon: "🕺" }, s: { name: "Ритъмът", icon: "🎶" }, d: { name: "Флеър", icon: "💫" } },
+  nikola: { w: { name: "Законът на Ом", icon: "⚡" }, s: { name: "Фарадеев кафез", icon: "🧲" }, d: { name: "Запазване на енергията", icon: "🔋" } },
+  gitsa: { w: { name: "Точилката", icon: "🥖" }, s: { name: "Сладка трапеза", icon: "🥧" }, d: { name: "Домашна кухня", icon: "🍲" } },
+  strahil: { w: { name: "Ядосаният", icon: "😤" }, s: { name: "Коженото яке", icon: "🧥" }, d: { name: "Пак съм тук", icon: "🕶️" } },
+  vela: { w: { name: "Самодивски поглед", icon: "👁️" }, s: { name: "Вихрено хоро", icon: "💃" }, d: { name: "Росен скок", icon: "💧" } },
+  gosho: { w: { name: "Кукерски тропот", icon: "🔔" }, s: { name: "Маската", icon: "👹" }, d: { name: "Ракийка", icon: "🍶" } },
+  mitko: { w: { name: "Последна серия", icon: "🏋️" }, s: { name: "Протеин", icon: "🥤" }, d: { name: "Без болка няма растеж", icon: "💢" } },
+  stana: { w: { name: "Отровно жило", icon: "🐝" }, s: { name: "Лековита отвара", icon: "🧪" }, d: { name: "Деветте билки", icon: "🌿" } },
+};
 /** what each pet fetches (gem kinds; 10..13 = items) */
 export const PET_PICKS: Record<string, number[]> = {
   svraka: [0, 1, 2],
@@ -1086,7 +1141,9 @@ export type RelicId =
   | "kukerchief"
   | "ghostking"
   | "bearking"
-  | "kralimarko";
+  | "kralimarko"
+  | "babakriva"
+  | "torbalan";
 export const RELICS: Record<RelicId, { name: string; icon: string; desc: string }> = {
   karak: { name: "Рогът на Караконджула", icon: "🔥", desc: "претъркулването завършва с огнен взрив" },
   mora: { name: "Огледалото на Мора", icon: "🪞", desc: "1 от 5 удара по теб се отразява (не те наранява)" },
@@ -1103,6 +1160,8 @@ export const RELICS: Record<RelicId, { name: string; icon: string; desc: string 
   ghostking: { name: "Плащът на Таласъмския цар", icon: "👻", desc: "+1 снаряд за всички оръжия" },
   bearking: { name: "Кожата на Мечия цар", icon: "🐻", desc: "+40% живот, +2 броня" },
   kralimarko: { name: "Мустакът на Крали Марко", icon: "🥨", desc: "+15% сила, +15% живот, +1 броня" },
+  babakriva: { name: "Метлата на Баба Кривоноска", icon: "🧹", desc: "+15% бързина, претъркулването се зарежда 30% по-бързо" },
+  torbalan: { name: "Чувалът на Торбалана", icon: "🎒", desc: "+50% обхват за вдигане, +15% живот, +10% злато" },
 };
 export const RELIC_IDS = Object.keys(RELICS) as RelicId[];
 export const isRelic = (id: string): id is RelicId => id in RELICS;

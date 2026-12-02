@@ -47,7 +47,18 @@ export type SurvGearStat =
   | "mLeech"
   | "mChrono"
   | "mCritBoom"
-  | "mVolley";
+  | "mVolley"
+  // ★ talent keystones (2026-12-02, talents only)
+  | "tBoss"
+  | "tFirst"
+  | "tCrit"
+  | "tLowHp"
+  | "tSkillHeal"
+  | "tSkillShield"
+  | "tSkillRush"
+  | "tRevive"
+  | "tDashNova"
+  | "tKillHeal";
 /** the unique powers a legendary item can carry */
 export const SURV_UNIQUE_POWERS: SurvGearStat[] = ["uDashBolt", "uKillNova", "uLastStand", "uFireSteps", "uBurnAura", "uCritHeal", "uFullHp", "uThorns", "uGoldKill"];
 export const isUniquePower = (k: string) => (k.startsWith("u") || k.startsWith("m")) && k.length > 2 && k[1] === k[1]!.toUpperCase();
@@ -98,6 +109,16 @@ export const SURV_GEAR_STATS: Record<SurvGearStat, { min: number; max: number; d
   mChrono: { min: 1.2, max: 1.8, dec: 1 },
   mCritBoom: { min: 40, max: 60 },
   mVolley: { min: 1, max: 1 },
+  tBoss: { min: 25, max: 25 },
+  tFirst: { min: 30, max: 30 },
+  tCrit: { min: 50, max: 50 },
+  tLowHp: { min: 40, max: 40 },
+  tSkillHeal: { min: 25, max: 25 },
+  tSkillShield: { min: 3, max: 3 },
+  tSkillRush: { min: 5, max: 5 },
+  tRevive: { min: 50, max: 50 },
+  tDashNova: { min: 60, max: 60 },
+  tKillHeal: { min: 3, max: 3 },
 };
 /** stats an extra roll may pick (amount = legendary only, heroWeapon = weapons only) */
 const EXTRA_STATS: SurvGearStat[] = ["might", "maxHp", "armor", "regen", "cooldown", "area", "speed", "magnet", "luck", "crit", "xp", "greed", "skillDmg", "skillCd"];
@@ -376,55 +397,140 @@ export function survRollCraft(rand: () => number, hero: SurvHeroId, kind: SurvIt
   return survRollItem(rand, base.id, r, diff, id);
 }
 
-/* ───────────── 🌳 talents per hero (2026-12-02): hero XP from games → points in three branches ───────────── */
+/* ───────────── 🌳 talents per hero (2026-12-02): hero XP from games → points in a branching tree ───────────── */
+// v2 (2026-12-02, owner: "a tree with branches, points lead to stronger points that need investing, own per hero"):
+// every hero has its own tree of 17 nodes. A node opens when ONE of the nodes leading to it is full; deeper nodes cost
+// more points per rank and give more; each branch ends in a ★ keystone with a special power. The two bridges (X1 / X2)
+// join neighbouring branches, so there's more than one way up. Old talents (ids w1..d3) are dropped: points come
+// from the hero's level, so nothing is lost — they're simply free again.
 
-export type SurvTalentBranch = "w" | "s" | "d";
-export interface SurvTalentInfo {
+export type SurvTalentBranch = "w" | "s" | "d" | "x";
+export interface SurvTalentNode {
   id: string;
   branch: SurvTalentBranch;
+  /** 1 root, 2, 3 (deeper), 4 = ★ keystone; bridges are tier 2.5 */
   tier: number;
+  /** position in the tree picture: x 0..8, y 0..3.4 */
+  x: number;
+  y: number;
   max: number;
+  /** points per rank */
+  cost: number;
   stat: SurvGearStat;
-  /** gear-stat value per rank (percent, armor / regen flat) */
   per: number;
+  /** one of these full opens it (roots: none) */
+  req: string[];
 }
-export const SURV_TALENTS: SurvTalentInfo[] = [
-  { id: "w1", branch: "w", tier: 1, max: 3, stat: "heroWeapon", per: 8 },
-  { id: "w2", branch: "w", tier: 2, max: 3, stat: "might", per: 4 },
-  { id: "w3", branch: "w", tier: 3, max: 3, stat: "cooldown", per: 4 },
-  { id: "s1", branch: "s", tier: 1, max: 3, stat: "skillDmg", per: 12 },
-  { id: "s2", branch: "s", tier: 2, max: 3, stat: "skillCd", per: 6 },
-  { id: "s3", branch: "s", tier: 3, max: 3, stat: "area", per: 5 },
-  { id: "d1", branch: "d", tier: 1, max: 3, stat: "maxHp", per: 6 },
-  { id: "d2", branch: "d", tier: 2, max: 3, stat: "armor", per: 1 },
-  { id: "d3", branch: "d", tier: 3, max: 3, stat: "regen", per: 0.4 },
-];
+/** per-rank value of a stat by depth (tier 1 / 2 / 3) */
+const TIER_VAL: Partial<Record<SurvGearStat, [number, number, number]>> = {
+  might: [4, 5, 8],
+  heroWeapon: [8, 10, 16],
+  cooldown: [3, 4, 6],
+  area: [4, 5, 8],
+  skillDmg: [10, 12, 20],
+  skillCd: [5, 6, 9],
+  maxHp: [5, 6, 10],
+  armor: [1, 1, 2],
+  regen: [0.3, 0.4, 0.7],
+  speed: [3, 4, 6],
+  magnet: [10, 12, 20],
+  crit: [3, 4, 6],
+  luck: [4, 5, 8],
+  xp: [4, 5, 8],
+  greed: [6, 8, 12],
+};
+type S = SurvGearStat;
+/** a hero's tree: [W root, W left, W right, W deep, W ★], same for S and D, then the two bridges; a ★ = [stat, value] */
+interface TreeSpec {
+  w: [S, S, S, S, [S, number]];
+  s: [S, S, S, S, [S, number]];
+  d: [S, S, S, S, [S, number]];
+  x: [S, S];
+}
+const TREES: Record<SurvHeroId, TreeSpec> = {
+  peyo: { w: ["heroWeapon", "might", "cooldown", "area", ["tBoss", 25]], s: ["skillDmg", "skillCd", "area", "skillDmg", ["tSkillHeal", 25]], d: ["maxHp", "armor", "regen", "maxHp", ["tRevive", 50]], x: ["luck", "magnet"] },
+  tseko: { w: ["heroWeapon", "speed", "cooldown", "amount", ["tFirst", 30]], s: ["skillCd", "skillDmg", "speed", "skillCd", ["tSkillRush", 5]], d: ["speed", "armor", "maxHp", "regen", ["tDashNova", 60]], x: ["crit", "magnet"] },
+  nikola: { w: ["heroWeapon", "crit", "area", "crit", ["tCrit", 50]], s: ["skillDmg", "skillCd", "area", "skillDmg", ["tSkillShield", 3]], d: ["maxHp", "xp", "regen", "maxHp", ["tKillHeal", 3]], x: ["cooldown", "luck"] },
+  gitsa: { w: ["heroWeapon", "area", "might", "heroWeapon", ["tBoss", 25]], s: ["skillCd", "skillDmg", "regen", "skillCd", ["tSkillHeal", 30]], d: ["regen", "maxHp", "greed", "regen", ["tKillHeal", 4]], x: ["xp", "armor"] },
+  strahil: { w: ["might", "heroWeapon", "area", "might", ["tLowHp", 40]], s: ["skillDmg", "skillCd", "maxHp", "skillDmg", ["tSkillShield", 3]], d: ["maxHp", "armor", "regen", "armor", ["tRevive", 60]], x: ["crit", "speed"] },
+  vela: { w: ["heroWeapon", "cooldown", "speed", "amount", ["tFirst", 35]], s: ["skillCd", "area", "skillDmg", "skillCd", ["tSkillRush", 6]], d: ["speed", "magnet", "regen", "maxHp", ["tDashNova", 50]], x: ["luck", "xp"] },
+  gosho: { w: ["heroWeapon", "area", "cooldown", "area", ["tBoss", 25]], s: ["skillDmg", "skillCd", "armor", "skillDmg", ["tSkillShield", 4]], d: ["armor", "maxHp", "regen", "armor", ["tKillHeal", 3]], x: ["might", "maxHp"] },
+  mitko: { w: ["heroWeapon", "might", "crit", "might", ["tCrit", 60]], s: ["skillDmg", "skillCd", "might", "skillCd", ["tSkillHeal", 30]], d: ["maxHp", "armor", "regen", "maxHp", ["tLowHp", 40]], x: ["speed", "area"] },
+  stana: { w: ["heroWeapon", "area", "cooldown", "heroWeapon", ["tFirst", 30]], s: ["skillDmg", "skillCd", "area", "skillDmg", ["tSkillHeal", 25]], d: ["regen", "maxHp", "luck", "regen", ["tRevive", 40]], x: ["xp", "greed"] },
+};
+const treeCache = new Map<SurvHeroId, SurvTalentNode[]>();
+export function survTalentTree(hero: SurvHeroId): SurvTalentNode[] {
+  const hit = treeCache.get(hero);
+  if (hit) return hit;
+  const T = TREES[hero] ?? TREES.peyo;
+  const out: SurvTalentNode[] = [];
+  const cx = { w: 1, s: 4, d: 7 } as const;
+  for (const b of ["w", "s", "d"] as const) {
+    const [r, l, rt, deep, key] = T[b];
+    const B = b.toUpperCase();
+    const val = (st: S, tier: number) => TIER_VAL[st]?.[tier - 1] ?? 1;
+    out.push({ id: `${B}1`, branch: b, tier: 1, x: cx[b], y: 0, max: 3, cost: 1, stat: r, per: val(r, 1), req: [] });
+    out.push({ id: `${B}2`, branch: b, tier: 2, x: cx[b] - 0.75, y: 1, max: 3, cost: 1, stat: l, per: val(l, 2), req: [`${B}1`] });
+    out.push({ id: `${B}3`, branch: b, tier: 2, x: cx[b] + 0.75, y: 1, max: 3, cost: 1, stat: rt, per: val(rt, 2), req: [`${B}1`] });
+    // a deep "+1 projectile" is one rank, dearer
+    const proj = deep === "amount";
+    out.push({ id: `${B}4`, branch: b, tier: 3, x: cx[b], y: 2.2, max: proj ? 1 : 2, cost: proj ? 4 : 2, stat: deep, per: proj ? 1 : val(deep, 3), req: [`${B}2`, `${B}3`] });
+    out.push({ id: `${B}5`, branch: b, tier: 4, x: cx[b], y: 3.4, max: 1, cost: 3, stat: key[0], per: key[1], req: [`${B}4`] });
+  }
+  // the bridges between neighbouring branches: reached from either side, they open the other side's deep node
+  out.push({ id: "X1", branch: "x", tier: 2.5, x: 2.5, y: 1.7, max: 2, cost: 2, stat: T.x[0], per: TIER_VAL[T.x[0]]?.[1] ?? 1, req: ["W3", "S2"] });
+  out.push({ id: "X2", branch: "x", tier: 2.5, x: 5.5, y: 1.7, max: 2, cost: 2, stat: T.x[1], per: TIER_VAL[T.x[1]]?.[1] ?? 1, req: ["S3", "D2"] });
+  for (const n of out) {
+    if (n.id === "W4" || n.id === "S4") n.req.push("X1");
+    if (n.id === "S4" || n.id === "D4") n.req.push("X2");
+  }
+  treeCache.set(hero, out);
+  return out;
+}
+/** ★ keystone powers (talents only; the engine reads them from the gear stats) */
+export const SURV_TALENT_KEYS: SurvGearStat[] = ["tBoss", "tFirst", "tCrit", "tLowHp", "tSkillHeal", "tSkillShield", "tSkillRush", "tRevive", "tDashNova", "tKillHeal"];
 export const SURV_HERO_MAX_LVL = 27;
 /** hero XP a game gives */
 export const survHeroXpOf = (seconds: number, kills: number, bosses: number) => Math.round(Math.min(5000, seconds / 6 + kills / 40 + bosses * 20));
 /** XP needed in all for level L: 150·L·(L+1)/2 (level 1 = 150, 5 = 2250, 10 = 8250) */
 export const survHeroXpFor = (lvl: number) => (150 * lvl * (lvl + 1)) / 2;
 export const survHeroLevel = (xp: number) => Math.min(SURV_HERO_MAX_LVL, Math.floor((Math.sqrt(1 + (8 * Math.max(0, xp)) / 150) - 1) / 2));
-export const survTalentSpent = (t: Record<string, number> | undefined) => Object.values(t ?? {}).reduce((a, b) => a + b, 0);
-/** can one more point go into it (a point free, not maxed, 3 points per tier below it in that branch) */
-export function survTalentCanAdd(t: Record<string, number> | undefined, id: string, level: number): boolean {
-  const d = SURV_TALENTS.find((x) => x.id === id);
-  if (!d || (t?.[id] ?? 0) >= d.max || survTalentSpent(t) >= level) return false;
-  const below = SURV_TALENTS.filter((x) => x.branch === d.branch && x.tier < d.tier).reduce((a, x) => a + (t?.[x.id] ?? 0), 0);
-  return below >= 3 * (d.tier - 1);
+/** points spent (deeper nodes cost more per rank) */
+export function survTalentSpent(hero: SurvHeroId, t: Record<string, number> | undefined): number {
+  let n = 0;
+  for (const d of survTalentTree(hero)) n += (t?.[d.id] ?? 0) * d.cost;
+  return n;
 }
-export function cleanSurvTalents(v: unknown): Record<string, number> {
+/** is the node open (a root, or one of the nodes leading to it is full) */
+export function survTalentOpen(hero: SurvHeroId, t: Record<string, number> | undefined, id: string): boolean {
+  const tree = survTalentTree(hero);
+  const d = tree.find((x) => x.id === id);
+  if (!d) return false;
+  if (!d.req.length) return true;
+  return d.req.some((r) => {
+    const q = tree.find((x) => x.id === r);
+    return !!q && (t?.[r] ?? 0) >= q.max;
+  });
+}
+/** can one more rank go in (open, not full, enough free points for its cost) */
+export function survTalentCanAdd(hero: SurvHeroId, t: Record<string, number> | undefined, id: string, level: number): boolean {
+  const d = survTalentTree(hero).find((x) => x.id === id);
+  if (!d || (t?.[id] ?? 0) >= d.max) return false;
+  if (survTalentSpent(hero, t) + d.cost > level) return false;
+  return survTalentOpen(hero, t, id);
+}
+export function cleanSurvTalents(hero: SurvHeroId, v: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (!v || typeof v !== "object") return out;
-  for (const d of SURV_TALENTS) {
+  for (const d of survTalentTree(hero)) {
     const x = (v as Record<string, unknown>)[d.id];
     if (typeof x === "number" && x > 0) out[d.id] = Math.min(d.max, Math.floor(x));
   }
   return out;
 }
-export function survTalentStats(t: Record<string, number> | undefined): Partial<Record<SurvGearStat, number>> {
+export function survTalentStats(hero: SurvHeroId, t: Record<string, number> | undefined): Partial<Record<SurvGearStat, number>> {
   const out: Partial<Record<SurvGearStat, number>> = {};
-  for (const d of SURV_TALENTS) {
+  for (const d of survTalentTree(hero)) {
     const r = t?.[d.id] ?? 0;
     if (r > 0) out[d.stat] = Math.round(((out[d.stat] ?? 0) + r * d.per) * 100) / 100;
   }

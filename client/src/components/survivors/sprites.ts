@@ -2185,6 +2185,120 @@ const ENEMY_DRAW0: Record<Exclude<EnemyId, "altar" | "velikan" | "gorskicar" | "
       for (let i = 0; i < 9; i++) line(c, [-16 + i * 4, -62, -18 + i * 4, -72], ["#ff3b3b", "#3bb3ff", "#ffe23b", "#3bff7a", "#ff3bd2"][i % 5]!, 2.4);
     },
   },
+  babakriva: {
+    // 🧹 Баба Кривоноска (2026-12-02, owner: "a fat granny with a big crooked nose"): round in a dark dress with an
+    // apron, a red polka-dot headscarf knotted under the chin, a HUGE hooked nose with a wart, a hoe in her hand
+    w: 128,
+    h: 132,
+    draw: (c, f) => {
+      // little black shoes under the dress
+      ell(c, -15 + f * 2, 58, 10, 5.5, "#1c1512", OUT, 1.5);
+      ell(c, 15 - f * 2, 58, 10, 5.5, "#1c1512", OUT, 1.5);
+      // the hoe (мотика): handle behind her right hand, the iron blade up top
+      line(c, [36, 40, 50, -46 + f], "#6b4423", 4.5);
+      line(c, [36, 40, 50, -46 + f], "rgba(255,220,170,0.25)", 1.2);
+      poly(c, [44, -54 + f, 66, -50 + f, 64, -40 + f, 47, -44 + f], "#7c8288", OUT, 1.8);
+      line(c, [48, -52 + f, 64, -48 + f], "rgba(255,255,255,0.45)", 1.2);
+      // the fat round body: a dark dress with little flowers
+      ell(c, 0, 22, 42, 38, "#3a2a4c", OUT, 2.2);
+      for (const [x, y] of [[-28, 12], [-20, 34], [26, 10], [30, 32], [-32, 28], [20, 46], [-12, 50]] as [number, number][]) {
+        ell(c, x, y, 2.6, 2.6, "#e5a0c8");
+        ell(c, x, y, 1, 1, "#ffe17a");
+      }
+      ell(c, -12, 6, 16, 10, "rgba(255,255,255,0.08)");
+      // the apron with a red embroidered band
+      poly(c, [-20, -2, 20, -2, 26, 52, -26, 52], "#efe4cc", OUT, 1.6);
+      line(c, [-25, 44, 25, 44], "#c4282b", 3);
+      for (let x = -20; x <= 20; x += 8) poly(c, [x - 3, 44, x, 40, x + 3, 44, x, 48], "#1f6b3a");
+      line(c, [-20, -2, -34, -6], "#efe4cc", 2);
+      line(c, [20, -2, 34, -6], "#efe4cc", 2);
+      // fat arms: one on the hip, one holding the hoe
+      ell(c, -40, 10, 10, 16, "#3a2a4c", OUT, 1.8);
+      ell(c, -38, 24, 7, 6, "#e0ad8c", OUT, 1.3);
+      ell(c, 38, 14, 10, 16, "#3a2a4c", OUT, 1.8);
+      ell(c, 38, 30, 7, 6.5, "#e0ad8c", OUT, 1.3);
+      // the head in a red headscarf with white dots, knotted under the chin
+      ell(c, 0, -34, 23, 21, "#b3262b", OUT, 2);
+      for (const [x, y] of [[-14, -44], [-4, -50], [8, -48], [16, -40], [-18, -32], [18, -28]] as [number, number][]) ell(c, x, y, 2, 2, "#f4efe4");
+      ell(c, 2, -28, 15, 14, "#e2b394", OUT, 1.5);
+      poly(c, [-6, -14, 0, -9, 6, -14, 2, -4, -3, -4], "#b3262b", OUT, 1.2);
+      // round red cheeks, small angry eyes under bushy brows
+      ell(c, -7, -23, 4, 3, "rgba(230,90,90,0.45)");
+      ell(c, 11, -23, 3.5, 3, "rgba(230,90,90,0.45)");
+      line(c, [-8, -36, -1, -33], "#5a4a40", 2.4);
+      line(c, [12, -36, 6, -33], "#5a4a40", 2.4);
+      ell(c, -3, -30, 1.8, 1.8, "#1b120c");
+      ell(c, 8, -30, 1.8, 1.8, "#1b120c");
+      // THE NOSE: long, crooked, hooked down over the mouth, with a wart
+      c.beginPath();
+      c.moveTo(2, -32);
+      c.bezierCurveTo(12, -34, 24, -30, 25, -20);
+      c.bezierCurveTo(26, -13, 20, -9, 15, -12);
+      c.bezierCurveTo(13, -14, 16, -17, 13, -19);
+      c.bezierCurveTo(9, -21, 5, -21, 3, -23);
+      c.closePath();
+      c.fillStyle = "#d8977a";
+      c.fill();
+      c.strokeStyle = OUT;
+      c.lineWidth = 1.5;
+      c.stroke();
+      line(c, [8, -29, 18, -27, 22, -20], "rgba(255,230,210,0.45)", 1.3);
+      ell(c, 19, -24, 2, 2, "#8a5a3a", OUT, 0.8);
+      line(c, [19, -26, 18, -29], "#3a2a20", 0.8);
+      // a thin frowning mouth + a pointy chin
+      line(c, [-2, -16, 4, -15, 9, -16], "#7a3a2a", 1.6);
+      poly(c, [-2, -16, 6, -16, 3, -11], "rgba(200,140,110,0.6)");
+    },
+  },
+  torbalan: {
+    // 🎒 Торбалан (2026-12-02): a big hunched troll with a huge patched sack over his shoulder
+    w: 148,
+    h: 144,
+    draw: (c, f) => {
+      // the sack behind his left shoulder, tied with a rope he holds
+      ell(c, -30, -16, 36, 42, "#8c6b3c", OUT, 2.2);
+      ell(c, -40, -26, 14, 18, "rgba(255,230,180,0.14)");
+      rr(c, -44, -4, 16, 14, 2, "#6e5530", OUT, 1);
+      line(c, [-44, -4, -28, 10, -44, 10, -28, -4], "rgba(40,25,10,0.6)", 1);
+      rr(c, -22, -40, 12, 10, 2, "#a0824e", OUT, 1);
+      poly(c, [-36, -58, -24, -58, -22, -64, -38, -64], "#7a5c30", OUT, 1.5);
+      line(c, [-30, -60, -20, -50, -12, -34], "#c8a46a", 2.6);
+      // something wriggles inside (a little hand)
+      ell(c, -52, -36 + f * 3, 4, 3, "#e8c09a", OUT, 1);
+      // thick short legs + big feet
+      rr(c, -30, 30, 20, 26, 7, "#5d7848", OUT, 2);
+      rr(c, 10, 30, 20, 26, 7, "#5d7848", OUT, 2);
+      ell(c, -21 + f * 3, 60, 16, 7, "#4c6339", OUT, 1.8);
+      ell(c, 21 - f * 3, 60, 16, 7, "#4c6339", OUT, 1.8);
+      for (const s of [-1, 1]) for (let k = 0; k < 3; k++) ell(c, s * 21 + 9 - k * 6 + (s < 0 ? f * 3 : -f * 3), 64, 2.6, 2, "#d8cfae");
+      // the hunched body, a lighter belly, a ragged hide loincloth
+      ell(c, 0, 6, 44, 40, "#6d8a54", OUT, 2.4);
+      ell(c, 6, 16, 26, 24, "#8ea873");
+      ell(c, -16, -12, 18, 12, "rgba(255,255,255,0.08)");
+      poly(c, [-30, 28, 30, 28, 34, 44, 24, 40, 16, 48, 6, 40, -4, 48, -14, 40, -24, 48, -34, 42], "#6b4a2c", OUT, 1.6);
+      for (const [x, y] of [[-24, 0], [22, -6], [-8, 20], [28, 14]] as [number, number][]) ell(c, x, y, 2.4, 2.2, "#4f6a3c");
+      // the arm up holding the rope, the long arm hanging with a huge fist
+      line(c, [-24, -10, -18, -34], "#5d7848", 12);
+      ell(c, -16, -36, 7, 7, "#5d7848", OUT, 1.5);
+      rr(c, 32, -14, 16, 50, 7, "#5d7848", OUT, 2);
+      ell(c, 40 + f * 2, 42, 13, 12, "#58723f", OUT, 2);
+      line(c, [33 + f * 2, 38, 46 + f * 2, 38], "rgba(0,0,0,0.3)", 1.2);
+      // a small head sunk into the shoulders: pointy ears, heavy brow, red eyes, a big nose, tusks
+      poly(c, [-14, -44, -30, -54, -12, -36], "#6d8a54", OUT, 1.5);
+      poly(c, [24, -44, 38, -56, 22, -36], "#6d8a54", OUT, 1.5);
+      ell(c, 6, -40, 22, 18, "#6d8a54", OUT, 2);
+      line(c, [-10, -46, 2, -42, 10, -42, 22, -46], "#34452a", 4);
+      ell(c, -1, -40, 2.4, 2.2, "#ff3b2a");
+      ell(c, 13, -40, 2.4, 2.2, "#ff3b2a");
+      ell(c, 7, -33, 7.5, 6.5, "#7f9c62", OUT, 1.3);
+      ell(c, 5, -35, 2.4, 1.6, "rgba(255,255,255,0.3)");
+      line(c, [-6, -24, 6, -22, 20, -24], "#1f2a18", 2.2);
+      poly(c, [-3, -24, -1, -31, 2, -24], "#f2ecd8", OUT, 0.8);
+      poly(c, [14, -24, 17, -31, 19, -24], "#f2ecd8", OUT, 0.8);
+      // a scraggly tuft of hair
+      for (let i = -2; i <= 2; i++) line(c, [6 + i * 4, -56, 6 + i * 6, -64 - Math.abs(i) * -2], "#2b2418", 2);
+    },
+  },
   kralimarko: {
     // 🥨 Крали Марко: fur hat, white shirt + vest, a red sash, wide trousers (with a lot in them), a mace and a HUGE mustache
     w: 124,

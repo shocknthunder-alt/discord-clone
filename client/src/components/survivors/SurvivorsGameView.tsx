@@ -30,7 +30,8 @@ import {
   survTalentSpent,
   survTalentCanAdd,
   survTalentResetCost,
-  SURV_TALENTS,
+  survTalentTree,
+  survTalentOpen,
   survWeekEnds,
   SURV_WEEK_PRIZE,
   survMetaCost,
@@ -85,7 +86,7 @@ function dmgLine(id: WId, lvl: number, only = false) {
 }
 import { COMBOS, COMBO_IDS, TEMPERS, TIER_ROMAN, comboTier, combosOf, type TemperId } from "./content";
 import { GIFTS, GODS, MAPS, RELICS, RUNE_TEXT, MISSION_ALTARS, isRelic, type GiftId } from "./content";
-import { DEAL_TEXT, ELEMENT_TEXT, PET_TRICK, TALENT_BRANCH, TALENT_TEXT, WEAPON_ELEMENT } from "./content";
+import { DEAL_TEXT, ELEMENT_TEXT, PET_TRICK, TALENT_KEY_NAME, TALENT_STAT, WEAPON_ELEMENT } from "./content";
 import { ACH_TEXT, BOSS_MOVE_DESC, BOSS_ORDER, BOSS_SPELLS, SKIN_TEXT, BOSS_WAVE_EVERY, CURSE_TEXT, ENEMIES, HEROES, HERO_IDS, META_TEXT, PASSIVES, WAVE_SECONDS, WEAPONS, WEAPON_IDS, fmtTime, weaponUpText, type EnemyId, type PassiveId, type WeaponId } from "./content";
 import { CONS, FX, World, isBossWave, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
 import { SNAP_HZ, decodeSnapshot, encodeSnapshot, lerpView, type GuestInput, type GuestMsg, type HostMsg, type NetPlayer, type Snapshot } from "./net";
@@ -394,7 +395,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   const diffOpen = survDiffOpen(profile?.diffs, mapNow);
   const diffNow = myParty && myParty.hostId !== myId ? (myParty.diff ?? 0) : Math.min(diffSel[mapNow] ?? 0, diffOpen);
   /** 🎒 what my hero wears, summed */
-  const myGear = (h: SurvHeroId) => survAddStats(survGearStats(profile?.items, profile?.gear?.[h], h), survTalentStats(profile?.talents?.[h]));
+  const myGear = (h: SurvHeroId) => survAddStats(survGearStats(profile?.items, profile?.gear?.[h], h), survTalentStats(h, profile?.talents?.[h]));
   /** 📜 my bestiary bonuses, 🐾 my pet's level */
   const mySlay = () => survSlayMap(profile?.kt);
   const myPetLvl = () => (profile?.pet ? survPetLevel(profile.petXp?.[profile.pet] ?? 0) : 1);
@@ -1707,8 +1708,23 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               const xp = profile?.heroXp?.[hero] ?? 0;
               const lvl = survHeroLevel(xp);
               const t = profile?.talents?.[hero] ?? {};
-              const free = lvl - survTalentSpent(t);
+              const free = lvl - survTalentSpent(hero, t);
               const next = lvl < SURV_HERO_MAX_LVL ? survHeroXpFor(lvl + 1) : 0;
+              const tree = survTalentTree(hero);
+              const byId = new Map(tree.map((n) => [n.id, n]));
+              // the picture: x 0..8, y 0..3.4 with a margin around
+              const VX = 9.4;
+              const VY = 4.6;
+              const px = (x: number) => `${((x + 0.7) / VX) * 100}%`;
+              const py = (y: number) => `${((y + 0.6) / VY) * 100}%`;
+              const full = (id: string) => (t[id] ?? 0) >= (byId.get(id)?.max ?? 1);
+              const nameOf = (n: (typeof tree)[number]) =>
+                n.tier === 4 && n.branch !== "x" ? TALENT_KEY_NAME[hero][n.branch] : TALENT_STAT[n.stat] ?? { name: n.stat, icon: "•" };
+              const heads = [
+                { x: 1, t: `⚔️ ${WEAPONS[HEROES[hero].weapon].name}` },
+                { x: 4, t: `🔮 ${HEROES[hero].skill.name}` },
+                { x: 7, t: "🛡️ Оцеляване" },
+              ];
               return (
                 <div className="sv-talents">
                   <h3>
@@ -1718,29 +1734,73 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                       ({next ? `опит ${Math.floor(xp)} / ${next}` : "макс."}) · свободни точки: <b className={free > 0 ? "sv-free" : ""}>{free}</b>
                     </span>
                   </h3>
-                  <div className="sv-dim">Всяка игра с героя му дава опит; всяко ниво = 1 точка. По-горният ред на клона се отваря с 3 точки в по-долните.</div>
-                  <div className="sv-talent-tree">
-                    {(["w", "s", "d"] as const).map((b) => (
-                      <div key={b} className="sv-talent-branch">
-                        <b>{TALENT_BRANCH[b]}</b>
-                        {SURV_TALENTS.filter((d) => d.branch === b).map((d) => {
-                          const r = t[d.id] ?? 0;
-                          const can = survTalentCanAdd(t, d.id, lvl);
-                          return (
-                            <button key={d.id} className={`sv-talent ${r ? "has" : ""} ${r >= d.max ? "max" : ""}`} disabled={!can} onClick={() => talentAdd(hero, d.id)} title={`На ранг: ${TALENT_TEXT[d.id]!.per(d.per)}`}>
-                              <span>{TALENT_TEXT[d.id]!.icon}</span>
-                              <em>{TALENT_TEXT[d.id]!.name}</em>
-                              <small>{TALENT_TEXT[d.id]!.per(Math.round(d.per * Math.max(1, r) * 100) / 100)}</small>
-                              <i>
-                                {r}/{d.max}
-                              </i>
-                            </button>
-                          );
-                        })}
+                  <div className="sv-dim">
+                    Всяка игра с героя му дава опит; всяко ниво = 1 точка. Напълнен възел отваря следващите по линиите. По-дълбоките струват повече точки, но дават повече, а
+                    ★ в края на всеки клон е специална сила. Мостовете в средата свързват клоновете.
+                  </div>
+                  <div className="sv-ttree">
+                    {heads.map((h) => (
+                      <div key={h.x} className="sv-ttree-head" style={{ left: px(h.x) }}>
+                        {h.t}
                       </div>
                     ))}
+                    <svg className="sv-ttree-lines" viewBox={`0 0 ${VX} ${VY}`} preserveAspectRatio="none" aria-hidden="true">
+                      {tree.flatMap((n) =>
+                        n.req.map((r) => {
+                          const q = byId.get(r)!;
+                          const lit = full(r);
+                          const has = lit && (t[n.id] ?? 0) > 0;
+                          return (
+                            <line
+                              key={r + n.id}
+                              x1={q.x + 0.7}
+                              y1={q.y + 0.6}
+                              x2={n.x + 0.7}
+                              y2={n.y + 0.6}
+                              className={has ? "has" : lit ? "lit" : ""}
+                              vectorEffect="non-scaling-stroke"
+                            />
+                          );
+                        }),
+                      )}
+                    </svg>
+                    {tree.map((n) => {
+                      const r = t[n.id] ?? 0;
+                      const open = survTalentOpen(hero, t, n.id);
+                      const can = survTalentCanAdd(hero, t, n.id, lvl);
+                      const nm = nameOf(n);
+                      const per = (v: number) => GEAR_STAT_TEXT[n.stat]?.(Math.round(v * 100) / 100) ?? `${n.stat} +${v}`;
+                      const key = n.tier === 4;
+                      const reqNames = n.req.map((id) => nameOf(byId.get(id)!).name);
+                      return (
+                        <div
+                          key={n.id}
+                          className={`sv-tn ${key ? "key" : ""} ${n.y < 0.5 ? "top" : ""} ${n.branch === "x" ? "bridge" : ""} ${r >= n.max ? "max" : r ? "has" : open ? "open" : "locked"} ${can ? "can" : ""}`}
+                          style={{ left: px(n.x), top: py(n.y) }}
+                        >
+                          <button aria-disabled={!can} onClick={() => can && talentAdd(hero, n.id)} aria-label={nm.name}>
+                            <span>{nm.icon}</span>
+                            <i>
+                              {r}/{n.max}
+                            </i>
+                            {n.cost > 1 && <b className="sv-tn-cost">{n.cost}т</b>}
+                          </button>
+                          <div className="sv-tn-tip">
+                            <strong>
+                              {key ? "★ " : ""}
+                              {nm.name}
+                            </strong>
+                            <div>{per(n.per * Math.max(1, r))}</div>
+                            {n.max > 1 && r < n.max && <div className="sv-dim">на ранг: {per(n.per)} · рангове {r}/{n.max}</div>}
+                            <div className="sv-dim">цена: {n.cost} {n.cost === 1 ? "точка" : "точки"} на ранг</div>
+                            {!open && <div className="sv-tn-need">🔒 Напълни {reqNames.length > 1 ? `един от: ${reqNames.join(", ")}` : reqNames[0]}</div>}
+                            {open && r < n.max && !can && <div className="sv-tn-need">Нямаш достатъчно свободни точки</div>}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                  {survTalentSpent(t) > 0 && (
+                  {survTalentSpent(hero, t) > 0 && (
                     <button className="sv-link" onClick={() => talentReset(hero)} disabled={(profile?.gold ?? 0) < survTalentResetCost(lvl)}>
                       ↺ Върни точките (🪙 {survTalentResetCost(lvl)})
                     </button>

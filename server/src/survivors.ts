@@ -196,7 +196,7 @@ function readProfile(row: { gold: number; upgrades: unknown; heroes: unknown; st
   const talents: Partial<Record<SurvHeroId, Record<string, number>>> = {};
   if (ex.talents && typeof ex.talents === "object") {
     for (const h of heroIds) {
-      const t = cleanSurvTalents((ex.talents as Record<string, unknown>)[h]);
+      const t = cleanSurvTalents(h as SurvHeroId, (ex.talents as Record<string, unknown>)[h]);
       if (Object.keys(t).length) talents[h as SurvHeroId] = t;
     }
   }
@@ -233,7 +233,7 @@ const newItemId = () => randomBytes(6).toString("base64url");
 export async function survGearOf(userId: string, hero: SurvHeroId): Promise<Partial<Record<SurvGearStat, number>>> {
   const p = await profileOf(userId);
   // 🌳 the hero's talents ride along with the gear stats
-  return survAddStats(survGearStats(p.items, p.gear?.[hero], hero), survTalentStats(p.talents?.[hero]));
+  return survAddStats(survGearStats(p.items, p.gear?.[hero], hero), survTalentStats(hero, p.talents?.[hero]));
 }
 
 /** 📜 bestiary damage bonuses + 🐾 the pet's level (co-op: the host's browser runs the game) */
@@ -594,7 +594,7 @@ survivorsRouter.post("/text-channels/:channelId/survivors/talent", async (req, r
   const userId = req.userId!;
   const p = await profileOf(userId);
   const t = p.talents?.[hero] ?? {};
-  if (!survTalentCanAdd(t, id, survHeroLevel(p.heroXp?.[hero] ?? 0))) return res.status(400).json({ error: "Can't" });
+  if (!survTalentCanAdd(hero, t, id, survHeroLevel(p.heroXp?.[hero] ?? 0))) return res.status(400).json({ error: "Can't" });
   await prisma.survivorProfile.update({ where: { userId }, data: { extra: extraOf(p, { talents: { ...(p.talents ?? {}), [hero]: { ...t, [id]: (t[id] ?? 0) + 1 } } }) } });
   res.json(await lists(ch.serverId, userId));
 });
