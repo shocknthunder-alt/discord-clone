@@ -1,5 +1,5 @@
 import type { SurvCurseId, SurvGearStat, SurvHeroId, SurvMapId, SurvMetaKey, SurvRuneId, SurvSkinId } from "@discord-clone/shared";
-import { SURV_MYTHIC_EVERY, survRollRarity } from "@discord-clone/shared";
+import { SURV_MYTHIC_EVERY, survRollRarity, survRng } from "@discord-clone/shared";
 import {
   AFFIXES,
   GIFTS,
@@ -582,6 +582,10 @@ export interface WorldOpts {
   map?: SurvMapId;
   /** 🎯 the mission: 5 sanctuaries → call the giant → win */
   mission?: boolean;
+  /** 💀 boss rush: every wave is a boss wave */
+  rush?: boolean;
+  /** 📅 the weekly challenge: the same random numbers for everyone */
+  seed?: number;
 }
 
 /** what the HUD shows of a mission */
@@ -782,7 +786,32 @@ export class World {
   private scarecrows: Proj[] = [];
   readonly curses: Set<SurvCurseId>;
 
+  /** 💀 boss rush; 📅 the seeded random numbers of a weekly game */
+  readonly rush: boolean = false;
+  private rng: (() => number) | null = null;
+  /** a boss wave? (boss rush: all of them) */
+  bw(w: number) {
+    return this.rush ? w > 0 : isBossWave(w);
+  }
+  /** run f with Math.random = the world's seeded numbers (weekly games) */
+  private seeded<T>(f: () => T): T {
+    if (!this.rng || Math.random === this.rng) return f();
+    const r0 = Math.random;
+    Math.random = this.rng;
+    try {
+      return f();
+    } finally {
+      Math.random = r0;
+    }
+  }
+
   constructor(setup: PlayerSetup[], curses: SurvCurseId[], opts: WorldOpts = {}) {
+    this.rush = !!opts.rush;
+    const r0 = Math.random;
+    if (opts.seed) {
+      this.rng = survRng(opts.seed);
+      Math.random = this.rng;
+    }
     this.curses = new Set(curses);
     this.pauseOnLevel = setup.length <= 1;
     this.map = opts.map && MAPS[opts.map] ? opts.map : "polyana";
@@ -880,6 +909,7 @@ export class World {
     });
     this.xpNext = xpFor(1, this.players.length);
     if (this.mission) this.placeAltars();
+    Math.random = r0;
   }
 
   get mapDef() {
@@ -1230,13 +1260,13 @@ export class World {
       this.waveMix = (["rat", "bat", "wolf", "raven", "spider"] as EnemyId[]).filter(open);
       this.theme = "Рояк";
     }
-    this.waveTotal = Math.round((40 + w * 14 + w * w * 0.6) * pf * horde * (swarm ? 1.5 : 1) * (isBossWave(w) ? 0.6 : 1) * 1.2 * (1 + 0.18 * this.diff));
+    this.waveTotal = Math.round((40 + w * 14 + w * w * 0.6) * pf * horde * (swarm ? 1.5 : 1) * (this.bw(w) ? 0.6 : 1) * (this.rush ? 0.5 : 1) * 1.2 * (1 + 0.18 * this.diff));
     this.waveLeft = this.waveTotal;
     this.waveElites = w >= 3 ? 1 + Math.floor(w / 4) + Math.floor(this.diff / 2) : this.diff >= 4 ? 1 : 0;
     this.eliteChests = 0;
-    this.waveEvent = !isBossWave(w) && w >= 2 && Math.random() < 0.45;
+    this.waveEvent = !this.bw(w) && w >= 2 && Math.random() < 0.45;
     // ⚖️ the crossroads: now and then a dark altar offers a deal (stand in it 2 s)
-    if (!isBossWave(w) && w >= 3 && w - this.lastDeal >= 3 && Math.random() < 0.3) {
+    if (!this.bw(w) && w >= 3 && w - this.lastDeal >= 3 && Math.random() < 0.3) {
       this.lastDeal = w;
       const p = pickOne(this.alive.length ? this.alive : this.players);
       const a = Math.random() * Math.PI * 2;
@@ -1246,9 +1276,9 @@ export class World {
     this.waveBosses = [];
     this.spawnAcc = 0;
     this.task = null;
-    if (isBossWave(w)) {
+    if (this.bw(w)) {
       // (2026-12-02, owner) difficulty 8+: always two bosses at once
-      const count = w >= 25 || this.diff >= 8 ? 2 : 1;
+      const count = w >= 25 || this.diff >= 8 || (this.rush && w >= 12) ? 2 : 1;
       for (let k = 0; k < count; k++) {
         const type = this.nextBossType();
         const [x, y] = this.spawnPoint(undefined, 600);
@@ -1437,7 +1467,7 @@ export class World {
 
     const bossAlive = this.waveBosses.some((b) => !b.dead);
     this.boss = this.waveBosses.find((b) => !b.dead) ?? null;
-    if (isBossWave(w)) {
+    if (this.bw(w)) {
       // a boss wave goes on until the bosses fall (and keeps sending escorts)
       if (bossAlive) {
         if (this.waveLeft <= 0 && this.waveT > WAVE_SECONDS) {
@@ -1458,7 +1488,7 @@ export class World {
         this.fx.push([FX.task, 0, "🎯 Задачата не стана…"]);
       }
     }
-    this.breakT = isBossWave(this.wave) ? WAVE_BREAK + 2 : WAVE_BREAK;
+    this.breakT = this.bw(this.wave) ? WAVE_BREAK + 2 : WAVE_BREAK;
     this.waveLeft = 0;
     this.boss = null;
     // 🛒 the travelling merchant after every 4th wave
@@ -2299,7 +2329,8 @@ export class World {
 
   /* ───────── the step ───────── */
 
-  step(dt: number, inputs: Map<string, Input>) {
+  step(dt: number, inputs: Map<string, Input>): void {
+    if (this.rng && Math.random !== this.rng) return this.seeded(() => this.step(dt, inputs));
     if (this.over || (this.choosing && this.pauseOnLevel)) return;
     dt = Math.min(dt, 0.05);
     if (this.choosing) {
@@ -5289,7 +5320,8 @@ export class World {
   }
 
   /** index = -1 → skip (a little gold instead); the merchant: buy (stays open) or -1 = leave */
-  pick(uid: string, index: number) {
+  pick(uid: string, index: number): void {
+    if (this.rng && Math.random !== this.rng) return this.seeded(() => this.pick(uid, index));
     if (!this.choosing || this.picked.has(uid)) return;
     const p = this.players.find((q) => q.uid === uid);
     const offers = this.offers.get(uid);
@@ -5326,6 +5358,7 @@ export class World {
   }
 
   reroll(uid: string): Offer[] | null {
+    if (this.rng && Math.random !== this.rng) return this.seeded(() => this.reroll(uid));
     const p = this.players.find((q) => q.uid === uid);
     if (!this.choosing || this.roundKind !== "level" || !p || p.rerolls <= 0 || this.picked.has(uid)) return null;
     p.rerolls--;

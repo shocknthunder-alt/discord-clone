@@ -18,6 +18,9 @@ import {
   cleanSurvCurses,
   emptySurvStats,
   survGoldMul,
+  survWeekKey,
+  survWeekly,
+  SURV_WEEK_PRIZE,
   survGreedOf,
   survMetaOpen,
   survCraftGold,
@@ -172,7 +175,13 @@ function readProfile(row: { gold: number; upgrades: unknown; heroes: unknown; st
   const pets = strList(ex.pets, isSurvPet) as SurvPetId[];
   const pet = isSurvPet(ex.pet) && pets.includes(ex.pet) ? ex.pet : null;
   const dust = typeof ex.dust === "number" && ex.dust > 0 ? Math.floor(ex.dust) : 0;
-  return { gold: row?.gold ?? 0, upgrades, heroes, stats, skins, achievements, bossTypes, runes, equipped, missions, items, gear, diffs, pets, pet, dust };
+  const weekPrizes = Array.isArray(ex.weekPrizes)
+    ? (ex.weekPrizes as unknown[])
+        .filter((x): x is { key: number; place: number; gold: number } => !!x && typeof x === "object" && typeof (x as { key?: unknown }).key === "number")
+        .map((x) => ({ key: x.key, place: Number(x.place) || 0, gold: Number(x.gold) || 0 }))
+        .slice(-5)
+    : [];
+  return { gold: row?.gold ?? 0, upgrades, heroes, stats, skins, achievements, bossTypes, runes, equipped, missions, items, gear, diffs, pets, pet, dust, weekPrizes };
 }
 
 const extraOf = (p: SurvProfileDTO, over: Partial<Record<string, unknown>> = {}) =>
@@ -189,6 +198,7 @@ const extraOf = (p: SurvProfileDTO, over: Partial<Record<string, unknown>> = {})
   pets: p.pets ?? [],
   pet: p.pet ?? null,
   dust: p.dust ?? 0,
+  weekPrizes: p.weekPrizes ?? [],
     ...over,
   }) as unknown as Prisma.InputJsonObject;
 
@@ -247,8 +257,29 @@ async function top(serverId: string, mode: string): Promise<SurvTopRow[]> {
   return rows.map((r) => ({ userId: r.userId, username: r.user.username, avatarUrl: r.user.avatarUrl, best: r.best, kills: r.bestCombo, games: r.games }));
 }
 
+/** 🏆 pay last week's first three on this server (once: an AppConfig key marks it) */
+async function payWeek(serverId: string) {
+  const prev = survWeekKey() - 1;
+  const key = `survWeekPaid:${serverId}:${prev}`;
+  if (await prisma.appConfig.findUnique({ where: { key } })) return;
+  try {
+    await prisma.appConfig.create({ data: { key, value: new Date().toISOString() } });
+  } catch {
+    return; // someone else is paying it right now
+  }
+  const rows = await prisma.matchScore.findMany({ where: { serverId, mode: `surv-w${prev}`, best: { gt: 0 } }, orderBy: [{ best: "desc" }, { bestCombo: "desc" }, { updatedAt: "asc" }], take: 3 });
+  for (const [i, r] of rows.entries()) {
+    const gold = SURV_WEEK_PRIZE[i]!;
+    const p = await profileOf(r.userId);
+    const prizes = [...(p.weekPrizes ?? []), { key: prev, place: i + 1, gold }].slice(-5);
+    await prisma.survivorProfile.update({ where: { userId: r.userId }, data: { gold: { increment: gold }, extra: extraOf(p, { weekPrizes: prizes }) } });
+  }
+}
+
 async function lists(serverId: string, userId: string): Promise<SurvListsDTO> {
-  const mine = await prisma.matchScore.findMany({ where: { serverId, userId, mode: { in: ["surv", "surv-coop"] } } });
+  await payWeek(serverId).catch(() => undefined);
+  const wk = survWeekKey();
+  const mine = await prisma.matchScore.findMany({ where: { serverId, userId, mode: { in: ["surv", "surv-coop", `surv-w${wk}`, "surv-rush"] } } });
   const m = (mode: string) => {
     const r = mine.find((x) => x.mode === mode);
     return r ? { best: r.best, kills: r.bestCombo, games: r.games } : null;
@@ -256,6 +287,8 @@ async function lists(serverId: string, userId: string): Promise<SurvListsDTO> {
   return {
     solo: { top: await top(serverId, "surv"), mine: m("surv") },
     coop: { top: await top(serverId, "surv-coop"), mine: m("surv-coop") },
+    weekly: { info: survWeekly(wk), top: await top(serverId, `surv-w${wk}`), mine: m(`surv-w${wk}`), prize: null },
+    rush: { top: await top(serverId, "surv-rush"), mine: m("surv-rush") },
     profile: await profileOf(userId),
   };
 }
@@ -373,14 +406,21 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
   });
   const newHeroes = survHeroesUnlockedBy(stats).filter((h) => !before.heroes.includes(h));
 
-  const mode = coop ? "surv-coop" : "surv";
+  // 📅 a weekly game (this week, or last week's started just before Monday) / 💀 boss rush have their own lists
+  const wk = survWeekKey();
+  const weekly = !coop && (b.weekly === wk || b.weekly === wk - 1) ? (b.weekly as number) : null;
+  const rush = b.rush === true && !weekly;
+  const mode = weekly ? `surv-w${weekly}` : rush ? "surv-rush" : coop ? "surv-coop" : "surv";
+  // boss rush ranks by bosses beaten (then the time); the rest by the time (then kills)
+  const best = rush ? bosses : seconds;
+  const second = rush ? seconds : kills;
   const where = { serverId_userId_mode: { serverId: ch.serverId, userId, mode } };
   const prev = await prisma.matchScore.findUnique({ where });
-  const record = !prev || seconds > prev.best || (seconds === prev.best && kills > prev.bestCombo);
+  const record = !prev || best > prev.best || (best === prev.best && second > prev.bestCombo);
   await prisma.matchScore.upsert({
     where,
-    create: { serverId: ch.serverId, userId, mode, best: seconds, bestCombo: kills, games: 1 },
-    update: { games: { increment: 1 }, ...(record ? { best: seconds, bestCombo: kills } : {}) },
+    create: { serverId: ch.serverId, userId, mode, best, bestCombo: second, games: 1 },
+    update: { games: { increment: 1 }, ...(record ? { best, bestCombo: second } : {}) },
   });
   res.json({
     record,

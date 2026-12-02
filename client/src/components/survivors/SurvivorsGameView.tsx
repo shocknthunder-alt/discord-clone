@@ -17,6 +17,8 @@ import {
   type SurvRuneId,
   SocketEvents,
   survGoldMul,
+  survWeekEnds,
+  SURV_WEEK_PRIZE,
   survMetaCost,
   survMetaOpen,
   survGreedOf,
@@ -110,6 +112,9 @@ interface Session {
   mission: boolean;
   /** ☠️ difficulty */
   diff: number;
+  /** 📅 the week of a weekly-challenge game, 💀 boss rush */
+  weekly?: number;
+  rush?: boolean;
   world?: World;
   prev: Snapshot | null;
   cur: Snapshot | null;
@@ -262,7 +267,10 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     const v = localStorage.getItem("survGfx2");
     return v === "3d" && canWebGL2() ? "3d" : "2d";
   });
-  const [topTab, setTopTab] = useState<"solo" | "coop">("solo");
+  const [topTab, setTopTab] = useState<"solo" | "coop" | "weekly" | "rush">("solo");
+  /** ⚔️ a normal game, 💀 bosses only, 📅 this week's challenge */
+  const [playKind, setPlayKind] = useState<"normal" | "rush" | "weekly">(() => load<"normal" | "rush" | "weekly">("survPlayKind", "normal"));
+  useEffect(() => localStorage.setItem("survPlayKind", JSON.stringify(playKind)), [playKind]);
   /** ⚙️ drawing quality: auto (lowers the resolution when slow) / high / low */
   const [quality, setQuality] = useState<"auto" | "high" | "low">(() => {
     const v = localStorage.getItem("survQuality");
@@ -521,6 +529,22 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     resetUi();
     survMusic.stop();
     savedGames.delete(channelId);
+    const wk = lists?.weekly?.info;
+    if (playKind === "weekly" && wk) {
+      // 📅 everyone plays the same: no shop upgrades, gear, runes or pets; the same random numbers
+      const world = new World([{ uid: myId, name: me?.username ?? "Аз", hero: wk.hero, skin: "classic", meta: {}, runes: {}, gear: {}, look: "", pet: null, remote: false }], wk.curses, { map: wk.map, mission: false, diff: wk.diff, seed: wk.seed });
+      sessRef.current = newSession("solo", { world, curses: wk.curses, hero: wk.hero, map: wk.map, mission: false, diff: wk.diff, weekly: wk.key });
+      setMode("solo");
+      setPhase("playing");
+      return;
+    }
+    if (playKind === "rush") {
+      const world = new World([{ uid: myId, name: me?.username ?? "Аз", hero, skin: skinOf(hero), meta: profile?.upgrades ?? {}, runes: myRunes(), gear: myGear(hero), look: myLook(hero), pet: profile?.pet ?? null, remote: false }], curses, { map: mapNow, mission: false, diff: diffNow, rush: true });
+      sessRef.current = newSession("solo", { world, curses, hero, map: mapNow, mission: false, diff: diffNow, rush: true });
+      setMode("solo");
+      setPhase("playing");
+      return;
+    }
     const world = new World([{ uid: myId, name: me?.username ?? "Аз", hero, skin: skinOf(hero), meta: profile?.upgrades ?? {}, runes: myRunes(), gear: myGear(hero), look: myLook(hero), pet: profile?.pet ?? null, remote: false }], curses, { map: mapNow, mission: missionSel, diff: diffNow });
     sessRef.current = newSession("solo", { world, curses, hero, map: mapNow, mission: missionSel, diff: diffNow });
     setMode("solo");
@@ -552,6 +576,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         won: s.mission && snap.won,
         diff: s.diff,
         loot: snap.loot,
+        ...(s.weekly ? { weekly: s.weekly } : {}),
+        ...(s.rush ? { rush: true } : {}),
       };
       setResult({ ...(lists as SurvListsDTO), record: false, goldEarned: 0, newHeroes: [], seconds: run.seconds, kills: run.kills, level: run.level, reason });
       if (run.seconds < 5) return;
@@ -1666,6 +1692,57 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             </div>
           </section>
           <section className="sv-col">
+            <h3>🎮 Режим</h3>
+            <div className="sv-modes sv-kinds">
+              <button className={playKind === "normal" ? "on" : ""} onClick={() => setPlayKind("normal")}>
+                ⚔️ Обикновена игра
+                <small>Мисия или безкрайно, с всичко твое.</small>
+              </button>
+              <button className={playKind === "rush" ? "on" : ""} onClick={() => setPlayKind("rush")} disabled={!!myParty}>
+                💀 Само босове
+                <small>Всяка вълна е бос (от 12-та — двама). Класацията е по повалени босове.</small>
+              </button>
+              <button className={playKind === "weekly" ? "on" : ""} onClick={() => setPlayKind("weekly")} disabled={!!myParty || !lists?.weekly}>
+                📅 Седмично предизвикателство
+                <small>Една и съща игра за всички тази седмица. Първите трима печелят злато.</small>
+              </button>
+            </div>
+            {playKind === "weekly" && lists?.weekly && (() => {
+              const wk = lists.weekly.info;
+              const left = Math.max(0, survWeekEnds(wk.key) - Date.now());
+              const prize = profile?.weekPrizes?.find((p) => p.key === wk.key - 1);
+              return (
+                <div className="sv-weekly">
+                  {prize && (
+                    <div className="sv-weekly-prize">
+                      🏆 Миналата седмица си {prize.place}-и — получи 🪙 {prize.gold}!
+                    </div>
+                  )}
+                  <div className="sv-weekly-head">
+                    <img src={heroIcon(wk.hero, "classic")} alt="" />
+                    <div>
+                      <b>{HEROES[wk.hero].name}</b> · {MAPS[wk.map].icon} {MAPS[wk.map].name} · ☠️ {wk.diff}
+                      <div className="sv-dim">
+                        {wk.curses.map((c) => `${CURSE_TEXT[c].icon} ${CURSE_TEXT[c].name}`).join(" · ")} · без магазин, предмети, руни и любимци
+                      </div>
+                      <div className="sv-dim">
+                        Свършва след {Math.floor(left / 86_400_000)} д {Math.floor((left % 86_400_000) / 3_600_000)} ч · награди 🥇 {SURV_WEEK_PRIZE[0]} · 🥈 {SURV_WEEK_PRIZE[1]} · 🥉 {SURV_WEEK_PRIZE[2]} 🪙
+                      </div>
+                    </div>
+                  </div>
+                  <ol className="sv-weekly-top">
+                    {lists.weekly.top.slice(0, 5).map((r, i) => (
+                      <li key={r.userId} className={r.userId === myId ? "me" : ""}>
+                        {["🥇", "🥈", "🥉"][i] ?? `${i + 1}.`} {r.username} — ⏱ {fmtTime(r.best)}
+                      </li>
+                    ))}
+                    {!lists.weekly.top.length && <li className="sv-dim">Още никой не е играл тази седмица — бъди пръв!</li>}
+                  </ol>
+                </div>
+              );
+            })()}
+            {playKind !== "weekly" && (
+              <>
             <h3>🗺️ Карта</h3>
             <div className="sv-maps">
               {SURV_MAPS.map((m) => {
@@ -1752,8 +1829,10 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                 <>Няма избрани — цъкни някое, за да го включиш (пак цъкни = махаш го).</>
               )}
             </div>
+              </>
+            )}
             <button className="sv-big" onClick={startSolo} disabled={!!myParty}>
-              ▶ Играй сам
+              ▶ Играй сам{playKind === "weekly" ? " — седмичното" : playKind === "rush" ? " — само босове" : ""}
             </button>
             {savedGames.has(channelId) && <div className="sv-dim">Имаш недовършена игра — влез пак в канала.</div>}
             <div className="sv-help">
@@ -2408,17 +2487,32 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             <button className={topTab === "coop" ? "on" : ""} onClick={() => setTopTab("coop")}>
               Кооп
             </button>
+            <button className={topTab === "weekly" ? "on" : ""} onClick={() => setTopTab("weekly")}>
+              📅 Седмицата
+            </button>
+            <button className={topTab === "rush" ? "on" : ""} onClick={() => setTopTab("rush")}>
+              💀 Само босове
+            </button>
           </div>
           <ol>
-            {(lists?.[topTab].top ?? []).map((r, i) => (
+            {(lists?.[topTab]?.top ?? []).map((r, i) => (
               <li key={r.userId} className={r.userId === myId ? "me" : ""}>
                 <span className="sv-rank">{["🥇", "🥈", "🥉"][i] ?? `${i + 1}.`}</span>
                 <span className="sv-top-name">{r.username}</span>
-                <span>⏱ {fmtTime(r.best)}</span>
-                <span className="sv-dim">💀 {r.kills}</span>
+                {topTab === "rush" ? (
+                  <>
+                    <span>👑 {r.best} боса</span>
+                    <span className="sv-dim">⏱ {fmtTime(r.kills)}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>⏱ {fmtTime(r.best)}</span>
+                    <span className="sv-dim">💀 {r.kills}</span>
+                  </>
+                )}
               </li>
             ))}
-            {!lists?.[topTab].top.length && <li className="sv-dim">Още никой не е играл.</li>}
+            {!lists?.[topTab]?.top.length && <li className="sv-dim">Още никой не е играл.</li>}
           </ol>
           {profile && (
             <div className="sv-stats">

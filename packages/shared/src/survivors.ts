@@ -195,6 +195,48 @@ export const cleanSurvCurses = (v: unknown): SurvCurseId[] =>
 export const survGoldMul = (curses: SurvCurseId[], greed: number) =>
   1 + curses.reduce((s, c) => s + (SURV_CURSES.find((x) => x.id === c)?.gold ?? 0), 0) / 100 + greed * 0.1;
 
+/* ───────────── 📅 weekly challenge + 💀 boss rush (2026-12-02) ───────────── */
+
+/** a small seeded random generator (the same numbers for the same seed) */
+export function survRng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** the week number (weeks start on Monday 00:00 UTC) */
+export const survWeekKey = (t = Date.now()) => Math.floor((t / 86_400_000 + 3) / 7);
+/** when this week ends (ms) */
+export const survWeekEnds = (key: number) => (key * 7 + 4) * 86_400_000;
+export interface SurvWeekly {
+  key: number;
+  hero: SurvHeroId;
+  map: SurvMapId;
+  curses: SurvCurseId[];
+  diff: number;
+  seed: number;
+}
+/** this week's challenge: one hero, map, two curses and a difficulty for everyone; no shop upgrades, gear, runes or pets */
+export function survWeekly(key = survWeekKey()): SurvWeekly {
+  const r = survRng(key * 2654435761);
+  const heroes = SURV_HEROES.map((h) => h.id);
+  const hero = heroes[Math.floor(r() * heroes.length)]!;
+  const map = SURV_MAPS[Math.floor(r() * SURV_MAPS.length)]!.id;
+  const pool = SURV_CURSES.map((c) => c.id);
+  const curses: SurvCurseId[] = [];
+  while (curses.length < 2) {
+    const c = pool[Math.floor(r() * pool.length)]!;
+    if (!curses.includes(c)) curses.push(c);
+  }
+  return { key, hero, map, curses, diff: 2 + Math.floor(r() * 4), seed: Math.floor(r() * 2 ** 31) + 1 };
+}
+/** 🏆 gold for the first three of a week (paid when the next week's list is first opened) */
+export const SURV_WEEK_PRIZE = [3000, 2000, 1000];
+
 /* ───────────── REST ───────────── */
 
 /* ───────────── skins (2026-11-26) ───────────── */
@@ -365,6 +407,8 @@ export interface SurvProfileDTO {
   pet?: SurvPetId | null;
   /** (2026-11-27+) ✨ dust from recycling (spent on crafting) */
   dust?: number;
+  /** (2026-12-02+) 🏆 weekly-challenge prizes won (last 5) */
+  weekPrizes?: { key: number; place: number; gold: number }[];
 }
 
 export interface SurvTopRow {
@@ -381,6 +425,9 @@ export interface SurvTopRow {
 export interface SurvListsDTO {
   solo: { top: SurvTopRow[]; mine: { best: number; kills: number; games: number } | null };
   coop: { top: SurvTopRow[]; mine: { best: number; kills: number; games: number } | null };
+  /** (2026-12-02+) 📅 this week's challenge (best = seconds) and 💀 boss rush (best = bosses, kills = seconds) */
+  weekly?: { info: SurvWeekly; top: SurvTopRow[]; mine: { best: number; kills: number; games: number } | null; prize?: { key: number; place: number; gold: number } | null };
+  rush?: { top: SurvTopRow[]; mine: { best: number; kills: number; games: number } | null };
   profile: SurvProfileDTO;
 }
 
@@ -409,6 +456,9 @@ export interface SurvRunDTO {
   /** (2026-11-27+) ☠️ difficulty played, 🎒 rarities of the items picked up (the server rolls the items) */
   diff?: number;
   loot?: number[];
+  /** (2026-12-02+) 📅 the week of a weekly-challenge game, 💀 a boss-rush game */
+  weekly?: number;
+  rush?: boolean;
 }
 
 export interface SurvRunResultDTO extends SurvListsDTO {

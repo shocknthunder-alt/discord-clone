@@ -2650,3 +2650,36 @@
   height: 16px;
   vertical-align: -3px;
 }
+
+/* 📅 weekly challenge */
+.sv-weekly {
+  border: 1px solid rgba(255, 211, 77, 0.35);
+  border-radius: 10px;
+  padding: 10px;
+  margin-bottom: 8px;
+  background: rgba(255, 211, 77, 0.06);
+}
+.sv-weekly-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.sv-weekly-head img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+.sv-weekly-top {
+  margin: 8px 0 0;
+  padding-left: 4px;
+  list-style: none;
+  font-size: 13px;
+}
+.sv-weekly-top li.me {
+  color: #ffd34d;
+}
+.sv-weekly-prize {
+  font-weight: 700;
+  color: #ffd34d;
+  margin-bottom: 6px;
+}
