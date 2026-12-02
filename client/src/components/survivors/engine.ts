@@ -395,6 +395,10 @@ export interface Player extends RPlayer {
   /** 💣🧪❄️ carried things (CONS indexes), the use counter */
   bag: number[];
   lastUse: number;
+  /** 📜 +damage against kinds of enemy, 🐾 the pet's level + its trick timer */
+  slay: Record<string, number>;
+  petLvl: number;
+  petAbT: number;
 }
 
 /** 🎯 the wave's task */
@@ -574,6 +578,9 @@ export interface PlayerSetup {
   look?: string;
   /** 🐾 the pet that comes along */
   pet?: string | null;
+  /** (2026-12-02+) 📜 bestiary: +damage against these kinds, 🐾 the pet's level 1..5 */
+  slay?: Record<string, number>;
+  petLvl?: number;
 }
 
 export interface WorldOpts {
@@ -706,6 +713,8 @@ export class World {
   private lastDeal = -9;
   /** 🛒 +1 on every purchase (the view re-shows the merchant's cards) */
   shopVer = 0;
+  /** 📜 kills by kind (for the bestiary) */
+  killsBy: Record<string, number> = {};
 
   /** the current wave (1..), seconds into it, and the breather before the next one */
   wave = 0;
@@ -880,6 +889,9 @@ export class World {
         skillAt: -99,
         bag: [],
         lastUse: 0,
+        slay: s.slay ?? {},
+        petLvl: Math.max(1, Math.min(5, s.petLvl ?? 1)),
+        petAbT: 6,
         swaps: 0,
         gear: s.gear ?? {},
         look: s.look ?? "",
@@ -1558,6 +1570,9 @@ export class World {
         crit = true;
       }
       if (p.st.slayer && (e.boss || e.elite)) d *= 1 + p.st.slayer;
+      // 📜 bestiary: you know this kind well
+      const sl = p.slay?.[e.type];
+      if (sl) d *= 1 + sl;
       const vp = p.gifts.veles_poison ?? 0;
       if (vp && e.type !== "altar") {
         e.poisonT = 3;
@@ -1777,6 +1792,38 @@ export class World {
 
   /** 🐾 the pet flies to the richest spot of things it fetches (many close together beats one near), pulls in all it
    *  passes over, and sends them to you */
+  /** 🐾 the pet's trick */
+  private petTrick(p: Player) {
+    const pet = p.pet;
+    if (!pet) return;
+    if (pet.k === "svraka") {
+      // 🐦‍⬛ a cry: every crystal near you flies to you
+      for (const g of this.gems) if (g.k <= GK.red && dist2(g.x, g.y, p.x, p.y) < 500 * 500) g.mag = true;
+      this.fx.push([FX.text, Math.round(pet.x), Math.round(pet.y - 20), "🐦‍⬛ Кра!", "#cfe0ff"]);
+    } else if (pet.k === "kotarak") {
+      // 🐈 brings a few coins from somewhere
+      for (let i = 0; i < 3 + p.petLvl; i++) this.gems.push({ x: pet.x + rand(-30, 30), y: pet.y + rand(-30, 30), k: GK.coin, v: 1, mag: true, sp: 0 });
+      this.fx.push([FX.text, Math.round(pet.x), Math.round(pet.y - 20), "🐈 Мяу!", "#ffd34d"]);
+    } else if (pet.k === "sharo") {
+      // 🐕 a bark: everything near you is stunned
+      this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 200, 4]);
+      this.fx.push([FX.text, Math.round(pet.x), Math.round(pet.y - 20), "🐕 Бау!", "#ffe27a"]);
+      for (const e of this.within(p.x, p.y, 200)) if (!e.boss && e.type !== "pot" && e.type !== "altar") this.stun(e, 1.2);
+    } else if (pet.k === "zmeyche") {
+      // 🐉 a puff of fire on the nearest enemy
+      let best: Enemy | null = null;
+      let bd = 380 * 380;
+      for (const e of this.within(pet.x, pet.y, 380)) {
+        const d2 = dist2(e.x, e.y, pet.x, pet.y);
+        if (e.type !== "pot" && d2 < bd) {
+          bd = d2;
+          best = e;
+        }
+      }
+      if (best) this.explode(p, best.x, best.y, 100, this.skillDmg(p, 45), 3, -1);
+    }
+  }
+
   private stepPet(p: Player, dt: number) {
     const pet = p.pet;
     if (!pet) return;
@@ -1811,13 +1858,22 @@ export class World {
     const dx = tx - pet.x;
     const dy = ty - pet.y;
     const d = Math.hypot(dx, dy) || 1;
-    const sp = (p.petTgt ? 950 : Math.min(600, 80 + d * 4)) * fast;
+    const sp = (p.petTgt ? 950 : Math.min(600, 80 + d * 4)) * fast * (1 + 0.08 * (p.petLvl - 1));
     const step = Math.min(d, sp * dt);
     pet.x += (dx / d) * step;
     pet.y += (dy / d) * step;
     if (Math.abs(dx) > 2) pet.face = dx < 0 ? -1 : 1;
     // everything it flies over comes to you
-    for (const g of this.gems) if (!g.mag && picks.includes(g.k) && dist2(g.x, g.y, pet.x, pet.y) < 110 * 110) g.mag = true;
+    const grab = 110 * (1 + 0.12 * (p.petLvl - 1));
+    for (const g of this.gems) if (!g.mag && picks.includes(g.k) && dist2(g.x, g.y, pet.x, pet.y) < grab * grab) g.mag = true;
+    // 🐾 from level 3 every pet has its own trick (level 5: more often)
+    if (p.petLvl >= 3 && !p.dead) {
+      p.petAbT -= dt;
+      if (p.petAbT <= 0) {
+        p.petAbT = p.petLvl >= 5 ? 5 : 8;
+        this.petTrick(p);
+      }
+    }
     if (p.petTgt && d < 24) {
       for (const g of this.gems) if (!g.mag && picks.includes(g.k) && dist2(g.x, g.y, pet.x, pet.y) < GRAB * GRAB) g.mag = true;
       p.petTgt = null;
@@ -1988,6 +2044,7 @@ export class World {
       return;
     }
     this.kills++;
+    this.killsBy[e.type] = (this.killsBy[e.type] ?? 0) + 1;
     if (p) {
       p.kills++;
       if (p.relics.includes("wolfking") && p.kills % 10 === 0) this.heal(p, p.maxHp * 0.04);

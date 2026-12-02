@@ -375,3 +375,94 @@ export function survRollCraft(rand: () => number, hero: SurvHeroId, kind: SurvIt
   }
   return survRollItem(rand, base.id, r, diff, id);
 }
+
+/* ───────────── 🌳 talents per hero (2026-12-02): hero XP from games → points in three branches ───────────── */
+
+export type SurvTalentBranch = "w" | "s" | "d";
+export interface SurvTalentInfo {
+  id: string;
+  branch: SurvTalentBranch;
+  tier: number;
+  max: number;
+  stat: SurvGearStat;
+  /** gear-stat value per rank (percent, armor / regen flat) */
+  per: number;
+}
+export const SURV_TALENTS: SurvTalentInfo[] = [
+  { id: "w1", branch: "w", tier: 1, max: 3, stat: "heroWeapon", per: 8 },
+  { id: "w2", branch: "w", tier: 2, max: 3, stat: "might", per: 4 },
+  { id: "w3", branch: "w", tier: 3, max: 3, stat: "cooldown", per: 4 },
+  { id: "s1", branch: "s", tier: 1, max: 3, stat: "skillDmg", per: 12 },
+  { id: "s2", branch: "s", tier: 2, max: 3, stat: "skillCd", per: 6 },
+  { id: "s3", branch: "s", tier: 3, max: 3, stat: "area", per: 5 },
+  { id: "d1", branch: "d", tier: 1, max: 3, stat: "maxHp", per: 6 },
+  { id: "d2", branch: "d", tier: 2, max: 3, stat: "armor", per: 1 },
+  { id: "d3", branch: "d", tier: 3, max: 3, stat: "regen", per: 0.4 },
+];
+export const SURV_HERO_MAX_LVL = 27;
+/** hero XP a game gives */
+export const survHeroXpOf = (seconds: number, kills: number, bosses: number) => Math.round(Math.min(5000, seconds / 6 + kills / 40 + bosses * 20));
+/** XP needed in all for level L: 150·L·(L+1)/2 (level 1 = 150, 5 = 2250, 10 = 8250) */
+export const survHeroXpFor = (lvl: number) => (150 * lvl * (lvl + 1)) / 2;
+export const survHeroLevel = (xp: number) => Math.min(SURV_HERO_MAX_LVL, Math.floor((Math.sqrt(1 + (8 * Math.max(0, xp)) / 150) - 1) / 2));
+export const survTalentSpent = (t: Record<string, number> | undefined) => Object.values(t ?? {}).reduce((a, b) => a + b, 0);
+/** can one more point go into it (a point free, not maxed, 3 points per tier below it in that branch) */
+export function survTalentCanAdd(t: Record<string, number> | undefined, id: string, level: number): boolean {
+  const d = SURV_TALENTS.find((x) => x.id === id);
+  if (!d || (t?.[id] ?? 0) >= d.max || survTalentSpent(t) >= level) return false;
+  const below = SURV_TALENTS.filter((x) => x.branch === d.branch && x.tier < d.tier).reduce((a, x) => a + (t?.[x.id] ?? 0), 0);
+  return below >= 3 * (d.tier - 1);
+}
+export function cleanSurvTalents(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!v || typeof v !== "object") return out;
+  for (const d of SURV_TALENTS) {
+    const x = (v as Record<string, unknown>)[d.id];
+    if (typeof x === "number" && x > 0) out[d.id] = Math.min(d.max, Math.floor(x));
+  }
+  return out;
+}
+export function survTalentStats(t: Record<string, number> | undefined): Partial<Record<SurvGearStat, number>> {
+  const out: Partial<Record<SurvGearStat, number>> = {};
+  for (const d of SURV_TALENTS) {
+    const r = t?.[d.id] ?? 0;
+    if (r > 0) out[d.stat] = Math.round(((out[d.stat] ?? 0) + r * d.per) * 100) / 100;
+  }
+  return out;
+}
+export const survTalentResetCost = (level: number) => 300 * Math.max(1, level);
+export function survAddStats(a: Partial<Record<SurvGearStat, number>>, b: Partial<Record<SurvGearStat, number>>): Partial<Record<SurvGearStat, number>> {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b) as [SurvGearStat, number][]) out[k] = Math.round(((out[k] ?? 0) + v) * 100) / 100;
+  return out;
+}
+
+/* ───────────── 📜 bestiary (2026-12-02): kills of a kind → more damage against that kind ───────────── */
+
+export const SURV_SLAY_STEPS: [number, number][] = [
+  [100, 0.03],
+  [1000, 0.06],
+  [5000, 0.1],
+];
+export const survSlayOf = (kills: number) => SURV_SLAY_STEPS.reduce((b, [n, v]) => (kills >= n ? v : b), 0);
+export function survSlayMap(kt: Record<string, number> | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, n] of Object.entries(kt ?? {})) {
+    const v = survSlayOf(n);
+    if (v > 0) out[k] = v;
+  }
+  return out;
+}
+export function cleanSurvCounts(v: unknown, max = 1e9): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!v || typeof v !== "object") return out;
+  for (const [k, x] of Object.entries(v as Record<string, unknown>).slice(0, 80)) if (/^[a-z]{2,16}$/.test(k) && typeof x === "number" && x > 0) out[k] = Math.min(max, Math.floor(x));
+  return out;
+}
+
+/* ───────────── 🐾 pets grow (2026-12-02): XP from the games they come along to ───────────── */
+
+/** level 1..5: 60 XP → 2, 240 → 3 (its own trick), 540 → 4, 960 → 5 (the trick more often) */
+export const survPetLevel = (xp: number) => Math.min(5, 1 + Math.floor(Math.sqrt(Math.max(0, xp) / 60)));
+export const survPetXpFor = (lvl: number) => 60 * (lvl - 1) ** 2;
+export const survPetXpOf = (seconds: number) => Math.round(Math.min(300, seconds / 10));

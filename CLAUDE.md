@@ -437,6 +437,24 @@ Owner pronouns unknown: use they/them.
   hard, ranged multi-hit (кавал 7, кошер 7, мартеница 7, Тесла 12, пищов 13, тебешир 11, цървул 10) less; `RANGE_TEXT` on cards.
   Texts: ⚡ "оръжията стрелят по-често" = weapon cooldown only, 🔮 "умението (Q/E)" = hero skill; `weaponUpText` shows before → after.
   Kept game input bug: `synced` WeakMap lines the world's lastDash/lastSkill up with the view's counters (e2e 16).
+  🎲 v7 (2026-12-02, owner: "make them all"): bosses from wave 7 ×(1 + 0.04·(w−6)^1.6) hp. 🛒 MERCHANT after every 4th wave
+  (not missions): `World.openSpecial("shop")` = a card round of its own (`roundKind` level|shop|deal, queued in `specials`), Offer kinds
+  buy/chest/reroll/banish with `cost` (party gold of the game; `offerCost`), stays open after a purchase (`shopVer` → host resends
+  to guests), -1 = leave. ⚖️ DEALS: altar `MK.deal` 13 (wave 3+, 30%, ≥3 waves apart, stand 2 s) → `dealOffers` (`DEAL_IDS`, text
+  `DEAL_TEXT`; Player.deal hp/might/taken/cd/speed, `bossBet` → next boss ×2 hp + mythic for all, `dealHp` hordes +15%).
+  🤝 joint strike: two skills within 2 s (`skillAt`, cd 12 s). 🔥💧⚡☣️ ELEMENTS: `WEAPON_ELEMENT` / `ELEMENT_TEXT` in content.ts,
+  `World.react()` in hurt (fire on poisoned = blast, fire on wet = steam ×1.5, lightning on wet ×1.6 + 2 hops, on frozen ×3;
+  Enemy.wetT/reactT; damage index -7). 💣🧪❄️ carried things `CONS` (pickup GK.cons 15 from pots 25% / elites 22%, ≤3,
+  key R = Input.use / GuestInput.us / net player index 33 `bag`). Tasks "runner" (enemy `runchest`, appended LAST, flees, 22 s)
+  and "fires" (`MK.fire` 14, lit = p ≥ 1). 📅 WEEKLY (`survWeekly(key)` shared: hero/map/2 curses/diff/seed; no meta/gear/runes/pet;
+  `WorldOpts.seed` → `World.seeded()` swaps Math.random during step/pick/reroll/ctor; MatchScore mode `surv-w<key>`; prizes
+  `SURV_WEEK_PRIZE` paid lazily by `payWeek` (AppConfig `survWeekPaid:<server>:<key>`, `extra.weekPrizes`)). 💀 BOSS RUSH
+  (`WorldOpts.rush`, `World.bw(w)` replaces isBossWave inside the engine; mode "surv-rush", best = bosses, bestCombo = seconds).
+  Menu "🎮 Режим" (localStorage `survPlayKind`). 🌳 TALENTS (survItems.ts `SURV_TALENTS` 3 branches × 3, `survHeroLevel` from
+  `extra.heroXp`, POST talent / talent-reset; stats merged into gear: `survGearOf` server + `myGear` client). 📜 BESTIARY `extra.kt`
+  (run `kt` = World.killsBy, sum ≤ kills) → `survSlayMap` +3/6/10% at 100/1000/5000 (PlayerSetup.slay, co-op DTO `slay`).
+  🐾 PETS GROW `extra.petXp` → `survPetLevel` 1..5 (speed/grab +, trick from 3: `petTrick`, `PET_TRICK`; DTO `petLvl`).
+  e2e 17 (shop/deals/elements/tasks), 18 (weekly/rush), 19 (talents/bestiary).
   2026-12-02 later: difficulty 8+ = always 2 bosses per boss wave (`count` in startWave); orbit melee a bit weaker (кобилица 18,
   чесън 17, гайда 13, smaller dmg ups); Крали Марко = a skin-coloured pouch hanging under the потури (two lobes, crease, wrinkles);
   end screen `.sv-over` scrolls (`safe center`) with sticky `.sv-over-actions` (full screen at 2K cut the buttons).

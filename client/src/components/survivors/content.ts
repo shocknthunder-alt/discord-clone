@@ -1036,6 +1036,26 @@ export const PET_TEXT: Record<string, { name: string; icon: string; desc: string
   sharo: { name: "Шаро", icon: "🐕", desc: "тича и ти носи сандъците, раниците с предмети, реликвите и хляба" },
   zmeyche: { name: "Змейче", icon: "🐉", desc: "носи всичко — кристали, злато, сандъци и предмети, и по-бързо" },
 };
+/** 🐾 each pet's trick from level 3 (every 8 s, level 5 every 5 s) */
+export const PET_TRICK: Record<string, string> = {
+  svraka: "🐦‍⬛ Кра! — всички кристали около теб летят към теб",
+  kotarak: "🐈 Мяу! — донася няколко монети",
+  sharo: "🐕 Бау! — зашеметява враговете около теб",
+  zmeyche: "🐉 Духва огън по най-близкия враг",
+};
+/** 🌳 talents */
+export const TALENT_TEXT: Record<string, { name: string; icon: string; per: (v: number) => string }> = {
+  w1: { name: "Майсторство", icon: "🗡️", per: (v) => `+${v}% щети на оръжието на героя` },
+  w2: { name: "Сила", icon: "💪", per: (v) => `+${v}% щети (всичко)` },
+  w3: { name: "Бързи ръце", icon: "⚡", per: (v) => `⚡ оръжията стрелят ${v}% по-често` },
+  s1: { name: "Мощ", icon: "🔮", per: (v) => `умението удря с ${v}% по-силно` },
+  s2: { name: "Съсредоточаване", icon: "⏳", per: (v) => `умението се зарежда ${v}% по-бързо` },
+  s3: { name: "Размах", icon: "🌀", per: (v) => `атаките са ${v}% по-големи` },
+  d1: { name: "Здраве", icon: "❤️", per: (v) => `+${v}% максимален живот` },
+  d2: { name: "Кожа", icon: "🛡️", per: (v) => `+${v} броня` },
+  d3: { name: "Билки", icon: "🌿", per: (v) => `+${v} живот в секунда` },
+};
+export const TALENT_BRANCH: Record<"w" | "s" | "d", string> = { w: "⚔️ Оръжие", s: "🔮 Умение", d: "🛡️ Оцеляване" };
 /** what each pet fetches (gem kinds; 10..13 = items) */
 export const PET_PICKS: Record<string, number[]> = {
   svraka: [0, 1, 2],

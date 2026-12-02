@@ -18,6 +18,17 @@ import {
   cleanSurvCurses,
   emptySurvStats,
   survGoldMul,
+  cleanSurvTalents,
+  cleanSurvCounts,
+  survAddStats,
+  survTalentStats,
+  survTalentCanAdd,
+  survTalentResetCost,
+  survHeroLevel,
+  survHeroXpOf,
+  survSlayMap,
+  survPetLevel,
+  survPetXpOf,
   survWeekKey,
   survWeekly,
   SURV_WEEK_PRIZE,
@@ -181,7 +192,17 @@ function readProfile(row: { gold: number; upgrades: unknown; heroes: unknown; st
         .map((x) => ({ key: x.key, place: Number(x.place) || 0, gold: Number(x.gold) || 0 }))
         .slice(-5)
     : [];
-  return { gold: row?.gold ?? 0, upgrades, heroes, stats, skins, achievements, bossTypes, runes, equipped, missions, items, gear, diffs, pets, pet, dust, weekPrizes };
+  const heroXp = Object.fromEntries(Object.entries(cleanSurvCounts(ex.heroXp)).filter(([h]) => heroIds.has(h))) as Partial<Record<SurvHeroId, number>>;
+  const talents: Partial<Record<SurvHeroId, Record<string, number>>> = {};
+  if (ex.talents && typeof ex.talents === "object") {
+    for (const h of heroIds) {
+      const t = cleanSurvTalents((ex.talents as Record<string, unknown>)[h]);
+      if (Object.keys(t).length) talents[h as SurvHeroId] = t;
+    }
+  }
+  const kt = cleanSurvCounts(ex.kt);
+  const petXp = Object.fromEntries(Object.entries(cleanSurvCounts(ex.petXp)).filter(([k]) => isSurvPet(k)));
+  return { gold: row?.gold ?? 0, upgrades, heroes, stats, skins, achievements, bossTypes, runes, equipped, missions, items, gear, diffs, pets, pet, dust, weekPrizes, heroXp, talents, kt, petXp };
 }
 
 const extraOf = (p: SurvProfileDTO, over: Partial<Record<string, unknown>> = {}) =>
@@ -199,6 +220,10 @@ const extraOf = (p: SurvProfileDTO, over: Partial<Record<string, unknown>> = {})
   pet: p.pet ?? null,
   dust: p.dust ?? 0,
   weekPrizes: p.weekPrizes ?? [],
+  heroXp: p.heroXp ?? {},
+  talents: p.talents ?? {},
+  kt: p.kt ?? {},
+  petXp: p.petXp ?? {},
     ...over,
   }) as unknown as Prisma.InputJsonObject;
 
@@ -207,7 +232,14 @@ const newItemId = () => randomBytes(6).toString("base64url");
 /** 🎒 the summed stats of what someone's hero wears (co-op: the host's browser runs the game). */
 export async function survGearOf(userId: string, hero: SurvHeroId): Promise<Partial<Record<SurvGearStat, number>>> {
   const p = await profileOf(userId);
-  return survGearStats(p.items, p.gear?.[hero], hero);
+  // 🌳 the hero's talents ride along with the gear stats
+  return survAddStats(survGearStats(p.items, p.gear?.[hero], hero), survTalentStats(p.talents?.[hero]));
+}
+
+/** 📜 bestiary damage bonuses + 🐾 the pet's level (co-op: the host's browser runs the game) */
+export async function survSlayPetOf(userId: string): Promise<{ slay: Record<string, number>; petLvl: number }> {
+  const p = await profileOf(userId);
+  return { slay: survSlayMap(p.kt), petLvl: p.pet ? survPetLevel(p.petXp?.[p.pet] ?? 0) : 1 };
 }
 
 /** 👕 how someone's hero looks in their gear */
@@ -398,7 +430,22 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
   const achGold = newAchievements.reduce((s, a) => s + a.gold, 0);
   goldEarned += achGold;
   const boughtHeroes = before.heroes.filter((h) => SURV_HEROES.find((x) => x.id === h)?.unlock.kind === "gold");
-  const extra = extraOf(before, { achievements: [...before.achievements, ...newAchievements.map((a) => a.id)], bossTypes: allBossTypes, missions, diffs, items, dust: (before.dust ?? 0) + salvaged });
+  // 🌳 hero XP, 📜 kills by kind, 🐾 pet XP
+  const heroXp = { ...(before.heroXp ?? {}), [hero]: (before.heroXp?.[hero] ?? 0) + survHeroXpOf(seconds, kills, bosses) };
+  const kt = { ...(before.kt ?? {}) };
+  const ktRun = cleanSurvCounts(b.kt, kills);
+  let ktSum = 0;
+  for (const [k, n] of Object.entries(ktRun)) {
+    if (ktSum + n > kills) break;
+    ktSum += n;
+    kt[k] = (kt[k] ?? 0) + n;
+  }
+  const petXp = { ...(before.petXp ?? {}) };
+  if (before.pet && !b.weekly) petXp[before.pet] = (petXp[before.pet] ?? 0) + survPetXpOf(seconds);
+  const extra = extraOf(before, {
+    heroXp,
+    kt,
+    petXp, achievements: [...before.achievements, ...newAchievements.map((a) => a.id)], bossTypes: allBossTypes, missions, diffs, items, dust: (before.dust ?? 0) + salvaged });
   await prisma.survivorProfile.upsert({
     where: { userId },
     create: { userId, gold: goldEarned, upgrades: {}, heroes: [], stats: { ...stats }, extra },
@@ -534,6 +581,37 @@ survivorsRouter.post("/text-channels/:channelId/survivors/salvage", async (req, 
     gear[h as SurvHeroId] = Object.fromEntries(Object.entries(g ?? {}).filter(([, id]) => !ids.has(id as string)));
   }
   await prisma.survivorProfile.update({ where: { userId }, data: { extra: extraOf(p, { items, gear, dust: (p.dust ?? 0) + dust }) } });
+  res.json(await lists(ch.serverId, userId));
+});
+
+/** 🌳 Put a point into a talent of a hero. */
+survivorsRouter.post("/text-channels/:channelId/survivors/talent", async (req, res) => {
+  const ch = await survChannel(req, res);
+  if (!ch) return;
+  const hero = typeof req.body?.hero === "string" && heroIds.has(req.body.hero) ? (req.body.hero as SurvHeroId) : null;
+  const id = typeof req.body?.id === "string" ? req.body.id : "";
+  if (!hero) return res.status(400).json({ error: "Bad hero" });
+  const userId = req.userId!;
+  const p = await profileOf(userId);
+  const t = p.talents?.[hero] ?? {};
+  if (!survTalentCanAdd(t, id, survHeroLevel(p.heroXp?.[hero] ?? 0))) return res.status(400).json({ error: "Can't" });
+  await prisma.survivorProfile.update({ where: { userId }, data: { extra: extraOf(p, { talents: { ...(p.talents ?? {}), [hero]: { ...t, [id]: (t[id] ?? 0) + 1 } } }) } });
+  res.json(await lists(ch.serverId, userId));
+});
+
+/** 🌳 Take back all of a hero's talent points (costs gold). */
+survivorsRouter.post("/text-channels/:channelId/survivors/talent-reset", async (req, res) => {
+  const ch = await survChannel(req, res);
+  if (!ch) return;
+  const hero = typeof req.body?.hero === "string" && heroIds.has(req.body.hero) ? (req.body.hero as SurvHeroId) : null;
+  if (!hero) return res.status(400).json({ error: "Bad hero" });
+  const userId = req.userId!;
+  const p = await profileOf(userId);
+  const cost = survTalentResetCost(survHeroLevel(p.heroXp?.[hero] ?? 0));
+  const talents = { ...(p.talents ?? {}) };
+  delete talents[hero];
+  const done = await prisma.survivorProfile.updateMany({ where: { userId, gold: { gte: cost } }, data: { gold: { decrement: cost }, extra: extraOf(p, { talents }) } });
+  if (!done.count) return res.status(400).json({ error: "Not enough gold" });
   res.json(await lists(ch.serverId, userId));
 });
 

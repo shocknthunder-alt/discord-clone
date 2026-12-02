@@ -17,6 +17,20 @@ import {
   type SurvRuneId,
   SocketEvents,
   survGoldMul,
+  survAddStats,
+  survTalentStats,
+  survSlayMap,
+  survSlayOf,
+  SURV_SLAY_STEPS,
+  survPetLevel,
+  survPetXpFor,
+  survHeroLevel,
+  survHeroXpFor,
+  SURV_HERO_MAX_LVL,
+  survTalentSpent,
+  survTalentCanAdd,
+  survTalentResetCost,
+  SURV_TALENTS,
   survWeekEnds,
   SURV_WEEK_PRIZE,
   survMetaCost,
@@ -71,7 +85,7 @@ function dmgLine(id: WId, lvl: number, only = false) {
 }
 import { COMBOS, COMBO_IDS, TEMPERS, TIER_ROMAN, comboTier, combosOf, type TemperId } from "./content";
 import { GIFTS, GODS, MAPS, RELICS, RUNE_TEXT, MISSION_ALTARS, isRelic, type GiftId } from "./content";
-import { DEAL_TEXT, ELEMENT_TEXT, WEAPON_ELEMENT } from "./content";
+import { DEAL_TEXT, ELEMENT_TEXT, PET_TRICK, TALENT_BRANCH, TALENT_TEXT, WEAPON_ELEMENT } from "./content";
 import { ACH_TEXT, BOSS_MOVE_DESC, BOSS_ORDER, BOSS_SPELLS, SKIN_TEXT, BOSS_WAVE_EVERY, CURSE_TEXT, ENEMIES, HEROES, HERO_IDS, META_TEXT, PASSIVES, WAVE_SECONDS, WEAPONS, WEAPON_IDS, fmtTime, weaponUpText, type EnemyId, type PassiveId, type WeaponId } from "./content";
 import { CONS, FX, World, isBossWave, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
 import { SNAP_HZ, decodeSnapshot, encodeSnapshot, lerpView, type GuestInput, type GuestMsg, type HostMsg, type NetPlayer, type Snapshot } from "./net";
@@ -380,7 +394,10 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   const diffOpen = survDiffOpen(profile?.diffs, mapNow);
   const diffNow = myParty && myParty.hostId !== myId ? (myParty.diff ?? 0) : Math.min(diffSel[mapNow] ?? 0, diffOpen);
   /** 🎒 what my hero wears, summed */
-  const myGear = (h: SurvHeroId) => survGearStats(profile?.items, profile?.gear?.[h], h);
+  const myGear = (h: SurvHeroId) => survAddStats(survGearStats(profile?.items, profile?.gear?.[h], h), survTalentStats(profile?.talents?.[h]));
+  /** 📜 my bestiary bonuses, 🐾 my pet's level */
+  const mySlay = () => survSlayMap(profile?.kt);
+  const myPetLvl = () => (profile?.pet ? survPetLevel(profile.petXp?.[profile.pet] ?? 0) : 1);
   /** 👕 and how it looks on the hero */
   const myLook = (h: SurvHeroId) => survLookKey(profile?.items, profile?.gear?.[h], h);
   /** the runes I wear, with their levels */
@@ -539,20 +556,20 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       return;
     }
     if (playKind === "rush") {
-      const world = new World([{ uid: myId, name: me?.username ?? "Аз", hero, skin: skinOf(hero), meta: profile?.upgrades ?? {}, runes: myRunes(), gear: myGear(hero), look: myLook(hero), pet: profile?.pet ?? null, remote: false }], curses, { map: mapNow, mission: false, diff: diffNow, rush: true });
+      const world = new World([{ uid: myId, name: me?.username ?? "Аз", hero, skin: skinOf(hero), meta: profile?.upgrades ?? {}, runes: myRunes(), gear: myGear(hero), look: myLook(hero), pet: profile?.pet ?? null, slay: mySlay(), petLvl: myPetLvl(), remote: false }], curses, { map: mapNow, mission: false, diff: diffNow, rush: true });
       sessRef.current = newSession("solo", { world, curses, hero, map: mapNow, mission: false, diff: diffNow, rush: true });
       setMode("solo");
       setPhase("playing");
       return;
     }
-    const world = new World([{ uid: myId, name: me?.username ?? "Аз", hero, skin: skinOf(hero), meta: profile?.upgrades ?? {}, runes: myRunes(), gear: myGear(hero), look: myLook(hero), pet: profile?.pet ?? null, remote: false }], curses, { map: mapNow, mission: missionSel, diff: diffNow });
+    const world = new World([{ uid: myId, name: me?.username ?? "Аз", hero, skin: skinOf(hero), meta: profile?.upgrades ?? {}, runes: myRunes(), gear: myGear(hero), look: myLook(hero), pet: profile?.pet ?? null, slay: mySlay(), petLvl: myPetLvl(), remote: false }], curses, { map: mapNow, mission: missionSel, diff: diffNow });
     sessRef.current = newSession("solo", { world, curses, hero, map: mapNow, mission: missionSel, diff: diffNow });
     setMode("solo");
     setPhase("playing");
   };
 
   const postRun = useCallback(
-    (s: Session, snap: { t: number; kills: number; level: number; gold: number; bosses: number; wave: number; streak: number; evolutions: number; tasks: number; bossTypes: string[]; won: boolean; loot: number[] }, reason?: string) => {
+    (s: Session, snap: { t: number; kills: number; level: number; gold: number; bosses: number; wave: number; streak: number; evolutions: number; tasks: number; bossTypes: string[]; won: boolean; loot: number[]; kt?: Record<string, number> }, reason?: string) => {
       if (s.mode === "spec") {
         setResult({ ...(lists as SurvListsDTO), record: false, goldEarned: 0, newHeroes: [], seconds: Math.floor(snap.t), kills: snap.kills, level: snap.level, reason });
         return;
@@ -578,6 +595,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         loot: snap.loot,
         ...(s.weekly ? { weekly: s.weekly } : {}),
         ...(s.rush ? { rush: true } : {}),
+        ...(snap.kt ? { kt: snap.kt } : {}),
       };
       setResult({ ...(lists as SurvListsDTO), record: false, goldEarned: 0, newHeroes: [], seconds: run.seconds, kills: run.kills, level: run.level, reason });
       if (run.seconds < 5) return;
@@ -641,6 +659,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             bossTypes: [...w.bossTypes],
             won: w.won,
             loot: w.players.find((p) => p.uid === myId)?.loot ?? [],
+            kt: w.killsBy,
           },
           reason,
         );
@@ -725,7 +744,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         survMusic.stop();
         const metaOf = (uid: string) => (uid === myId ? (profileRef.current?.upgrades ?? {}) : (st.players.find((p) => p.userId === uid)?.meta ?? {}));
         const world = new World(
-          st.players.map((p) => ({ uid: p.userId, name: p.username, hero: p.hero, skin: p.skin ?? "classic", meta: metaOf(p.userId), runes: p.runes ?? {}, gear: p.gear ?? {}, look: p.look ?? "", pet: p.pet ?? null, remote: p.userId !== myId })),
+          st.players.map((p) => ({ uid: p.userId, name: p.username, hero: p.hero, skin: p.skin ?? "classic", meta: metaOf(p.userId), runes: p.runes ?? {}, gear: p.gear ?? {}, look: p.look ?? "", pet: p.pet ?? null, slay: p.slay ?? {}, petLvl: p.petLvl ?? 1, remote: p.userId !== myId })),
           st.curses,
           { map: st.map ?? "polyana", mission: !!st.mission, diff: st.diff ?? 0 },
         );
@@ -1350,6 +1369,19 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       .post<SurvListsDTO>(`/api/text-channels/${channelId}/survivors/equip`, { hero: h, slot, item })
       .then((r) => setLists(r.data))
       .catch(() => setError("Не става."));
+  /** 🌳 talents */
+  const talentAdd = (h: SurvHeroId, id: string) =>
+    http
+      .post<SurvListsDTO>(`/api/text-channels/${channelId}/survivors/talent`, { hero: h, id })
+      .then((r) => setLists(r.data))
+      .catch(() => setError("Не става."));
+  const talentReset = (h: SurvHeroId) => {
+    if (!window.confirm("Да върна всички точки на този герой срещу злато?")) return;
+    http
+      .post<SurvListsDTO>(`/api/text-channels/${channelId}/survivors/talent-reset`, { hero: h })
+      .then((r) => setLists(r.data))
+      .catch(() => setError("Не стига златото."));
+  };
   /** ♻️ break items into ✨ dust */
   const salvage = (items: SurvItem[]) => {
     if (!items.length) return;
@@ -1670,6 +1702,52 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                 </div>
               </div>
             </div>
+            {(() => {
+              // 🌳 talents of the chosen hero
+              const xp = profile?.heroXp?.[hero] ?? 0;
+              const lvl = survHeroLevel(xp);
+              const t = profile?.talents?.[hero] ?? {};
+              const free = lvl - survTalentSpent(t);
+              const next = lvl < SURV_HERO_MAX_LVL ? survHeroXpFor(lvl + 1) : 0;
+              return (
+                <div className="sv-talents">
+                  <h3>
+                    🌳 Таланти на {HEROES[hero].name} — ниво {lvl}
+                    <span className="sv-dim">
+                      {" "}
+                      ({next ? `опит ${Math.floor(xp)} / ${next}` : "макс."}) · свободни точки: <b className={free > 0 ? "sv-free" : ""}>{free}</b>
+                    </span>
+                  </h3>
+                  <div className="sv-dim">Всяка игра с героя му дава опит; всяко ниво = 1 точка. По-горният ред на клона се отваря с 3 точки в по-долните.</div>
+                  <div className="sv-talent-tree">
+                    {(["w", "s", "d"] as const).map((b) => (
+                      <div key={b} className="sv-talent-branch">
+                        <b>{TALENT_BRANCH[b]}</b>
+                        {SURV_TALENTS.filter((d) => d.branch === b).map((d) => {
+                          const r = t[d.id] ?? 0;
+                          const can = survTalentCanAdd(t, d.id, lvl);
+                          return (
+                            <button key={d.id} className={`sv-talent ${r ? "has" : ""} ${r >= d.max ? "max" : ""}`} disabled={!can} onClick={() => talentAdd(hero, d.id)} title={`На ранг: ${TALENT_TEXT[d.id]!.per(d.per)}`}>
+                              <span>{TALENT_TEXT[d.id]!.icon}</span>
+                              <em>{TALENT_TEXT[d.id]!.name}</em>
+                              <small>{TALENT_TEXT[d.id]!.per(Math.round(d.per * Math.max(1, r) * 100) / 100)}</small>
+                              <i>
+                                {r}/{d.max}
+                              </i>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                  {survTalentSpent(t) > 0 && (
+                    <button className="sv-link" onClick={() => talentReset(hero)} disabled={(profile?.gold ?? 0) < survTalentResetCost(lvl)}>
+                      ↺ Върни точките (🪙 {survTalentResetCost(lvl)})
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
             <h3>🎨 Скинове</h3>
             <div className="sv-skins">
               {SURV_SKINS.filter((k) => !k.heroes || k.heroes.includes(hero) || owns(hero, k.id)).map((k) => {
@@ -1696,7 +1774,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             <div className="sv-modes sv-kinds">
               <button className={playKind === "normal" ? "on" : ""} onClick={() => setPlayKind("normal")}>
                 ⚔️ Обикновена игра
-                <small>Мисия или безкрайно, с всичко твое.</small>
+                <small>Карта, трудност и проклятия по избор — с всичко твое.</small>
               </button>
               <button className={playKind === "rush" ? "on" : ""} onClick={() => setPlayKind("rush")} disabled={!!myParty}>
                 💀 Само босове
@@ -1963,8 +2041,15 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               return (
                 <div key={pt.id} className={`sv-pet ${on ? "on" : ""} ${own ? "" : "locked"}`}>
                   <img src={petIcon(pt.id)} alt="" />
-                  <b>{t.name}</b>
+                  <b>
+                    {t.name}
+                    {own && <span className="sv-pet-lvl"> · ниво {survPetLevel(profile?.petXp?.[pt.id] ?? 0)}</span>}
+                  </b>
                   <small>{t.desc}</small>
+                  <small className="sv-dim">
+                    Расте с игрите, в които идва (ниво 5 макс.). От ниво 3: {PET_TRICK[pt.id]}
+                    {own && survPetLevel(profile?.petXp?.[pt.id] ?? 0) < 5 ? ` · опит ${profile?.petXp?.[pt.id] ?? 0}/${survPetXpFor(survPetLevel(profile?.petXp?.[pt.id] ?? 0) + 1)}` : ""}
+                  </small>
                   {on ? (
                     <button onClick={() => petAction(null)}>✔ С теб е (остави го)</button>
                   ) : own ? (
@@ -2550,6 +2635,19 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               >
                 <img src={enemyIcon(id)} alt="" />
                 <span>{ENEMIES[id].name}</span>
+                {(() => {
+                  // 📜 how many I've killed, the damage bonus it gives and the next step
+                  const n = profile?.kt?.[id] ?? 0;
+                  const b = survSlayOf(n);
+                  const nx = SURV_SLAY_STEPS.find(([k]) => n < k);
+                  return (
+                    <small className="sv-kt" title={SURV_SLAY_STEPS.map(([k, v]) => `${k} убити → +${Math.round(v * 100)}% щети срещу тях`).join("\n")}>
+                      💀 {n.toLocaleString("bg-BG")}
+                      {b > 0 && <b> · +{Math.round(b * 100)}% щети</b>}
+                      {nx && <span className="sv-dim"> · следващо при {nx[0]}</span>}
+                    </small>
+                  );
+                })()}
                 {ENEMIES[id].boss && <small className="sv-spells">{(BOSS_SPELLS[id] ?? []).map(([, n]) => n).join(" · ")}{BOSS_ULT[id] ? ` · 💀 ${BOSS_ULT[id]!.name}` : ""}</small>}
               </div>
             ))}

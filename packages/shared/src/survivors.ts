@@ -409,6 +409,11 @@ export interface SurvProfileDTO {
   dust?: number;
   /** (2026-12-02+) 🏆 weekly-challenge prizes won (last 5) */
   weekPrizes?: { key: number; place: number; gold: number }[];
+  /** (2026-12-02+) 🌳 XP + talents per hero, 📜 kills per kind of enemy, 🐾 XP per pet */
+  heroXp?: Partial<Record<SurvHeroId, number>>;
+  talents?: Partial<Record<SurvHeroId, Record<string, number>>>;
+  kt?: Record<string, number>;
+  petXp?: Record<string, number>;
 }
 
 export interface SurvTopRow {
@@ -459,6 +464,8 @@ export interface SurvRunDTO {
   /** (2026-12-02+) 📅 the week of a weekly-challenge game, 💀 a boss-rush game */
   weekly?: number;
   rush?: boolean;
+  /** (2026-12-02+) 📜 kills by kind of enemy */
+  kt?: Record<string, number>;
 }
 
 export interface SurvRunResultDTO extends SurvListsDTO {
@@ -485,6 +492,9 @@ export interface SurvMemberDTO {
   username: string;
   avatarUrl: string | null;
   hero: SurvHeroId;
+  /** (2026-12-02+) 📜 bestiary damage bonuses, 🐾 the pet's level */
+  slay?: Record<string, number>;
+  petLvl?: number;
   /** (2026-11-26+) the look they picked (checked against what they own) */
   skin?: SurvSkinId;
   /** their gold-shop upgrades (the host's browser runs the game, so it needs them) */
