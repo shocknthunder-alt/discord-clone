@@ -35,13 +35,18 @@ interface SfuMediaManagerCallbacks {
   onLocalRtt?: (rttMs: number | null) => void;
   /** Something the streamer should know about their share (encoder switched, capture stopped). */
   onScreenNotice?: (text: string) => void;
+  /** Our WebRTC link to the media server died (ICE failed / stayed disconnected): the call needs a re-join. */
+  onMediaLost?: (reason: string) => void;
 }
 
 const STATS_POLL_INTERVAL_MS = 2500;
 
 function request<T>(socket: Socket, event: string, payload: object): Promise<T> {
   return new Promise((resolve, reject) => {
+    // Without a time limit a request sent while the link is down could hang forever (and with it a re-join).
+    const timer = setTimeout(() => reject(new Error(`${event} timed out`)), 15_000);
     socket.emit(event, payload, (res: (T & { error?: string }) | { error: string }) => {
+      clearTimeout(timer);
       if (res && "error" in res && res.error) reject(new Error(res.error));
       else resolve(res as T);
     });
@@ -168,6 +173,8 @@ export class SfuMediaManager {
       this.request("sfu:connect-transport", { transportId: transport.id, dtlsParameters }).then(() => callback()).catch(errback);
     });
 
+    this.watchTransport(transport);
+
     transport.on("produce", ({ kind, rtpParameters, appData }, callback, errback) => {
       this.request<{ id: string }>("sfu:produce", { transportId: transport.id, kind, rtpParameters, appData })
         .then(({ id }) => callback({ id }))
@@ -185,7 +192,86 @@ export class SfuMediaManager {
       this.request("sfu:connect-transport", { transportId: transport.id, dtlsParameters }).then(() => callback()).catch(errback);
     });
 
+    this.watchTransport(transport);
     this.recvTransport = transport;
+  }
+
+  /**
+   * A Wi-Fi switch, a sleeping network card or a router hiccup can kill the WebRTC link while the
+   * signalling socket stays up: you hear nobody, nobody hears you, the ping disappears — and nothing
+   * ever came back by itself. "failed" = dead now; "disconnected" often heals, so give it 6 s.
+   */
+  private lostTimer: ReturnType<typeof setTimeout> | null = null;
+  private watchTransport(transport: MsTypes.Transport) {
+    transport.on("connectionstatechange", (state) => {
+      if (transport !== this.sendTransport && transport !== this.recvTransport) return; // an old one
+      if (state === "connected") {
+        if (this.lostTimer) clearTimeout(this.lostTimer);
+        this.lostTimer = null;
+        return;
+      }
+      if (state === "failed") {
+        if (this.lostTimer) clearTimeout(this.lostTimer);
+        this.lostTimer = null;
+        this.callbacks.onMediaLost?.(`${transport.direction} transport failed`);
+      } else if (state === "disconnected" && !this.lostTimer) {
+        this.lostTimer = setTimeout(() => {
+          this.lostTimer = null;
+          if (transport.closed || (transport !== this.sendTransport && transport !== this.recvTransport)) return;
+          if (transport.connectionState === "disconnected" || transport.connectionState === "failed") {
+            this.callbacks.onMediaLost?.(`${transport.direction} transport disconnected`);
+          }
+        }, 6000);
+      }
+    });
+  }
+
+  /**
+   * Join the same room again from scratch (the media server forgot us after a dropped connection,
+   * or the WebRTC link died): new transports, our mic / camera / screen share sent again with the
+   * SAME tracks, everyone's audio consumed again, watched streams kept.
+   */
+  async rejoin(micTrack: MediaStreamTrack | null): Promise<void> {
+    const roomId = this.roomId;
+    if (!roomId) return;
+    const cam = this.cameraProducer?.track ?? null;
+    const screenVideo = this.screenVideoTrack;
+    const screenAudio = this.screenAudioProducer?.track ?? null;
+    const args = this.screenShareArgs;
+    if (this.lostTimer) clearTimeout(this.lostTimer);
+    this.lostTimer = null;
+    this.stopScreenBitrateAdaptation();
+    this.stopEncoderGuard();
+    if (this.screenAutoRefreshTimer) clearInterval(this.screenAutoRefreshTimer);
+    this.screenAutoRefreshTimer = null;
+    // stopTracks is off on all of them, so closing keeps the captures running.
+    for (const p of [this.cameraProducer, this.screenVideoProducer, this.screenAudioProducer]) p?.close();
+    this.cameraProducer = null;
+    this.screenVideoProducer = null;
+    this.screenAudioProducer = null;
+    // Fresh stream objects, so <audio>/<video> elements surely pick the new tracks up.
+    for (const userId of this.remoteCameraStreams.keys()) this.callbacks.onCameraStream(userId, null);
+    this.remoteCameraStreams.clear();
+    for (const userId of this.remoteScreenStreams.keys()) this.callbacks.onScreenStream(userId, null);
+    this.remoteScreenStreams.clear();
+    this.remoteAudioStreams.clear();
+    this.screenPayloads.clear(); // the join lists every live producer again
+    this.pendingScreens.clear();
+
+    // Same socket (only WebRTC died): the media server still holds our old transports — drop them.
+    // After a reconnect it already forgot us and this is a no-op.
+    this.socket.emit("sfu:leave", { roomId });
+    await this.join(roomId);
+    if (micTrack && micTrack.readyState === "live") await this.produceMic(micTrack);
+    if (cam && cam.readyState === "live") {
+      await this.startCamera(cam).catch((err) => console.warn("[sfu] camera after re-join failed", err));
+    }
+    if (screenVideo && screenVideo.readyState === "live" && args) {
+      const stream = new MediaStream([screenVideo, ...(screenAudio && screenAudio.readyState === "live" ? [screenAudio] : [])]);
+      await this.startScreenShare(stream, args.quality, args.mode, args.simulcast).catch((err) =>
+        console.warn("[sfu] screen share after re-join failed", err),
+      );
+    }
   }
 
   private handleNewProducer = (payload: NewProducerPayload) => {
@@ -380,7 +466,8 @@ export class SfuMediaManager {
       console.error("[sfu] produceMic called with no send transport — mic will not reach anyone");
       return;
     }
-    this.micProducer = await this.sendTransport.produce({ track, appData: { type: "mic" } satisfies ProducerAppData });
+    // stopTracks off: a re-join closes the transport, and the processed mic track must survive it.
+    this.micProducer = await this.sendTransport.produce({ track, stopTracks: false, appData: { type: "mic" } satisfies ProducerAppData });
     console.log(`[sfu] mic producer created: ${this.micProducer.id}`);
   }
 
@@ -427,6 +514,7 @@ export class SfuMediaManager {
     if (audioTrack) {
       this.screenAudioProducer = await this.sendTransport.produce({
         track: audioTrack,
+        stopTracks: false, // stopScreenShare stops it (a re-join must not)
         appData: { type: "screen-audio" } satisfies ProducerAppData,
       });
     }
@@ -880,6 +968,7 @@ export class SfuMediaManager {
     }
     this.cameraProducer = await this.sendTransport.produce({
       track,
+      stopTracks: false, // the camera button stops it (a re-join must not)
       encodings: [
         { scaleResolutionDownBy: 2, maxBitrate: 250_000 },
         { scaleResolutionDownBy: 1, maxBitrate: 1_200_000 },
@@ -899,6 +988,7 @@ export class SfuMediaManager {
   stopScreenShare() {
     this.stopScreenBitrateAdaptation();
     this.stopEncoderGuard();
+    this.screenAudioProducer?.track?.stop(); // stopTracks is off for it too
     for (const producer of [this.screenVideoProducer, this.screenAudioProducer]) {
       if (!producer) continue;
       this.socket.emit("sfu:close-producer", { roomId: this.roomId, producerId: producer.id });
@@ -973,6 +1063,8 @@ export class SfuMediaManager {
   }
 
   leave() {
+    if (this.lostTimer) clearTimeout(this.lostTimer);
+    this.lostTimer = null;
     this.socket.emit("sfu:leave", { roomId: this.roomId });
     this.socket.off("sfu:new-producer", this.handleNewProducer);
     this.socket.off("sfu:producer-closed", this.handleProducerClosed);

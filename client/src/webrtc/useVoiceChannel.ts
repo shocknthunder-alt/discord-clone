@@ -350,6 +350,8 @@ export function watchStream(key: string) {
 /** Streamer side: if the share died on its own (media server restart, dropped connection, the
  *  capture ended) while the app still says "live", stop it properly so the others are told. */
 let shareWatchdog: ReturnType<typeof setInterval> | null = null;
+/** The media link is down and being re-joined: the share is sent again afterwards, don't stop it. */
+let sfuReconnecting = false;
 function stopShareWatchdog() {
   if (shareWatchdog) clearInterval(shareWatchdog);
   shareWatchdog = null;
@@ -360,7 +362,7 @@ function startShareWatchdog(stop: () => void) {
   shareWatchdog = setInterval(() => {
     const st = useVoiceStore.getState();
     if (!st.isScreenSharing || !activeMediaManager) return stopShareWatchdog();
-    if (activeMediaManager.screenShareAlive) {
+    if (activeMediaManager.screenShareAlive || sfuReconnecting) {
       misses = 0;
       return;
     }
@@ -449,7 +451,11 @@ export function useVoiceChannel() {
     activeMicProcessing = startProcessing(localStream);
 
     const mediaSocket = connectMediaSocket(token);
+    // Set once the first SFU join worked; from then on a dropped link is repaired by re-joining.
+    let sfuUp = false;
+    let recoverSfu: (reason: string) => void = () => {};
     const manager = new SfuMediaManager(mediaSocket, {
+      onMediaLost: (reason) => recoverSfu(reason),
       onAudioStream: (userId, stream) => {
         upsertPeerMediaByUserId(userId, { audioStream: stream });
       },
@@ -692,6 +698,7 @@ export function useVoiceChannel() {
         applyMicTransmitState(); // starts silent if push-to-talk mode is active, per the mode
         startMicWatchdog();
         useVoiceStore.getState().setScreenShareNotice(null);
+        sfuUp = true;
         return true;
       } catch (err) {
         console.error("SFU join/produce failed", err);
@@ -713,6 +720,66 @@ export function useVoiceChannel() {
       };
       void run();
     };
+
+    /*
+     * The link to the media server dropped (Wi-Fi blip, a PC busy with a game missing the heartbeat,
+     * a network card asleep) or the WebRTC link itself died. The media server forgets you the moment
+     * its socket drops: the others lose your voice and you theirs, the ping vanishes — and before this
+     * nothing ever re-joined, so the friend sat in a silent call until they left and came back.
+     * Now: re-join as soon as the socket is back (or right away when only WebRTC died), with retries.
+     */
+    let recovering = false;
+    let recoverAgain = false;
+    const lostNotice = tr("Връзката с гласовия сървър прекъсна — свързвам отново…", "Lost the connection to the voice server — reconnecting…");
+    recoverSfu = (reason: string) => {
+      if (activeMediaManager !== manager || !sfuUp) return;
+      if (recovering) {
+        recoverAgain = true;
+        return;
+      }
+      recovering = true;
+      sfuReconnecting = true;
+      console.warn(`[sfu] re-joining the media server (${reason})`);
+      useVoiceStore.getState().setScreenShareNotice(lostNotice);
+      const attempt = async (n: number) => {
+        if (activeMediaManager !== manager) return;
+        if (!mediaSocket.connected) {
+          recovering = false; // the "connect" handler below starts again
+          return;
+        }
+        recoverAgain = false;
+        try {
+          await manager.rejoin(activeMicProcessing?.outputTrack ?? null);
+          if (activeMediaManager !== manager) return;
+          applyMicTransmitState(); // mute / push-to-talk as they were
+          if (useVoiceStore.getState().screenShareNotice === lostNotice) useVoiceStore.getState().setScreenShareNotice(null);
+          console.log("[sfu] re-joined the media server");
+          recovering = false;
+          sfuReconnecting = false;
+          if (recoverAgain) recoverSfu("lost again while re-joining");
+        } catch (err) {
+          console.error("[sfu] re-join failed", err);
+          if (n >= 12) {
+            recovering = false;
+            sfuReconnecting = false;
+            useVoiceStore
+              .getState()
+              .setScreenShareNotice(tr("Не успях да се свържа отново с гласовия сървър — излез и влез пак в канала.", "Couldn't reconnect to the voice server — leave and rejoin the channel."));
+            return;
+          }
+          setTimeout(() => void attempt(n + 1), Math.min(2000 * (n + 1), 10_000));
+        }
+      };
+      void attempt(0);
+    };
+    mediaSocket.on("disconnect", (why) => {
+      if (activeMediaManager !== manager || !sfuUp || why === "io client disconnect") return;
+      console.warn(`[sfu] media socket disconnected (${why})`);
+      sfuReconnecting = true;
+      useVoiceStore.getState().setLocalRtt(null);
+      useVoiceStore.getState().setScreenShareNotice(lostNotice);
+    });
+    mediaSocket.on("connect", () => recoverSfu("media socket reconnected"));
 
     if (!mediaSocketConnected) {
       console.error("SFU media socket did not connect within 8s — retrying in the background");
@@ -753,6 +820,7 @@ export function useVoiceChannel() {
     };
     safely(stopMicWatchdog);
     safely(stopShareWatchdog);
+    sfuReconnecting = false;
     safely(() => activeMediaManager?.leave());
     activeMediaManager = null;
     safely(() => activeMicProcessing?.destroy());

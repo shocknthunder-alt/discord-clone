@@ -546,6 +546,13 @@ Owner pronouns unknown: use they/them.
   occupants on share start/stop (channel-list badge for people outside the voice room).
 - Socket rooms (`server:`, `channel:`, `dm:`, voice) are per connection: anything that joins a room must join again on
   `socket.on("connect")` (reconnects after Wi-Fi drops / Render restarts / sleep). Missing this froze voice lists and chat (fixed 2026-11-23, e2e 13-reconnect).
+- SFU link drops (fixed 2026-12-02, e2e 20-sfu-reconnect): the media server forgets a peer the moment its socket
+  drops, and the client never re-joined → a friend periodically heard nobody, nobody heard them, ping gone. Now
+  `useVoiceChannel` `recoverSfu` re-joins on media-socket "connect" and on `onMediaLost` (transport ICE "failed", or
+  "disconnected" > 6 s) via `SfuMediaManager.rejoin(micTrack)` (sfu:leave + join + mic/camera/screen re-produced with
+  the SAME tracks — mic/camera/screen-audio producers use `stopTracks: false`, so their owners stop them; watched
+  streams kept); `sfuReconnecting` keeps the share watchdog from stopping a share meanwhile. Media socket `auth` is a
+  callback (fresh token on every reconnect); requests time out after 15 s.
 - Screen-share bitrate ceilings (SfuMediaManager): Light 7 / Standard 14 / High 40 Mbps (Sharp a bit more);
   too-low ceilings = "smears when moving". Viewers get `jitterBufferTarget = 120` ms on screen consumers.
   Settings → Stream → Кодиране: GPU (H.264 High) / CPU (Baseline OpenH264 or VP8) + auto "refresh encoder"

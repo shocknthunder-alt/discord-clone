@@ -232,6 +232,7 @@ export function startMicProcessing(rawStream: MediaStream, options: MicProcessin
       highpass.disconnect();
       gateNode?.disconnect();
       aiNode?.disconnect();
+      outputTrack?.stop(); // the SFU producer no longer stops it (stopTracks: false)
       void audioContext.close();
     },
   };
