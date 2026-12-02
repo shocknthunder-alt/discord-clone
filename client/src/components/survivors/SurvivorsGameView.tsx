@@ -3043,7 +3043,7 @@ ${HEROES[me_.hero].skill.desc}`}>
           </button>
         </div>
       )}
-      <div className="sv-row center">
+      <div className="sv-row center sv-over-actions">
         {mode === "solo" && (
           <button className="sv-big" onClick={startSolo}>
             🔄 Пак{missionSel ? ` (трудност ${diffNow})` : ""}

@@ -96,16 +96,16 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     name: "Кобилица",
     desc: "Големи кобилици се въртят в широк кръг около теб и помитат всичко наоколо.",
     // (2026-12-02, owner: the orbiting ones were weak) wider circle, bigger, harder, out more of the time
-    base: { dmg: 22, cd: 3.2, amount: 2, area: 1, speed: 3.2, pierce: 999, dur: 4 },
-    ups: [{ amount: 1 }, { area: 0.25 }, { dmg: 12 }, { amount: 1 }, { dur: 1.5 }, { speed: 0.3, dmg: 8 }, { dmg: 16 }],
+    base: { dmg: 18, cd: 3.2, amount: 2, area: 1, speed: 3.2, pierce: 999, dur: 4 },
+    ups: [{ amount: 1 }, { area: 0.25 }, { dmg: 10 }, { amount: 1 }, { dur: 1.5 }, { speed: 0.3, dmg: 7 }, { dmg: 13 }],
     evo: { passive: "kozhuh", name: "Хоро от кобилици", desc: "Не спират да се въртят и са двойно повече." },
   },
   gaida: {
     id: "gaida",
     name: "Гайда",
     desc: "Звукова вълна от теб навън: удря и отблъсква.",
-    base: { dmg: 15, cd: 2.4, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0.45 },
-    ups: [{ area: 0.2 }, { dmg: 7 }, { cd: 0.3 }, { area: 0.2 }, { dmg: 9 }, { cd: 0.3 }, { dmg: 12 }],
+    base: { dmg: 13, cd: 2.4, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0.45 },
+    ups: [{ area: 0.2 }, { dmg: 6 }, { cd: 0.3 }, { area: 0.2 }, { dmg: 8 }, { cd: 0.3 }, { dmg: 10 }],
     evo: { passive: "kiselo", name: "Каба гайда", desc: "Огромни вълни, които и забавят враговете." },
   },
   banitsa: {
@@ -120,8 +120,8 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: "chesan",
     name: "Чесън",
     desc: "Вампирите го мразят: широк облак около теб вреди на всеки, който влезе в него.",
-    base: { dmg: 20, cd: 0.5, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0 },
-    ups: [{ area: 0.2 }, { dmg: 9 }, { cd: 0.07 }, { area: 0.2 }, { dmg: 11 }, { cd: 0.07 }, { area: 0.25, dmg: 8 }],
+    base: { dmg: 17, cd: 0.5, amount: 1, area: 1, speed: 0, pierce: 999, dur: 0 },
+    ups: [{ area: 0.2 }, { dmg: 8 }, { cd: 0.07 }, { area: 0.2 }, { dmg: 9 }, { cd: 0.07 }, { area: 0.25, dmg: 7 }],
     evo: { passive: "boza", name: "Венец от чесън", desc: "По-голям и те лекува, докато има врагове в него." },
   },
   rakia: {

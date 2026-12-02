@@ -1179,7 +1179,8 @@ export class World {
     this.spawnAcc = 0;
     this.task = null;
     if (isBossWave(w)) {
-      const count = w >= 25 ? 2 : 1;
+      // (2026-12-02, owner) difficulty 8+: always two bosses at once
+      const count = w >= 25 || this.diff >= 8 ? 2 : 1;
       for (let k = 0; k < count; k++) {
         const type = this.nextBossType();
         const [x, y] = this.spawnPoint(undefined, 600);

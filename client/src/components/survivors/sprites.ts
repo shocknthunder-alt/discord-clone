@@ -2174,11 +2174,51 @@ const ENEMY_DRAW0: Record<Exclude<EnemyId, "altar" | "velikan" | "gorskicar" | "
       poly(c, [-26, 6, 26, 6, 22, 48, 4, 48, 0, 40, -4, 48, -22, 48], "#2f3a5a", OUT, 2);
       poly(c, [-26, 6, -4, 6, -6, 48, -22, 48], "rgba(0,0,0,0.18)");
       // ...and the giant ones in them
-      for (const x of [-11, 11]) {
-        ell(c, x, 30, 13, 12.5, "#3a4870", OUT, 2);
-        ell(c, x + 3, 25, 5, 4, "rgba(255,255,255,0.18)");
+      // (2026-12-02, owner: "like huge testicles, not just balls") a heavy pouch hanging out under the trousers between
+      // his boots: a narrow neck, two big lobes (one hangs lower), a crease between them, wrinkles, swaying as he walks
+      {
+        const sw = f * 2;
+        const L = { x: -11 + sw, y: 47, rx: 12.5, ry: 13.5 };
+        const Rl = { x: 11 + sw, y: 51, rx: 12, ry: 13 };
+        const shape = (outline: boolean) => {
+          const st = outline ? OUT : undefined;
+          const lw = outline ? 4.5 : undefined;
+          poly(c, [-8, 22, 8, 22, 15 + sw, 40, -15 + sw, 40], "#c59a78", st, lw);
+          ell(c, L.x, L.y, L.rx, L.ry, "#c59a78", st, lw);
+          ell(c, Rl.x, Rl.y, Rl.rx, Rl.ry, "#c59a78", st, lw);
+        };
+        shape(true);
+        shape(false);
+        // the trouser crotch it hangs from
+        poly(c, [-12, 18, 12, 18, 8, 28, -8, 28], "#2f3a5a", OUT, 1.6);
+        // shading: darker under each lobe, light on top
+        for (const o of [L, Rl]) {
+          ell(c, o.x, o.y + o.ry * 0.45, o.rx * 0.85, o.ry * 0.45, "rgba(90,40,30,0.25)");
+          ell(c, o.x - o.rx * 0.3, o.y - o.ry * 0.4, o.rx * 0.35, o.ry * 0.25, "rgba(255,235,215,0.45)");
+        }
+        // the crease between them
+        c.beginPath();
+        c.moveTo(sw * 0.4, 30);
+        c.bezierCurveTo(-1 + sw * 0.6, 40, 2 + sw, 50, 1 + sw, 62);
+        c.strokeStyle = "rgba(80,35,25,0.8)";
+        c.lineWidth = 1.8;
+        c.stroke();
+        // wrinkles across the skin
+        c.strokeStyle = "rgba(110,55,40,0.55)";
+        c.lineWidth = 1.1;
+        for (const o of [L, Rl])
+          for (let k = -1; k <= 1; k++) {
+            c.beginPath();
+            const y = o.y + k * 5.5;
+            c.moveTo(o.x - o.rx * 0.65, y - 1);
+            c.quadraticCurveTo(o.x - o.rx * 0.2, y + 2.5, o.x, y);
+            c.quadraticCurveTo(o.x + o.rx * 0.25, y - 2.5, o.x + o.rx * 0.6, y + 1);
+            c.stroke();
+          }
+        // a few hairs
+        for (const [x, y, a] of [[-18, 40, -2.4], [17, 44, -0.6], [-6, 58, 2], [20, 56, 0.4], [-20, 52, 3]] as [number, number, number][])
+          line(c, [x + sw, y, x + sw + Math.cos(a) * 4, y + Math.sin(a) * 4], "rgba(40,25,15,0.7)", 0.9);
       }
-      line(c, [0, 20, 0, 40], "rgba(15,20,35,0.7)", 1.5);
       // vest over a white shirt, broad shoulders
       poly(c, [-34, -26, 34, -26, 28, 8, -28, 8], "#f2ede0", OUT, 2);
       poly(c, [-34, -26, -10, -26, -12, 8, -28, 8], "#7a1f1a", OUT, 1.5);

@@ -437,6 +437,9 @@ Owner pronouns unknown: use they/them.
   hard, ranged multi-hit (кавал 7, кошер 7, мартеница 7, Тесла 12, пищов 13, тебешир 11, цървул 10) less; `RANGE_TEXT` on cards.
   Texts: ⚡ "оръжията стрелят по-често" = weapon cooldown only, 🔮 "умението (Q/E)" = hero skill; `weaponUpText` shows before → after.
   Kept game input bug: `synced` WeakMap lines the world's lastDash/lastSkill up with the view's counters (e2e 16).
+  2026-12-02 later: difficulty 8+ = always 2 bosses per boss wave (`count` in startWave); orbit melee a bit weaker (кобилица 18,
+  чесън 17, гайда 13, smaller dmg ups); Крали Марко = a skin-coloured pouch hanging under the потури (two lobes, crease, wrinkles);
+  end screen `.sv-over` scrolls (`safe center`) with sticky `.sv-over-actions` (full screen at 2K cut the buttons).
   🪙 GOLD SINKS for long-time players (2026-12-02): ⭐ Слава = extra `SURV_META` keys gMight/gHealth/gHaste/gLuck/gWisdom/gGreed
   (`after` = the base upgrade that must be maxed, `survMetaOpen`; 20–30 levels, cost base × (lvl+1); engine statsOf +2% dmg /
   +3% hp / +1% cd / +3% luck / +2% xp, gold via `survGreedOf` = greed + gGreed·0.4; ride in co-op `meta` like the others; refund
