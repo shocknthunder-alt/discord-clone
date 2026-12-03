@@ -1477,7 +1477,7 @@ export function heroSprite(hero: SurvHeroId, frame: number, v: number, flip: boo
 
 /* ───────────── enemies ───────────── */
 
-const ENEMY_DRAW0: Record<Exclude<EnemyId, "altar" | "velikan" | "gorskicar" | "blatnamaika" | "ledenvelikan">, { w: number; h: number; draw: Draw }> = {
+const ENEMY_DRAW0: Record<Exclude<EnemyId, "altar" | "velikan" | "gorskicar" | "blatnamaika" | "ledenvelikan" | "ognenzmey" | "peshtenkral" | "morskicar">, { w: number; h: number; draw: Draw }> = {
   rat: {
     w: 34,
     h: 24,
@@ -2461,6 +2461,10 @@ const ENEMY_DRAW: Record<EnemyId, { w: number; h: number; draw: Draw }> = {
   gorskicar: ENEMY_DRAW0.bearking,
   blatnamaika: ENEMY_DRAW0.swampking,
   ledenvelikan: ENEMY_DRAW0.ghostking,
+  // (2026-12-03) the season 2 giants borrow pictures (drawn bigger by their radius)
+  ognenzmey: ENEMY_DRAW0.zmey,
+  peshtenkral: ENEMY_DRAW0.torbalan,
+  morskicar: ENEMY_DRAW0.hala,
 };
 
 export function enemySize(type: EnemyId) {
@@ -3156,6 +3160,168 @@ export function shrineSprite() {
 export function decorSprite(kind: number) {
   return get(`d:${kind}`, 90, 100, (c) => {
     switch (kind) {
+      /* ── 🔥 Странджа (2026-12-03) ── */
+      case 10: // an old oak: thick trunk, a wide dark crown, acorns
+        ell(c, 0, 34, 26, 6, "rgba(0,0,0,0.25)");
+        poly(c, [-8, 34, -6, 2, -14, -6, -4, -2, 0, -10, 4, -2, 14, -6, 6, 2, 8, 34], "#4a3220", OUT, 1.6);
+        line(c, [-2, 30, -1, 8], "rgba(255,220,180,0.15)", 1.5);
+        ell(c, -14, -16, 20, 15, "#2a4220", OUT, 1.8);
+        ell(c, 14, -18, 20, 15, "#2a4220", OUT, 1.8);
+        ell(c, 0, -30, 22, 16, "#2f4a24", OUT, 1.8);
+        ell(c, -8, -32, 10, 6, "#3e5e2e");
+        ell(c, 12, -22, 9, 6, "#3e5e2e");
+        for (const [x, y] of [[-16, -10], [8, -12], [18, -26], [-4, -24]] as [number, number][]) ell(c, x, y, 2, 2.6, "#a87a3a", OUT, 0.6);
+        break;
+      case 11: { // a nestinar ember pit: stones round glowing coals
+        const g = c.createRadialGradient(0, 8, 2, 0, 8, 34);
+        g.addColorStop(0, "rgba(255,170,60,0.55)");
+        g.addColorStop(1, "rgba(255,120,30,0)");
+        c.fillStyle = g;
+        c.fillRect(-40, -26, 80, 70);
+        ell(c, 0, 10, 24, 10, "#2a1a12", OUT, 1.4);
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2;
+          ell(c, Math.cos(a) * 9 * (0.4 + (i % 3) * 0.3), 10 + Math.sin(a) * 4 * (0.4 + (i % 3) * 0.3), 3.2, 2.2, i % 2 ? "#ff8a2a" : "#ffcc4a");
+        }
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2;
+          ell(c, Math.cos(a) * 26, 10 + Math.sin(a) * 11, 5, 3.6, "#6a6460", OUT, 1);
+        }
+        break;
+      }
+      case 12: // a Thracian stone with a carved sun
+        ell(c, 0, 26, 18, 5, "rgba(0,0,0,0.25)");
+        poly(c, [-14, 26, -16, -6, -8, -24, 6, -26, 14, -8, 15, 26], "#7a746a", OUT, 1.6);
+        poly(c, [-8, -24, 6, -26, 4, -10, -10, -6], "#948e82");
+        c.beginPath();
+        c.arc(0, 0, 7, 0, Math.PI * 2);
+        c.strokeStyle = "#c8902a";
+        c.lineWidth = 1.6;
+        c.stroke();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          line(c, [Math.cos(a) * 9, Math.sin(a) * 9, Math.cos(a) * 13, Math.sin(a) * 13], "#c8902a", 1.4);
+        }
+        ell(c, -10, 18, 6, 3, "#3e5e2e");
+        break;
+      case 13: // ferns and ivy
+        for (const [x, a, s] of [[-12, -0.5, 1], [0, 0, 1.2], [12, 0.5, 1], [-4, -0.2, 0.8]] as [number, number, number][]) {
+          c.save();
+          c.translate(x, 18);
+          c.rotate(a);
+          line(c, [0, 0, 0, -26 * s], "#2e5a24", 1.6);
+          for (let k = 1; k <= 6; k++) {
+            const y = -k * 4 * s;
+            poly(c, [0, y, -7 * s, y - 2 * s, -2 * s, y + 1.5 * s], "#3c7030");
+            poly(c, [0, y, 7 * s, y - 2 * s, 2 * s, y + 1.5 * s], "#3c7030");
+          }
+          c.restore();
+        }
+        break;
+      /* ── 🕯️ Родопските пещери ── */
+      case 20: // stalagmites
+        ell(c, 0, 28, 26, 6, "rgba(0,0,0,0.3)");
+        for (const [x, h, w] of [[-12, 34, 9], [4, 50, 11], [16, 26, 7]] as [number, number, number][]) {
+          poly(c, [x - w, 28, x - w * 0.3, 28 - h, x + w * 0.2, 28 - h + 2, x + w, 28], "#5a5664", OUT, 1.4);
+          line(c, [x - w * 0.4, 24, x - w * 0.15, 30 - h], "rgba(255,255,255,0.18)", 1.6);
+          for (let y = 22; y > 30 - h; y -= 8) line(c, [x - w * 0.6 * ((y - 28 + h) / h), y, x + w * 0.6 * ((y - 28 + h) / h), y + 1], "rgba(30,26,36,0.4)", 1);
+        }
+        break;
+      case 21: { // glowing crystals
+        const g = c.createRadialGradient(0, 4, 2, 0, 4, 36);
+        g.addColorStop(0, "rgba(140,180,255,0.45)");
+        g.addColorStop(1, "rgba(140,180,255,0)");
+        c.fillStyle = g;
+        c.fillRect(-40, -34, 80, 70);
+        ell(c, 0, 22, 18, 5, "#2a2730", OUT, 1);
+        for (const [x, h, a, col] of [[-8, 30, -0.35, "#7ab0ff"], [2, 40, 0.05, "#a8d0ff"], [11, 26, 0.4, "#b48aff"], [-15, 18, -0.6, "#9ad0ff"]] as [number, number, number, string][]) {
+          c.save();
+          c.translate(x, 22);
+          c.rotate(a);
+          poly(c, [-4, 0, -4, -h * 0.75, 0, -h, 4, -h * 0.75, 4, 0], col, "#2a2a50", 1.2);
+          poly(c, [-4, 0, -4, -h * 0.75, 0, -h, 0, 0], "rgba(255,255,255,0.3)");
+          c.restore();
+        }
+        break;
+      }
+      case 22: // cave mushrooms that glow
+        for (const [x, y, s, col] of [[-12, 18, 1, "#6affc8"], [4, 22, 1.3, "#8af0ff"], [16, 16, 0.8, "#c8a0ff"], [-2, 10, 0.7, "#6affc8"]] as [number, number, number, string][]) {
+          c.globalAlpha = 0.35;
+          ell(c, x, y - 8 * s, 14 * s, 10 * s, col);
+          c.globalAlpha = 1;
+          rr(c, x - 2 * s, y - 8 * s, 4 * s, 9 * s, 2, "#d8d0c0", OUT, 0.8);
+          ell(c, x, y - 9 * s, 9 * s, 5 * s, col, OUT, 1);
+          ell(c, x - 3 * s, y - 11 * s, 2 * s, 1.2 * s, "rgba(255,255,255,0.7)");
+        }
+        break;
+      case 23: // rubble
+        poly(c, [-22, 18, -18, 4, -6, 0, 0, 12, -8, 20], "#55525e", OUT, 1.3);
+        poly(c, [2, 20, 6, 2, 18, -2, 24, 14, 16, 22], "#62606c", OUT, 1.3);
+        poly(c, [-6, 0, -2, -10, 8, -8, 6, 2], "#6c6a76", OUT, 1.2);
+        ell(c, -14, 22, 4, 2.4, "#45424e", OUT, 0.8);
+        break;
+      /* ── 🌊 Черноморието ── */
+      case 30: // a shipwreck: broken ribs, planks, a rope
+        ell(c, 0, 24, 34, 7, "rgba(0,0,0,0.25)");
+        for (const x of [-22, -10, 2, 14]) {
+          c.beginPath();
+          c.moveTo(x, 24);
+          c.quadraticCurveTo(x - 4, -2, x + 4, -18 + Math.abs(x) * 0.3);
+          c.strokeStyle = "#3a2616";
+          c.lineWidth = 5;
+          c.stroke();
+          c.strokeStyle = "#6a4a2a";
+          c.lineWidth = 3;
+          c.stroke();
+        }
+        rr(c, -30, 14, 50, 7, 2, "#7a5a36", OUT, 1.3);
+        rr(c, -8, 6, 34, 6, 2, "#6a4a2c", OUT, 1.2);
+        c.beginPath();
+        c.moveTo(18, 10);
+        c.bezierCurveTo(30, 16, 24, 26, 34, 24);
+        c.strokeStyle = "#c8b48a";
+        c.lineWidth = 1.8;
+        c.stroke();
+        break;
+      case 31: // shells and a starfish
+        poly(c, [-6, 6, -2, 2, 2, -4, 4, 2, 9, 4, 4, 7, 5, 13, 0, 9, -5, 13, -3, 7], "#e86a4a", "#8a3a2a", 1);
+        for (const [x, y, col] of [[-16, 12, "#f4e8d8"], [14, 14, "#f0d0c0"], [6, -6, "#e8e0f0"]] as [number, number, string][]) {
+          ell(c, x, y, 5, 4, col, "#8a7a6a", 0.8);
+          for (let k = -2; k <= 2; k++) line(c, [x, y + 3, x + k * 2, y - 3], "rgba(120,100,80,0.5)", 0.6);
+        }
+        break;
+      case 32: // a sea rock with seaweed
+        ell(c, 0, 22, 26, 6, "rgba(0,0,0,0.25)");
+        poly(c, [-22, 22, -18, 0, -6, -12, 10, -10, 22, 4, 24, 22], "#5a5e62", OUT, 1.5);
+        poly(c, [-6, -12, 10, -10, 6, 0, -10, 2], "#70767a");
+        for (const x of [-16, -8, 14, 20]) {
+          c.beginPath();
+          c.moveTo(x, 22);
+          c.quadraticCurveTo(x + 4, 12, x - 2, 4);
+          c.strokeStyle = "#3a6a3a";
+          c.lineWidth = 2.2;
+          c.stroke();
+        }
+        ell(c, 4, -4, 3, 2, "rgba(255,255,255,0.6)");
+        break;
+      case 33: // an old anchor half in the sand
+        ell(c, 0, 20, 24, 5, "rgba(120,100,70,0.35)");
+        line(c, [0, -22, 0, 16], "#4a4e54", 4.5);
+        line(c, [-10, -12, 10, -12], "#4a4e54", 4);
+        c.beginPath();
+        c.arc(0, -26, 5, 0, Math.PI * 2);
+        c.strokeStyle = "#4a4e54";
+        c.lineWidth = 3;
+        c.stroke();
+        c.beginPath();
+        c.arc(0, 4, 16, 0.15 * Math.PI, 0.85 * Math.PI);
+        c.strokeStyle = "#4a4e54";
+        c.lineWidth = 4.5;
+        c.stroke();
+        poly(c, [-17, 4, -13, 12, -19, 12], "#4a4e54");
+        poly(c, [17, 4, 13, 12, 19, 12], "#4a4e54");
+        line(c, [-4, -18, -2, 10], "rgba(200,120,70,0.5)", 1.4);
+        break;
       case 0: // an old pear tree
         rr(c, -5, 4, 10, 30, 3, "#5a3d26", OUT);
         ell(c, 0, -14, 30, 24, "#2f5a2a", OUT, 2);
@@ -3348,6 +3514,68 @@ function otherGround(map: SurvMapId): HTMLCanvasElement {
       });
     }
   }
+  if (map === "strandzha") {
+    // grey ash and glowing embers between the leaves
+    for (let i = 0; i < 12; i++) {
+      const x = rnd() * N;
+      const y = rnd() * N;
+      const r = 14 + rnd() * 26;
+      wrap(() => ell(c, x, y, r, r * 0.6, "rgba(120,110,100,0.25)"));
+    }
+    for (let i = 0; i < 60; i++) {
+      const x = rnd() * N;
+      const y = rnd() * N;
+      wrap(() => {
+        ell(c, x, y, 3, 3, "rgba(255,140,40,0.25)");
+        ell(c, x, y, 1.2, 1.2, rnd() < 0.5 ? "#ff9a3a" : "#ffd25a");
+      });
+    }
+  }
+  if (map === "rodopi") {
+    // cracks in the cave floor + tiny glowing crystal shards
+    for (let i = 0; i < 24; i++) {
+      let x = rnd() * N;
+      let y = rnd() * N;
+      const pts = [x, y];
+      for (let k = 0; k < 5; k++) {
+        x += (rnd() - 0.5) * 40;
+        y += (rnd() - 0.5) * 40;
+        pts.push(x, y);
+      }
+      wrap(() => line(c, pts, "rgba(20,18,26,0.6)", 1.2));
+    }
+    for (let i = 0; i < 40; i++) {
+      const x = rnd() * N;
+      const y = rnd() * N;
+      const col = rnd() < 0.5 ? "#7ab0ff" : "#b48aff";
+      wrap(() => {
+        ell(c, x, y, 4, 4, "rgba(140,170,255,0.18)");
+        poly(c, [x - 1.5, y + 1.5, x, y - 3, x + 1.5, y + 1.5], col);
+      });
+    }
+  }
+  if (map === "more") {
+    // wet sand, ripples, foam
+    for (let i = 0; i < 10; i++) {
+      const x = rnd() * N;
+      const y = rnd() * N;
+      const rx = 30 + rnd() * 50;
+      wrap(() => ell(c, x, y, rx, rx * 0.35, "rgba(120,100,70,0.22)"));
+    }
+    for (let i = 0; i < 70; i++) {
+      const x = rnd() * N;
+      const y = rnd() * N;
+      const w = 10 + rnd() * 16;
+      wrap(() => {
+        c.beginPath();
+        c.moveTo(x - w, y);
+        c.quadraticCurveTo(x, y - 3, x + w, y);
+        c.strokeStyle = "rgba(255,250,235,0.35)";
+        c.lineWidth = 1;
+        c.stroke();
+      });
+    }
+  }
   if (map === "planina") {
     // stones peeking out of the snow
     for (let i = 0; i < 26; i++) {
@@ -3362,7 +3590,7 @@ function otherGround(map: SurvMapId): HTMLCanvasElement {
     }
   }
   // blades / twigs / snow grain
-  const blades = map === "planina" ? 500 : 1300;
+  const blades = map === "planina" ? 500 : map === "rodopi" ? 250 : map === "more" ? 160 : 1300;
   for (let i = 0; i < blades; i++) {
     const x = rnd() * N;
     const y = rnd() * N;

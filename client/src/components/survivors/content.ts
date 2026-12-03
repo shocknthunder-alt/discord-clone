@@ -473,7 +473,10 @@ export type EnemyId =
   | "velikan"
   | "gorskicar"
   | "blatnamaika"
-  | "ledenvelikan";
+  | "ledenvelikan"
+  | "ognenzmey"
+  | "peshtenkral"
+  | "morskicar";
 
 export interface EnemyDef {
   id: EnemyId;
@@ -538,6 +541,10 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   // 🧹🎒 (2026-12-02) two more bosses, appended LAST (network indexes)
   babakriva: { id: "babakriva", name: "Баба Кукуруз", hp: 3400, speed: 56, dmg: 24, r: 40, xp: 120, from: 999, boss: true, ranged: true },
   torbalan: { id: "torbalan", name: "Торбалан", hp: 5800, speed: 64, dmg: 30, r: 46, xp: 170, from: 999, boss: true },
+  // 🗺️ (2026-12-03, season 2) the giants of the three new maps, appended LAST (network indexes)
+  ognenzmey: { id: "ognenzmey", name: "Огненият змей", hp: 18500, speed: 56, dmg: 35, r: 58, xp: 320, from: 999, boss: true, ranged: true },
+  peshtenkral: { id: "peshtenkral", name: "Пещерният трол", hp: 23500, speed: 48, dmg: 38, r: 58, xp: 380, from: 999, boss: true, ranged: true },
+  morskicar: { id: "morskicar", name: "Морската хала", hp: 29000, speed: 56, dmg: 38, r: 58, xp: 420, from: 999, boss: true, ranged: true },
 };
 
 export const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
@@ -636,6 +643,9 @@ export const BOSS_ULT: Partial<Record<EnemyId, { k: BossUltKind; name: string }>
   bearking: { k: "rockfall", name: "🐻 Лавина" },
   babakriva: { k: "rockfall", name: "🫙 Цялата зимнина от тавана" },
   torbalan: { k: "dark", name: "🌑 Нощта на Торбалана" },
+  ognenzmey: { k: "bullethell", name: "🔥 Огнен дъжд" },
+  peshtenkral: { k: "dark", name: "🕯️ Мракът на пещерата" },
+  morskicar: { k: "safe", name: "🌊 Приливът" },
   mimic: { k: "decoy", name: "📦 Кой е истинският?" },
   velikan: { k: "rockfall", name: "⛰️ Свлачище" },
   gorskicar: { k: "stampede", name: "🦌 Горският бяг" },
@@ -665,6 +675,9 @@ export const BOSS_SUMMON: Partial<Record<EnemyId, EnemyId>> = {
   blatnamaika: "blatnik",
   babakriva: "raven",
   torbalan: "rat",
+  ognenzmey: "firespirit",
+  peshtenkral: "spider",
+  morskicar: "blatnik",
 };
 export const BOSS_CLONE: Partial<Record<EnemyId, EnemyId>> = {
   mora: "witch",
@@ -890,10 +903,13 @@ export const BOSS_SPELLS: Partial<Record<EnemyId, [BossMove, string][]>> = {
   babakriva: [["broom", "🧹 На метлата!"], ["jars", "🫙 Буркани с туршия"], ["hoe", "⛏️ Мотиката"], ["root", "🧶 Плетката"], ["summon", "🐦‍⬛ Гарваните на бабата"]],
   torbalan: [["sack", "🎒 В чувала!"], ["hops", "🦶 Тролски скокове"], ["meteors", "🎒 Изсипва чувала"], ["pull", "👃 Надушва непослушните"], ["quake", "👣 Тропот на трола"]],
   ledenvelikan: [["firering", "❄️ Леден обръч"], ["meteors", "🧊 Ледени късове"], ["wall", "🌨️ Виелица"], ["root", "🧊 Замръзване"], ["quake", "🧊 Ледена лавина"]],
+  ognenzmey: [["firering", "🔥 Огнен обръч"], ["meteors", "☄️ Горящи камъни"], ["dash3", "🐉 Огнен устрем"], ["summon", "🔥 Децата на огъня"], ["barrage", "🔥 Огнени кълба"]],
+  peshtenkral: [["quake", "🪨 Срутване"], ["meteors", "🦇 Сталактити"], ["pull", "🌀 Подземен вихър"], ["root", "🕸️ Паяжини"], ["leap", "🪨 Скок от скалата"]],
+  morskicar: [["spiral", "🌀 Водовъртеж"], ["wall", "🌊 Вълна"], ["pull", "🌊 Отлив"], ["blink", "💨 Морски вятър"], ["trail", "🫧 Морска пяна"]],
 };
 
 /** the final giants of the missions (one per map) */
-export const FINAL_BOSSES: EnemyId[] = ["velikan", "gorskicar", "blatnamaika", "ledenvelikan"];
+export const FINAL_BOSSES: EnemyId[] = ["velikan", "gorskicar", "blatnamaika", "ledenvelikan", "ognenzmey", "peshtenkral", "morskicar"];
 
 /* ───────────── 🗺️ maps (2026-11-27) ───────────── */
 
@@ -914,7 +930,7 @@ export interface MapDef {
   /** 3D light: sun colour + strength, sky / ground fill */
   light: { sun: number; sunI: number; sky: number; earth: number; skyI: number; clear: number };
   /** which scenery (3D) */
-  props: "meadow" | "deadwood" | "swamp" | "mountain";
+  props: "meadow" | "deadwood" | "swamp" | "mountain" | "oakwood" | "caves" | "coast";
 }
 export const MAPS: Record<SurvMapId, MapDef> = {
   polyana: {
@@ -968,6 +984,46 @@ export const MAPS: Record<SurvMapId, MapDef> = {
     ground: { base: "#c8d2dc", dark: "#aab6c4", light: "#e4ecf4", specks: ["#ffffff", "#9aa8b8", "#7a8a9a", "#dfe8ff"] },
     light: { sun: 0xf4f8ff, sunI: 2.2, sky: 0xdce8ff, earth: 0x8a96a8, skyI: 1.3, clear: 0xa8b4c2 },
     props: "mountain",
+  },
+  // 🗺️ (2026-12-03) season 2
+  strandzha: {
+    id: "strandzha",
+    name: "Странджа",
+    icon: "🔥",
+    desc: "Вековни дъбове, жарава и нестинарски огньове. Огнените духове танцуват тук.",
+    final: "ognenzmey",
+    hpMul: 1.1,
+    dmgMul: 1.05,
+    favour: ["firespirit", "wolf", "kuker", "bat"],
+    ground: { base: "#3a3424", dark: "#2c271b", light: "#4c4630", specks: ["#ff8a3a", "#ffcc5a", "#6a5a3a", "#c84a1a"] },
+    light: { sun: 0xffb478, sunI: 1.7, sky: 0xffc8a0, earth: 0x3a3020, skyI: 1.05, clear: 0x241c14 },
+    props: "oakwood",
+  },
+  rodopi: {
+    id: "rodopi",
+    name: "Родопските пещери",
+    icon: "🕯️",
+    desc: "Тъмни пещери, светещи кристали, прилепи и паяци. Чува се само капеща вода.",
+    final: "peshtenkral",
+    hpMul: 1.32,
+    dmgMul: 1.15,
+    favour: ["bat", "spider", "skeleton", "ghost", "vampire"],
+    ground: { base: "#38343e", dark: "#28252e", light: "#4a4654", specks: ["#7ab0ff", "#b48aff", "#5a5a6a", "#9ad0ff"] },
+    light: { sun: 0xa8b8ff, sunI: 1.15, sky: 0x8a80c0, earth: 0x2a2630, skyI: 0.95, clear: 0x16141c },
+    props: "caves",
+  },
+  more: {
+    id: "more",
+    name: "Черноморието",
+    icon: "🌊",
+    desc: "Нощен бряг, корабни останки и пяна. От морето излизат удавници.",
+    final: "morskicar",
+    hpMul: 1.6,
+    dmgMul: 1.25,
+    favour: ["blatnik", "zombie", "raven", "ghost"],
+    ground: { base: "#c4b088", dark: "#a8946c", light: "#ddcca4", specks: ["#ffffff", "#e8a0a0", "#7a6a50", "#a0c0d0"] },
+    light: { sun: 0xfff4e0, sunI: 2.2, sky: 0xbfe0ff, earth: 0xb8a070, skyI: 1.3, clear: 0x6a8aa0 },
+    props: "coast",
   },
 };
 /** 🎯 a mission: break the sanctuaries, call the giant before this many seconds (or it comes by itself) */

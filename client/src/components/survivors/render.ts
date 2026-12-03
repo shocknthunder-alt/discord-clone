@@ -124,6 +124,13 @@ const VIEW_H = 540;
 
 /** cached pictures for things drawn many times a frame */
 let firePuddleCv: HTMLCanvasElement | null = null;
+/** scenery per new map (9 slots picked by the cell hash) */
+const DECOR_BY_MAP: Partial<Record<SurvMapId, number[]>> = {
+  strandzha: [10, 10, 11, 12, 13, 13, 10, 13, 11],
+  rodopi: [20, 20, 21, 22, 23, 23, 21, 20, 22],
+  more: [30, 31, 31, 32, 33, 31, 32, 30, 31],
+};
+
 function firePuddle() {
   if (firePuddleCv) return firePuddleCv;
   const cv = document.createElement("canvas");
@@ -568,7 +575,9 @@ export class Renderer {
         h = (h ^ (h >>> 16)) >>> 0;
         if (h % 100 > 26) continue;
         const kind = (h >>> 8) % 9;
-        const k = kind >= 6 ? 5 : kind; // flowers more often
+        // (2026-12-03) the new maps have their own scenery
+        const own = DECOR_BY_MAP[map];
+        const k = own ? own[kind]! : kind >= 6 ? 5 : kind; // flowers more often
         const sp = decorSprite(k);
         const dx = gx * DC + ((h >>> 4) % 160) + 30;
         const dy = gy * DC + ((h >>> 12) % 160) + 30;

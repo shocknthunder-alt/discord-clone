@@ -252,6 +252,9 @@ const BOSS3D: Partial<Record<EnemyId, Boss3D>> = {
   velikan: { m: "barbarian", h: 230, tint: "#ffffff", show: ["2H_Axe", "Barbarian_Hat", "Barbarian_Cape"], look: { body: "#5a5248", trim: "#8a8070", hat: "#3a342c", skin: "#9a9488" } },
   gorskicar: { m: "barbarian", h: 210, tint: "#ffffff", show: ["Barbarian_Hat", "Barbarian_Cape", "2H_Axe"], look: { body: "#2a4a1a", trim: "#6a4a2a", hat: "#3a5a22", skin: "#7a9a5a" } },
   blatnamaika: { m: "rogue_hooded", h: 200, tint: "#ffffff", show: ["Rogue_Cape"], extra: [["mage", "2H_Staff"]], look: { body: "#2a3a2a", trim: "#5a6a3a", hat: "#3a4a2a", skin: "#7a9a6a" } },
+  // (2026-12-03) season 2: a huge fiery dragon, a cave troll (a grey barbarian), the sea storm stays a picture
+  ognenzmey: { m: "a_dragon", h: 210, tint: "#ff7a2a", lift: 40 },
+  peshtenkral: { m: "barbarian", h: 220, tint: "#ffffff", show: ["2H_Axe"], look: { body: "#4a4652", trim: "#6a6476", hat: "#3a3642", skin: "#8a8a9a" } },
   ledenvelikan: { m: "knight", h: 240, tint: "#ffffff", show: ["2H_Sword", "Knight_Helmet", "Knight_Cape"], look: { body: "#4a7ab0", trim: "#dceaff", hat: "#9ac0e8", skin: "#c8e0ff" } },
 };
 interface BossObj {
@@ -628,9 +631,45 @@ const PROP_SETS: Record<MapDef["props"], [string, number][]> = {
     ["skull", 2],
     ["lantern_standing", 1],
   ],
+  // (2026-12-03) season 2
+  oakwood: [
+    ["tree_pine_orange_large", 5],
+    ["tree_pine_orange_medium", 6],
+    ["tree_dead_large", 3],
+    ["tree_dead_medium", 3],
+    ["lantern_standing", 3],
+    ["candle_triple", 3],
+    ["pumpkin_orange", 2],
+    ["fence_broken", 2],
+    ["gravemarker_A", 2],
+  ],
+  caves: [
+    ["gravestone", 5],
+    ["gravemarker_B", 4],
+    ["skull", 4],
+    ["skull_candle", 4],
+    ["candle_triple", 4],
+    ["ribcage", 3],
+    ["bone_A", 4],
+    ["bone_B", 4],
+    ["coffin", 2],
+    ["post_skull", 2],
+  ],
+  coast: [
+    ["tree_dead_small", 4],
+    ["tree_dead_medium", 2],
+    ["fence_broken", 5],
+    ["fence", 2],
+    ["bone_A", 4],
+    ["bone_B", 3],
+    ["ribcage", 3],
+    ["post_lantern", 3],
+    ["lantern_standing", 2],
+    ["coffin", 1],
+  ],
 };
 /** the scenery's colour per map (snow on the pines, rot in the swamp) */
-const PROP_TINT: Record<MapDef["props"], number> = { meadow: 0xffffff, deadwood: 0xb8b0c8, swamp: 0xb8d098, mountain: 0xd8f0ff };
+const PROP_TINT: Record<MapDef["props"], number> = { meadow: 0xffffff, deadwood: 0xb8b0c8, swamp: 0xb8d098, mountain: 0xd8f0ff, oakwood: 0xffd0a0, caves: 0x9a94c8, coast: 0xf0e0c0 };
 
 /** prop scale: KayKit units → world */
 const PROP_UNIT = 40;

@@ -62,11 +62,15 @@ export function survHeroesUnlockedBy(stats: SurvStats): SurvHeroId[] {
 
 /** Each map has its own ground, scenery, monsters and final giant. The next one opens when you win
  *  the mission on the one before (break the 5 sanctuaries, call the giant, beat it). */
-export type SurvMapId = "polyana" | "gora" | "blato" | "planina";
+export type SurvMapId = "polyana" | "gora" | "blato" | "planina" | "strandzha" | "rodopi" | "more";
+/** (2026-12-03, season 2) three new maps woven in between the old ones */
 export const SURV_MAPS: { id: SurvMapId; /** extra gold for winning its mission */ winGold: number }[] = [
   { id: "polyana", winGold: 500 },
+  { id: "strandzha", winGold: 700 },
   { id: "gora", winGold: 900 },
+  { id: "rodopi", winGold: 1150 },
   { id: "blato", winGold: 1400 },
+  { id: "more", winGold: 1700 },
   { id: "planina", winGold: 2000 },
 ];
 export const isSurvMap = (v: unknown): v is SurvMapId => typeof v === "string" && SURV_MAPS.some((m) => m.id === v);

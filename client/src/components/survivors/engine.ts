@@ -204,7 +204,7 @@ export const PK = {
 /** the mimic's tongue reach, the pull spell's circle */
 const TONGUE = 380;
 const PULL_R = 430;
-const FINAL_BOSSES_SET = new Set<string>(["velikan", "gorskicar", "blatnamaika", "ledenvelikan"]);
+const FINAL_BOSSES_SET = new Set<string>(["velikan", "gorskicar", "blatnamaika", "ledenvelikan", "ognenzmey", "peshtenkral", "morskicar"]);
 /** what each boss throws in its barrage */
 const BOSS_SHOT: Partial<Record<EnemyId, number>> = {
   lamia: 12,
@@ -216,6 +216,9 @@ const BOSS_SHOT: Partial<Record<EnemyId, number>> = {
   mimic: 12,
   vampking: 29,
   kralimarko: 30,
+  ognenzmey: 12,
+  peshtenkral: 30,
+  morskicar: 28,
 };
 /** enemy projectiles that stay where they are and hurt everyone standing in them */
 const ZONES = new Set<number>([PK.poison, PK.tornado, PK.mustache]);
@@ -4375,6 +4378,57 @@ export class World {
           e.ai2 = 9;
           for (let i = 0; i < 3; i++) this.spawn("blatnik", e.x + rand(-100, 100), e.y + rand(-100, 100));
           for (let i = 0; i < 6; i++) this.spawn("zombie", e.x + rand(-140, 140), e.y + rand(-140, 140));
+        }
+        return;
+      case "ognenzmey":
+        // 🔥 Странджа: rings of fire balls, burning stones from the sky, fire spirits; charges when enraged
+        if (e.rage && charge(4.5, 560)) return;
+        walk(0.9);
+        if (e.ai <= 0) {
+          e.ai = 2.2;
+          ring(16, 210, PK.eball, 13, this.t * 0.9);
+        }
+        if (e.ai2 <= 0) {
+          e.ai2 = 5;
+          for (let i = 0; i < 6; i++) this.marks.push({ kind: MK.hail, x: tgt.x + rand(-170, 170), y: tgt.y + rand(-130, 130), r: 52, p: 0, t: 1.15 + i * 0.12, a: 1.15 + i * 0.12 });
+          if (Math.random() < 0.5) for (let i = 0; i < 2 + this.pf; i++) this.spawn("firespirit", e.x + rand(-100, 100), e.y + rand(-100, 100));
+        }
+        return;
+      case "peshtenkral":
+        // 🕯️ Родопите: rock rings, stalactites falling round you, spiders and bats from the dark
+        walk(0.8);
+        if (e.ai <= 0) {
+          e.ai = 3;
+          this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y + 20), 180, 5]);
+          ring(14, 230, PK.rock, 16, Math.random());
+        }
+        if (e.ai2 <= 0) {
+          e.ai2 = 4.2;
+          for (let i = 0; i < 8; i++) this.marks.push({ kind: MK.hail, x: tgt.x + rand(-190, 190), y: tgt.y + rand(-150, 150), r: 46, p: 0, t: 1.0 + i * 0.1, a: 1.0 + i * 0.1 });
+        }
+        e.tx += dt;
+        if (e.tx > 9) {
+          e.tx = 0;
+          for (let i = 0; i < 3; i++) this.spawn("spider", e.x + rand(-120, 120), e.y + rand(-120, 120));
+          for (let i = 0; i < 6 + this.pf * 2; i++) this.spawn("bat", e.x + rand(-160, 160), e.y + rand(-160, 160));
+        }
+        return;
+      case "morskicar":
+        // 🌊 Черноморието: fans of sea water, whirlpools round you, the drowned come out of the sea
+        walk(0.9);
+        if (e.ai <= 0) {
+          e.ai = 1.8;
+          fan(9, 0.14, 240, PK.ebolt, 12);
+        }
+        if (e.ai2 <= 0) {
+          e.ai2 = 6;
+          for (const pl of this.alive) this.enemyShot({ x: pl.x + rand(-140, 140), y: pl.y + rand(-110, 110), type: e.type }, 0, 0, 0, PK.tornado, 12, 6);
+        }
+        e.tx += dt;
+        if (e.tx > 9) {
+          e.tx = 0;
+          for (let i = 0; i < 3; i++) this.spawn("blatnik", e.x + rand(-140, 140), e.y + rand(-140, 140));
+          for (let i = 0; i < 4; i++) this.spawn("zombie", e.x + rand(-160, 160), e.y + rand(-160, 160));
         }
         return;
       case "ledenvelikan":

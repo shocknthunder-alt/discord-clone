@@ -345,13 +345,13 @@ test.describe("🧟 Шмиркленд", () => {
     const bad = await fetch(`${API}/api/text-channels/${textChannel.id}/survivors/run`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${ana.token}` },
-      body: JSON.stringify({ seconds: 10, kills: 5, level: 2, gold: 1, bosses: 0, coop: false, hero: "peyo", curses: [], map: "gora", mission: true, won: true }),
+      body: JSON.stringify({ seconds: 10, kills: 5, level: 2, gold: 1, bosses: 0, coop: false, hero: "peyo", curses: [], map: "strandzha", mission: true, won: true }),
     });
     expect(bad.ok).toBe(true);
     expect((await api(ana.token, "GET", `/text-channels/${textChannel.id}/survivors`)).profile.missions).toEqual({ polyana: 1 });
 
     await a.page.getByRole("button", { name: "Към менюто" }).click();
-    await expect(a.page.locator(".sv-map.locked")).toHaveCount(2);
+    await expect(a.page.locator(".sv-map.locked")).toHaveCount(5); // 7 maps (season 2), Поляната won → Странджа opens
 
     // ᚱ a rune: bought → worn → the next game starts with a gift of Перун
     await a.page.locator(".sv-tabs button", { hasText: "Руни" }).click();
