@@ -1357,7 +1357,7 @@ export const AFFIX_TEXT: Record<AffixId, { name: string; color: string }> = {
 
 /* ───────────── map events ───────────── */
 
-export type MapEventId = "shrine" | "treasure" | "swarm" | "kukeri" | "hail";
+export type MapEventId = "shrine" | "treasure" | "swarm" | "kukeri" | "hail" | "wisps" | "wolfnight" | "zadushnica" | "bloodmoon";
 
 export const MAP_EVENTS: Record<MapEventId, { name: string; desc: string }> = {
   shrine: { name: "Оброк", desc: "Застани в кръга при оброка за благословия!" },
@@ -1365,6 +1365,11 @@ export const MAP_EVENTS: Record<MapEventId, { name: string; desc: string }> = {
   swarm: { name: "Ято прилепи", desc: "Прилепи прелитат през полето!" },
   kukeri: { name: "Кукерско шествие", desc: "Кукерите ви обграждат!" },
   hail: { name: "Градушка", desc: "Бягай от сенките на градушката!" },
+  // 🌙 only at night (2026-12-03)
+  wisps: { name: "Блуждаещи огньове", desc: "Пет огънчета бягат из полето — хвани ги за злато, опит и сандък." },
+  wolfnight: { name: "Вълча нощ", desc: "Глутница вълци и върколак ви обграждат." },
+  zadushnica: { name: "Задушница", desc: "Шествие от духове минава през полето." },
+  bloodmoon: { name: "Кървава луна", desc: "30 секунди: чудовищата са по-бързи, но опитът е двоен." },
 };
 
 export type BlessingId = "might" | "speed" | "gather" | "shield";

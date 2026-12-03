@@ -155,6 +155,8 @@ export interface RView {
   /** 💀 boss fights v2: the arena ring, the darkness / poison fog (0..1), the interruptible casts */
   arena?: { x: number; y: number; r: number } | null;
   dark?: number;
+  /** 🩸 the blood moon is up */
+  blood?: boolean;
   fog?: number;
   casts?: { x: number; y: number; p: number; i: number }[];
 }
@@ -264,7 +266,7 @@ export const CONS_MAX = 3;
 /** 🎒 an item pickup is k = GK.item + rarity (10..13) */
 export const isItemGem = (k: number) => k >= GK.item && k <= GK.item + 4;
 /** map marks */
-export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12, deal: 13, fire: 14, jar: 15, brine: 16, hoe: 17, broom: 18, merchant: 19 } as const;
+export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12, deal: 13, fire: 14, jar: 15, brine: 16, hoe: 17, broom: 18, merchant: 19, wisp: 20 } as const;
 /** 🛒 the merchant every 5th wave: Дядо Добри drives his cart up to you (2026-12-03, owner) */
 export const MERCHANT_EVERY = 5;
 export const MERCHANT_NAME = "Дядо Добри";
@@ -302,19 +304,21 @@ export const FX = {
 
 /* ───────────── 🌗 day and night (2026-12-03, owner) ───────────── */
 
-/** one day = this many waves: the first half day, the second half night */
-export const DAY_WAVES = 6;
-/** where we are in the day: c 0..1 (0 dawn, 0.25 noon, 0.5 dusk, 0.75 midnight), night = second half,
- *  k = how dark (0..1, smooth), dusk = 0..1 near dawn / dusk (warm light) */
-export function dayCycle(wave: number, waveT: number) {
-  const p = Math.max(0, Math.min(1, waveT / WAVE_SECONDS));
-  const c = wave <= 0 ? 0 : ((((wave - 1 + p) / DAY_WAVES) % 1) + 1) % 1;
+/** (2026-12-03, owner: by time, not by waves) one whole day in game seconds: the first half day, the second night */
+export const DAY_SECONDS = 240;
+/** a game starts in the early morning, not at the very dawn */
+const DAY_START = 0.04;
+/** where we are in the day at game time t: c 0..1 (0 dawn, 0.25 noon, 0.5 dusk, 0.75 midnight), night = second half,
+ *  k = how dark (0..1, smooth), dusk = 0..1 near dawn / dusk (warm light), left = seconds until it turns */
+export function dayCycle(t: number) {
+  const c = (((Math.max(0, t) / DAY_SECONDS + DAY_START) % 1) + 1) % 1;
   const s = Math.sin(c * Math.PI * 2);
   const x = Math.max(0, Math.min(1, (0.08 - s) / 0.55));
-  return { c, night: c >= 0.5, k: x * x * (3 - 2 * x), dusk: Math.max(0, 1 - Math.abs(s) * 3) };
+  const left = (c < 0.5 ? 0.5 - c : 1 - c) * DAY_SECONDS;
+  return { c, night: c >= 0.5, k: x * x * (3 - 2 * x), dusk: Math.max(0, 1 - Math.abs(s) * 3), left };
 }
-/** a whole wave is in the night (waves 4, 5, 6 of every 6) */
-export const isNightWave = (w: number) => w >= 1 && (w - 1) % DAY_WAVES >= DAY_WAVES / 2;
+/** 🌙 night events: one in every night, a second one from the third night on */
+export const NIGHT_EVENTS = ["wisps", "wolfnight", "zadushnica", "bloodmoon"] as const;
 export type Fx = (number | string | string[])[];
 
 /* ───────────── state ───────────── */
@@ -793,6 +797,13 @@ export class World {
   waveTotal = 0;
   waveBosses: Enemy[] = [];
   private waveMix: EnemyId[] = [];
+  /** 🌙 night creatures added to the wave's mix at dusk (taken out again at dawn) */
+  private nightMix: EnemyId[] = [];
+  /** 🌙 when this night's events start (game time), how many nights have fallen */
+  private nightEvAt: number[] = [];
+  nights = 0;
+  /** 🩸 Кървава луна: seconds left (enemies faster, XP gems doubled) */
+  bloodMoonT = 0;
   private waveElites = 0;
   /** chests from elites this wave */
   private eliteChests = 0;
@@ -820,6 +831,9 @@ export class World {
   }
   get dark() {
     return Math.min(1, this.darkT * 2);
+  }
+  get blood() {
+    return this.bloodMoonT > 0;
   }
   get fog() {
     return Math.min(1, this.fogT * 2);
@@ -1350,10 +1364,8 @@ export class World {
     this.theme = pick.t.name;
     this.waveMix = pick.mobs;
     // 🌙 at night the creatures of the night come out too
-    if (isNightWave(w) && !this.rush) {
-      const night = NIGHT_MOBS.filter((id) => open(id) && !this.waveMix.includes(id));
-      if (night.length) this.waveMix = [...this.waveMix, pickOne(night), ...(w >= 10 && night.length > 1 ? [pickOne(night)] : [])];
-    }
+    this.nightMix = [];
+    if (this.nightNow) this.addNightMobs();
     // the map's own monsters come along (and a few waves earlier than elsewhere)
     const fav = this.mapDef.favour.filter((id) => ENEMIES[id].from <= w + 3 && !this.waveMix.includes(id));
     if (fav.length) this.waveMix = [...this.waveMix, pickOne(fav)];
@@ -1388,8 +1400,10 @@ export class World {
         const hp = 1.9 * ENEMIES[type].hp * (1 + 0.13 * w) * this.mapDef.hpMul * this.giftHp() * this.diffHp() * this.hordeHp() * (1 + 0.6 * this.bossCycle) * (1 + 0.7 * (this.pf - 1)) * (this.curses.has("evileye") ? 1.3 : 1) * (count > 1 ? 0.8 : 1);
         // (2026-12-02, owner: with a big build bosses fell in 1–2 s) from wave 7 on bosses grow much faster with the wave
         const late = w > 6 ? 1 + 0.04 * Math.pow(w - 6, 1.6) : 1;
+        // (2026-12-03, owner: the first bosses, met with no items yet, were far too tanky) −30% until wave 6, back to full by wave 12
+        const early = w <= 6 ? 0.7 : Math.min(1, 0.7 + 0.05 * (w - 6));
         const bet = this.bossBet > 0 && k === 0 ? 2 : 1;
-        const b = this.spawn(type, x, y, { boss: true, hp: hp * this.bossHpX() * late * bet });
+        const b = this.spawn(type, x, y, { boss: true, hp: hp * this.bossHpX() * late * early * bet });
         if (bet > 1) {
           this.bossBet--;
           b.bet = true;
@@ -1417,9 +1431,13 @@ export class World {
       if (this.wave > BOSS_WAVE_EVERY) this.bossCycle++;
     }
     // 🌗 day bosses by day, night bosses by night (the first one in the queue that fits; else the first)
-    const now = isNightWave(this.wave) ? "night" : "day";
-    const i = this.bossQueue.findIndex((b) => (BOSS_TIME[b] ?? now) === now);
-    return this.bossQueue.splice(Math.max(0, i), 1)[0]!;
+    // (2026-12-03, owner: by the clock and at random) the bosses of this time of day are favoured 3:1 over the others
+    const now = this.nightNow ? "night" : "day";
+    const own = this.bossQueue.map((b, i) => ({ b, i })).filter((x) => BOSS_TIME[x.b] === now);
+    const any = this.bossQueue.map((b, i) => ({ b, i })).filter((x) => !BOSS_TIME[x.b]);
+    const pool = own.length && (Math.random() < 0.75 || !any.length) ? own : any;
+    const i = pool.length ? pickOne(pool).i : 0;
+    return this.bossQueue.splice(i, 1)[0]!;
   }
 
   /* ───────── 🎯 wave tasks ───────── */
@@ -1520,6 +1538,30 @@ export class World {
   }
 
   private director(dt: number) {
+    // 🌗 the day turns with the clock: a rooster at dawn, a howl at dusk
+    const dn = dayCycle(this.t);
+    if (dn.night !== this.nightNow) {
+      this.nightNow = dn.night;
+      this.fx.push([FX.daynight, dn.night ? 1 : 0]);
+      this.fx.push([FX.banner, dn.night ? "🌙 Мръкна се — нощните създания излизат" : "🌅 Съмна се! Кукуригу!", 2]);
+      if (dn.night) {
+        this.nights++;
+        this.addNightMobs();
+        const half = DAY_SECONDS / 2;
+        this.nightEvAt = this.rush ? [] : [this.t + rand(10, 35), ...(this.nights >= 3 ? [this.t + rand(60, half - 25)] : [])];
+      } else {
+        this.waveMix = this.waveMix.filter((id) => !this.nightMix.includes(id));
+        this.nightMix = [];
+        this.nightEvAt = [];
+      }
+    }
+    if (this.bloodMoonT > 0) this.bloodMoonT = Math.max(0, this.bloodMoonT - dt);
+    if (this.nightEvAt.length && this.t >= this.nightEvAt[0]! && this.breakT <= 0 && !this.choosing) {
+      if (!this.event) {
+        this.nightEvAt.shift();
+        this.startEvent(pickOne([...NIGHT_EVENTS]));
+      } else this.nightEvAt[0] = this.t + 5;
+    }
     // between waves
     if (this.breakT > 0) {
       this.breakT -= dt;
@@ -1527,13 +1569,6 @@ export class World {
       return;
     }
     this.waveT += dt;
-    // 🌗 the day turns: a rooster at dawn, a howl at dusk
-    const dn = dayCycle(this.wave, this.waveT);
-    if (dn.night !== this.nightNow) {
-      this.nightNow = dn.night;
-      this.fx.push([FX.daynight, dn.night ? 1 : 0]);
-      this.fx.push([FX.banner, dn.night ? "🌙 Мръкна се — нощните създания излизат" : "🌅 Съмна се! Кукуригу!", 2]);
-    }
     const w = this.wave;
     const pf = 1 + 0.6 * (this.pf - 1);
     const cap = Math.min(MAX_ENEMIES, (56 + w * 18) * pf * (this.curses.has("horde") ? 1.4 : 1) * (1 + 0.18 * this.diff));
@@ -1618,11 +1653,72 @@ export class World {
     }
   }
 
+  /** 🌙 one or two creatures of the night join the wave's mix */
+  private addNightMobs() {
+    if (this.rush) return;
+    const night = NIGHT_MOBS.filter((id) => ENEMIES[id].from <= this.wave && !this.waveMix.includes(id));
+    const add = night.length ? [pickOne(night), ...(this.wave >= 10 && night.length > 1 ? [pickOne(night)] : [])] : [];
+    this.nightMix = [...new Set([...this.nightMix, ...add])];
+    this.waveMix = [...this.waveMix, ...add];
+  }
+
+  /** ✨ how many wisps were caught in this night's "Блуждаещи огньове" */
+  private wispsGot = 0;
+
   private startEvent(id: MapEventId) {
     const p = pickOne(this.alive.length ? this.alive : this.players);
-    const names = { shrine: "🕯️ Оброк", treasure: "💰 Заровено имане", swarm: "🦇 Ято прилепи", kukeri: "👹 Кукерско шествие", hail: "🌨️ Градушка" };
+    const names: Record<MapEventId, string> = {
+      shrine: "🕯️ Оброк",
+      treasure: "💰 Заровено имане",
+      swarm: "🦇 Ято прилепи",
+      kukeri: "👹 Кукерско шествие",
+      hail: "🌨️ Градушка",
+      wisps: "✨ Блуждаещи огньове!",
+      wolfnight: "🌕 Вълча нощ!",
+      zadushnica: "🕯️ Задушница",
+      bloodmoon: "🩸 Кървава луна!",
+    };
     this.fx.push([FX.banner, names[id], 0]);
-    if (id === "shrine") {
+    if (id === "wisps") {
+      this.wispsGot = 0;
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + rand(-0.4, 0.4);
+        const r = rand(300, 620);
+        this.marks.push({ kind: MK.wisp, x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, r: 26, p: 0, t: 40, a: Math.random() * 6 });
+      }
+      this.event = { id, t: 40 };
+    } else if (id === "wolfnight") {
+      this.fx.push([FX.daynight, 2]);
+      const n = Math.round((10 + this.wave * 0.8) * (1 + 0.3 * (this.pf - 1)));
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        this.spawn("wolf", p.x + Math.cos(a) * 560, p.y + Math.sin(a) * 560);
+      }
+      for (let i = 0; i < (this.wave >= 12 ? 2 : 1); i++) {
+        const a = Math.random() * Math.PI * 2;
+        this.spawn("werewolf", p.x + Math.cos(a) * 600, p.y + Math.sin(a) * 600, { elite: true });
+      }
+      this.event = { id, t: 20 };
+    } else if (id === "zadushnica") {
+      // a slow line of ghosts drifting across the field; each one that falls leaves a candle's worth of XP
+      const a = Math.random() * Math.PI * 2;
+      const n = Math.round((18 + this.wave * 1.5) * (1 + 0.3 * (this.pf - 1)));
+      const sx = p.x - Math.cos(a) * 760;
+      const sy = p.y - Math.sin(a) * 760;
+      const px = -Math.sin(a);
+      const py = Math.cos(a);
+      for (let i = 0; i < n; i++) {
+        const off = (i / n - 0.5) * 700 + rand(-25, 25);
+        const e = this.spawn("ghost", sx + px * off - Math.cos(a) * rand(0, 260), sy + py * off - Math.sin(a) * rand(0, 260), { elite: i % 9 === 4 });
+        e.life = 18;
+        e.vx = Math.cos(a) * 95;
+        e.vy = Math.sin(a) * 95;
+      }
+      this.event = { id, t: 18 };
+    } else if (id === "bloodmoon") {
+      this.bloodMoonT = 30;
+      this.event = { id, t: 30 };
+    } else if (id === "shrine") {
       const a = Math.random() * Math.PI * 2;
       this.marks.push({ kind: MK.shrine, x: p.x + Math.cos(a) * 380, y: p.y + Math.sin(a) * 380, r: 56, p: 0, t: 40, a: 0 });
       this.event = { id, t: 40 };
@@ -2338,6 +2434,7 @@ export class World {
 
   private dropGem(x: number, y: number, v: number) {
     if (v <= 0) return;
+    if (this.bloodMoonT > 0) v *= 2;
     if (this.gems.length >= MAX_GEMS) {
       // fold it into the nearest XP gem instead of making a new one
       let g: Gem | null = null;
@@ -3021,7 +3118,7 @@ export class World {
       const gd = Math.hypot(gx - e.x, gy - e.y) || 1;
       const dx = (gx - e.x) / gd;
       const dy = (gy - e.y) / gd;
-      let sp = e.speed * (e.slowT > 0 ? 0.5 : 1) * (1 - e.chronoK);
+      let sp = e.speed * (e.slowT > 0 ? 0.5 : 1) * (1 - e.chronoK) * (this.bloodMoonT > 0 && !e.boss ? 1.25 : 1);
       let mx = dx;
       let my = dy;
       e.ai -= dt;
@@ -5461,7 +5558,7 @@ export class World {
         break;
       case GK.coin:
         // 🌙 night pays better (+15% on average)
-        this.gold += isNightWave(this.wave) && Math.random() < 0.15 ? 2 : 1;
+        this.gold += this.nightNow && Math.random() < 0.15 ? 2 : 1;
         break;
       case GK.bag:
         this.gold += g.v;
@@ -5559,7 +5656,41 @@ export class World {
     }
     for (const m of this.marks) {
       m.t -= dt;
-      if (m.kind === MK.shrine) {
+      if (m.kind === MK.wisp) {
+        // ✨ drifts in loops and slips away from whoever comes close; touch it to catch it
+        m.a += dt;
+        let near: Player | null = null;
+        let nd = Infinity;
+        for (const p of this.alive) {
+          const d = dist2(p.x, p.y, m.x, m.y);
+          if (d < nd) {
+            nd = d;
+            near = p;
+          }
+        }
+        let vx = Math.cos(m.a * 0.9) * 70;
+        let vy = Math.sin(m.a * 1.3) * 70;
+        if (near && nd < 260 * 260) {
+          const d = Math.sqrt(nd) || 1;
+          vx += ((m.x - near.x) / d) * 150;
+          vy += ((m.y - near.y) / d) * 150;
+        }
+        m.x += vx * dt;
+        m.y += vy * dt;
+        if (near && nd < (m.r + PLAYER_R) ** 2 && m.t > 0) {
+          m.t = 0;
+          this.wispsGot++;
+          this.heal(near, near.maxHp * 0.08);
+          for (let i = 0; i < 5; i++) this.gems.push({ x: m.x + rand(-40, 40), y: m.y + rand(-40, 40), k: GK.coin, v: 1, mag: true, sp: 0 });
+          for (let i = 0; i < 4; i++) this.gems.push({ x: m.x + rand(-40, 40), y: m.y + rand(-40, 40), k: GK.green, v: 3 + this.wave, mag: true, sp: 0 });
+          this.fx.push([FX.boom, Math.round(m.x), Math.round(m.y), 60, 4]);
+          this.fx.push([FX.text, Math.round(m.x), Math.round(m.y) - 20, `✨ ${this.wispsGot}/5`, "#bfe9ff"]);
+          if (this.wispsGot === 5) {
+            this.gems.push({ x: m.x, y: m.y, k: GK.chest, v: 0, mag: false, sp: 0 });
+            this.fx.push([FX.banner, "✨ Всичките 5 огъня са ваши — сандък!", 2]);
+          }
+        }
+      } else if (m.kind === MK.shrine) {
         const inside = this.alive.some((p) => dist2(p.x, p.y, m.x, m.y) < m.r * m.r);
         m.p = inside ? m.p + dt / 3 : Math.max(0, m.p - dt / 6);
         if (m.p >= 1) {

@@ -32,6 +32,7 @@ import {
   survWeekKey,
   survWeekly,
   SURV_WEEK_PRIZE,
+  SURV_SEASON,
   survGreedOf,
   survMetaOpen,
   survCraftGold,
@@ -224,6 +225,7 @@ const extraOf = (p: SurvProfileDTO, over: Partial<Record<string, unknown>> = {})
   talents: p.talents ?? {},
   kt: p.kt ?? {},
   petXp: p.petXp ?? {},
+  season: SURV_SEASON,
     ...over,
   }) as unknown as Prisma.InputJsonObject;
 
@@ -275,8 +277,40 @@ export async function survOwnsSkinOf(userId: string, hero: SurvHeroId, skin: Sur
   return info.ach ? p.achievements.includes(info.ach) : p.skins.includes(skinKey(hero, skin));
 }
 
+type ProfileRow = { userId: string; gold: number; upgrades: unknown; heroes: unknown; stats: unknown; extra: unknown };
+
+/**
+ * 🌱 A new season (SURV_SEASON): the first read of a profile from an older season clears what the season starts over
+ * — items, gear, dust, shop upgrades, gold, pets (+ their XP), difficulties, missions. One SQL statement that only
+ * matches the old season, so two readers at once clear it once. The old values are kept in AppConfig
+ * `survSeasonBak:<season>:<userId>` in case something must be given back. (2026-12-03: the season-2 migration
+ * cleared the items, but old unsaved runs brought them back, and the owner wanted upgrades + pets reset too.)
+ */
+async function seasonReset(row: ProfileRow): Promise<ProfileRow> {
+  const ex = (row.extra && typeof row.extra === "object" ? row.extra : {}) as Record<string, unknown>;
+  if (ex.season === SURV_SEASON) return row;
+  const key = `survSeasonBak:${SURV_SEASON}:${row.userId}`;
+  try {
+    await prisma.appConfig.upsert({ where: { key }, create: { key, value: JSON.stringify({ gold: row.gold, upgrades: row.upgrades, extra: row.extra }) }, update: {} });
+  } catch (e) {
+    console.warn("[surv] season backup failed", row.userId, e);
+  }
+  const done = await prisma.$queryRawUnsafe<ProfileRow[]>(
+    `UPDATE "SurvivorProfile" SET "gold" = 0, "upgrades" = '{}'::jsonb,
+       "extra" = (COALESCE("extra", '{}'::jsonb) - 'items' - 'gear' - 'dust' - 'pets' - 'pet' - 'petXp' - 'diffs' - 'missions') || jsonb_build_object('season', $2::int),
+       "updatedAt" = NOW()
+     WHERE "userId" = $1 AND COALESCE(("extra"->>'season')::int, 0) <> $2
+     RETURNING "userId", "gold", "upgrades", "heroes", "stats", "extra"`,
+    row.userId,
+    SURV_SEASON,
+  );
+  if (done[0]) console.log(`[surv] season ${SURV_SEASON} reset for ${row.userId}`);
+  return done[0] ?? ((await prisma.survivorProfile.findUnique({ where: { userId: row.userId } })) as ProfileRow | null) ?? row;
+}
+
 async function profileOf(userId: string) {
-  return readProfile(await prisma.survivorProfile.findUnique({ where: { userId } }));
+  const row = await prisma.survivorProfile.findUnique({ where: { userId } });
+  return readProfile(row ? await seasonReset(row) : null);
 }
 
 async function top(serverId: string, mode: string): Promise<SurvTopRow[]> {
@@ -388,8 +422,9 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
   const lootAll = (Array.isArray(b.loot) ? (b.loot as unknown[]) : [])
     .filter((x): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 4)
     .sort((x, y) => y - x);
-  const loot = lootAll.slice(0, survLootCap(bosses, seconds, won));
-  const lootCut = lootAll.length - loot.length;
+  // 🌱 a run from an older season (an unsaved one kept by the client) brings no items
+  const loot = b.season === SURV_SEASON ? lootAll.slice(0, survLootCap(bosses, seconds, won)) : [];
+  const lootCut = b.season === SURV_SEASON ? lootAll.length - loot.length : 0;
   const newItems: SurvItem[] = [];
   for (const r of loot) {
     const it = survRollDrop(Math.random, hero, r, diff, newItemId());

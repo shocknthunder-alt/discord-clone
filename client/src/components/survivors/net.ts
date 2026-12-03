@@ -82,6 +82,8 @@ interface Wire {
   b: [string, number, number, number?] | null;
   /** 💀 (2026-12-01, optional) arena x y r (r 0 = none), dark ×100, fog ×100, then casts as x y p×100 i×100 */
   u?: number[];
+  /** 🩸 (2026-12-03, optional) 1 = the blood moon is up */
+  bm?: number;
   c: [number, string[]];
   bl: string | null;
   tk?: [string, number, number, number] | null;
@@ -202,6 +204,7 @@ export function encodeSnapshot(w: World, fx: Fx[], withGems: boolean): Wire {
     ac: [w.tasksDone, Math.max(w.bestStreak, w.streak), [...w.bossTypes]],
     ...(w.mission ? { ms: [w.altarsLeft, w.missionView!.total, w.missionView!.phase, Math.round(w.missionView!.tLeft), w.won ? 1 : 0] as [number, number, number, number, number] } : {}),
     o: w.over ? 1 : 0,
+    ...(w.bloodMoonT > 0 ? { bm: 1 } : {}),
     ...(w.arena || w.darkT > 0 || w.fogT > 0 || w.casts.length
       ? { u: [w.arena ? Math.round(w.arena.x - ox) : 0, w.arena ? Math.round(w.arena.y - oy) : 0, w.arena ? Math.round(w.arena.r) : 0, Math.round(w.dark * 100), Math.round(w.fog * 100), ...w.casts.flatMap((k) => [Math.round(k.x - ox), Math.round(k.y - oy), Math.round(k.p * 100), Math.round(k.i * 100)])] }
       : {}),
@@ -306,6 +309,7 @@ export function decodeSnapshot(raw: unknown, prevGems: RGem[]): Snapshot | null 
       marks,
       arena: w.u && w.u[2] ? { x: w.u[0]! + ox, y: w.u[1]! + oy, r: w.u[2] } : null,
       dark: w.u ? (w.u[3] ?? 0) / 100 : 0,
+      blood: w.bm === 1,
       fog: w.u ? (w.u[4] ?? 0) / 100 : 0,
       casts: w.u ? Array.from({ length: Math.floor((w.u.length - 5) / 4) }, (_, i) => ({ x: w.u![5 + i * 4]! + ox, y: w.u![6 + i * 4]! + oy, p: w.u![7 + i * 4]! / 100, i: w.u![8 + i * 4]! / 100 })) : [],
     },

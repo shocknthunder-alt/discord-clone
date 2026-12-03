@@ -44,9 +44,7 @@ test("🗺️ новите карти: Странджа, Родопите, Че�
     await a.page.evaluate(() => {
       const w = (window as unknown as { __survWorld: () => any }).__survWorld();
       w.players[0].invulnT = 9999;
-      w.wave = 5;
-      w.waveT = 12;
-      w.breakT = 0;
+      w.t = 170;
     });
     await a.page.waitForTimeout(1500);
     await a.page.screenshot({ path: `explore/surv-map-${map}-night.png` });

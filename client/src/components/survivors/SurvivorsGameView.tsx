@@ -68,6 +68,7 @@ import {
   type SurvItemKind,
   type SurvGearSlot,
   type SurvItem,
+  SURV_SEASON,
 } from "@discord-clone/shared";
 import { http } from "../../api/http";
 import { getSocket } from "../../socket/socket";
@@ -154,6 +155,8 @@ interface Session {
 }
 
 interface Hud {
+  /** 🩸 the blood moon is up */
+  blood?: boolean;
   task: { text: string; progress: number; target: number; state: number } | null;
   theme: string;
   t: number;
@@ -539,8 +542,9 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             if (f[2] !== 1) survSound.wave();
             break;
           case FX.daynight:
-            if (f[1] === 1) survSound.howl();
-            else survSound.rooster();
+            // 0 dawn (rooster), 1 dusk, 2 the wolf night begins (howls)
+            if (f[1] === 0) survSound.rooster();
+            else survSound.howl();
             break;
           case FX.streak:
             survSound.streak();
@@ -649,6 +653,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         won: s.mission && snap.won,
         diff: s.diff,
         loot: snap.loot,
+        season: SURV_SEASON,
         ...(s.weekly ? { weekly: s.weekly } : {}),
         ...(s.rush ? { rush: true } : {}),
         ...(snap.kt ? { kt: snap.kt } : {}),
@@ -1207,6 +1212,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         camX = mine.x;
         camY = mine.y;
         hudSrc = {
+          blood: w.bloodMoonT > 0,
           t: w.t,
           level: w.level,
           xp: w.xp,
@@ -1294,6 +1300,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         }
         const c = s.cur;
         hudSrc = {
+          blood: !!c.view.blood,
           t: c.view.t,
           level: c.level,
           xp: c.xp,
@@ -1322,8 +1329,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         const three = !!g3 && g3.ready && !g3.failed;
         const night = s.curses.includes("night");
         const me = s.mode === "spec" ? null : myId;
-        const dn = dayCycle(hudSrc?.wave ?? 0, hudSrc ? (hudSrc.breakT > 0 ? WAVE_SECONDS : hudSrc.waveT) : 0);
-        const day = { k: dn.k, dusk: dn.dusk };
+        const dn = dayCycle(hudSrc?.t ?? 0);
+        const day = { k: dn.k, dusk: dn.dusk, blood: !!view.blood };
         r.draw(view, { me, night, numbers: numbersRef.current, fxAlpha: fxAlphaRef.current, camX, camY, three, map: s.map, day }, dt);
         if (three) g3!.render(view, { me, camX: camX + r.shakeX, camY: camY + r.shakeY, zoom: r.zNow, night, map: s.map, dayK: dn.k }, dt);
       }
@@ -1700,16 +1707,16 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     );
   };
 
-  const [seasonSeen, setSeasonSeen] = useState(() => localStorage.getItem("survSeason2b") === "1");
+  const [seasonSeen, setSeasonSeen] = useState(() => localStorage.getItem("survSeason3") === "1");
   const menu = (
     <div className="sv-menu">
       {!seasonSeen && (
         <div className="sv-season">
-          <b>🌱 Сезон 2</b>
-          <span>Всички започват отначало: предметите, прахът, трудностите и мисиите са изчистени. Има 3 нови карти — 🔥 Странджа, 🕯️ Родопските пещери и 🌊 Черноморието — със свои великани. Златото, героите, рунове, любимците и талантите остават.</span>
+          <b>🌱 Нов сезон</b>
+          <span>Всички започват отначало: предметите, прахът, златото, подобренията от магазина, любимците, трудностите и мисиите са изчистени. Има 3 нови карти — 🔥 Странджа, 🕯️ Родопските пещери и 🌊 Черноморието — със свои великани, ден и нощ и нови босове. Героите, костюмите, руните, талантите и постиженията остават.</span>
           <button
             onClick={() => {
-              localStorage.setItem("survSeason2b", "1");
+              localStorage.setItem("survSeason3", "1");
               setSeasonSeen(true);
             }}
           >
@@ -2982,7 +2989,6 @@ ${PASSIVES[id].desc}
                   {isBossWave(hud.wave) ? "💀" : "⚔️"} Вълна {hud.wave}
                 </b>
               )}
-              <DayDial wave={hud.wave} waveT={hud.breakT > 0 ? WAVE_SECONDS : hud.waveT} />
               {hordeOver(hud.level) > 0 && (
                 <span className="sv-horde" title={`След ниво ${HORDE_FROM} враговете стават по-силни с всяко ниво, но пускат повече предмети`}>
                   🔥 Ордата крепне: +{4 * hordeOver(hud.level)}% живот · 🎒 повече плячка
@@ -3030,6 +3036,7 @@ ${PASSIVES[id].desc}
               )}
               {hud.blessing && <span className="sv-bless">{BLESS_TEXT[hud.blessing]}</span>}
             </div>
+            <DayDial t={hud.t} blood={!!hud.blood} />
             <div className="sv-buttons" onPointerDown={(e) => e.stopPropagation()}>
               <button
                 className={`sv-settings-btn ${setOpen ? "on" : ""}`}

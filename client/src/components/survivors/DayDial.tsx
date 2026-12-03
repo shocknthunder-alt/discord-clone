@@ -1,43 +1,128 @@
 /**
- * 🌗 The day/night clock in the HUD (2026-12-03): a disc with the sun and the moon turning round, the sky
- * behind going from day blue to night navy, and how many waves are left until it turns.
+ * 🌗 The day/night sky in the top right of the HUD (2026-12-03, owner: "dynamic, as if the sun slowly sets or rises
+ * and turns into the moon"). A little landscape: the sun rides an arc from the left horizon to the right one and sinks
+ * behind the hills, the sky goes from day blue through a sunset glow to night navy with stars, then the moon rises the
+ * same way. Under it: day / night and the time until it turns. Driven by the game clock (`dayCycle(t)`).
  */
-import { DAY_WAVES, dayCycle } from "./engine";
+import { useId } from "react";
+import { dayCycle } from "./engine";
 
-export function DayDial({ wave, waveT }: { wave: number; waveT: number }) {
-  const d = dayCycle(wave, waveT);
-  // in the wave count: which wave of the day this is (0..5), how many until it turns (incl. this one)
-  const idx = wave >= 1 ? (wave - 1) % DAY_WAVES : 0;
-  const half = DAY_WAVES / 2;
-  const left = d.night ? DAY_WAVES - idx : half - idx;
-  // the sun rides the top half by day: angle 180° at dawn → 0° at dusk (screen: left → right)
-  const a = Math.PI - d.c * Math.PI * 2;
-  const R = 13;
-  const sx = 20 + Math.cos(a) * R;
-  const sy = 22 - Math.sin(a) * R;
-  const mx = 20 - Math.cos(a) * R;
-  const my = 22 + Math.sin(a) * R;
-  const sky = d.night ? `rgb(${20 + 30 * (1 - d.k)},${28 + 40 * (1 - d.k)},${60 + 60 * (1 - d.k)})` : `rgb(${110 + 120 * d.dusk},${170 - 40 * d.dusk},${230 - 120 * d.dusk})`;
+const W = 168;
+const H = 62;
+const HORIZON = 50;
+
+type RGB = [number, number, number];
+const mix = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const css = (c: RGB) => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
+const sm = (x: number) => {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
+};
+
+const DAY_TOP: RGB = [70, 146, 228];
+const DAY_LOW: RGB = [184, 224, 255];
+const SET_TOP: RGB = [92, 70, 150];
+const SET_LOW: RGB = [255, 140, 70];
+const NIGHT_TOP: RGB = [8, 12, 36];
+const NIGHT_LOW: RGB = [28, 38, 84];
+
+const STARS: [number, number, number][] = [
+  [14, 8, 0.9], [30, 18, 0.6], [46, 6, 0.8], [61, 22, 0.5], [78, 11, 1], [96, 5, 0.7], [104, 24, 0.5],
+  [121, 13, 0.9], [138, 7, 0.6], [152, 20, 0.8], [24, 31, 0.4], [88, 30, 0.45], [146, 33, 0.4],
+];
+
+const fmt = (s: number) => {
+  const n = Math.max(0, Math.ceil(s));
+  return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+};
+
+export function DayDial({ t, blood }: { t: number; blood?: boolean }) {
+  const id = useId().replace(/:/g, "");
+  const d = dayCycle(t);
+  const th = d.c * Math.PI * 2;
+  // the sun: θ 0 = rising on the left, π/2 = noon, π = setting on the right, then under the hills
+  const rx = W / 2 - 14;
+  const ry = HORIZON - 9;
+  const sunX = W / 2 - Math.cos(th) * rx;
+  const sunY = HORIZON - Math.sin(th) * ry;
+  const moonX = W / 2 + Math.cos(th) * rx;
+  const moonY = HORIZON + Math.sin(th) * ry;
+  const elev = Math.sin(th); // the sun's height −1..1
+  // sky: day → sunset glow (sun near the horizon) → night
+  const glow = 1 - sm(Math.abs(elev) / 0.32);
+  const dayK = sm((elev + 0.12) / 0.3);
+  let top = mix(NIGHT_TOP, DAY_TOP, dayK);
+  let low = mix(NIGHT_LOW, DAY_LOW, dayK);
+  top = mix(top, SET_TOP, glow * 0.55);
+  low = mix(low, SET_LOW, glow * 0.85);
+  if (blood && d.night) {
+    top = mix(top, [60, 6, 14], 0.6);
+    low = mix(low, [120, 20, 24], 0.6);
+  }
+  // the sun reddens and swells near the horizon
+  const sunLow = 1 - sm(elev / 0.45);
+  const sunCol = css(mix([255, 226, 92], [255, 96, 40], sunLow));
+  const sunR = 7 + sunLow * 2.5;
+  const moonCol = blood ? "#ff5a4a" : "#eef2ff";
+  const starA = sm((-elev - 0.05) / 0.3);
+  const hills = d.night ? css(mix([10, 18, 16], [40, 16, 16], blood ? 1 : 0)) : css(mix([52, 96, 44], [70, 52, 40], glow));
+  const hills2 = d.night ? "#060b0a" : css(mix([34, 70, 30], [44, 30, 24], glow));
+  const label = d.night ? (blood ? "🩸 Кървава луна" : "🌙 Нощ") : "☀️ Ден";
+  const next = d.night ? `🌅 изгрев след ${fmt(d.left)}` : `🌙 залез след ${fmt(d.left)}`;
   return (
-    <span className={`sv-daydial ${d.night ? "night" : "day"}`} title={d.night ? "Нощ: идват нощните създания и нощните босове, монетите дават повече" : "Ден: идват дневните босове"}>
-      <svg viewBox="0 0 40 30" width="40" height="30" aria-hidden="true">
+    <div
+      className={`sv-sky ${d.night ? "night" : "day"} ${blood ? "blood" : ""}`}
+      title={d.night ? "Нощ: излизат нощните създания и нощните босове, има нощни събития, монетите дават повече" : "Ден: идват дневните босове"}
+    >
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
         <defs>
-          <clipPath id="ddclip">
-            <rect x="0" y="0" width="40" height="22" rx="0" />
+          <linearGradient id={`sky${id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={css(top)} />
+            <stop offset="1" stopColor={css(low)} />
+          </linearGradient>
+          <radialGradient id={`sun${id}`}>
+            <stop offset="0" stopColor={sunCol} stopOpacity="0.75" />
+            <stop offset="1" stopColor={sunCol} stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={`moon${id}`}>
+            <stop offset="0" stopColor={moonCol} stopOpacity="0.5" />
+            <stop offset="1" stopColor={moonCol} stopOpacity="0" />
+          </radialGradient>
+          <clipPath id={`clip${id}`}>
+            <rect x="0" y="0" width={W} height={H} rx="10" />
           </clipPath>
         </defs>
-        <rect x="1" y="1" width="38" height="21" rx="10" fill={sky} stroke="rgba(255,255,255,0.35)" />
-        <g clipPath="url(#ddclip)">
-          <circle cx={sx} cy={sy} r="4.2" fill="#ffd34d" stroke="#ff9a2a" strokeWidth="1" />
-          <circle cx={mx} cy={my} r="3.6" fill="#e8eeff" />
-          <circle cx={mx + 1.4} cy={my - 0.8} r="3" fill={sky} />
-          {d.night && [[7, 6], [14, 4], [28, 7], [33, 4], [22, 9]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="0.7" fill="#fff" opacity={0.4 + 0.6 * d.k} />)}
+        <g clipPath={`url(#clip${id})`}>
+          <rect x="0" y="0" width={W} height={H} fill={`url(#sky${id})`} />
+          {starA > 0.02 &&
+            STARS.map(([x, y, a], i) => (
+              <circle key={i} cx={x} cy={y} r={a > 0.75 ? 1 : 0.7} fill="#fff" opacity={starA * a * (0.75 + 0.25 * Math.sin(t * 2 + i))} />
+            ))}
+          {sunY < HORIZON + sunR && (
+            <>
+              <circle cx={sunX} cy={sunY} r={sunR * 2.8} fill={`url(#sun${id})`} />
+              <circle cx={sunX} cy={sunY} r={sunR} fill={sunCol} />
+            </>
+          )}
+          {moonY < HORIZON + 8 && (
+            <>
+              <circle cx={moonX} cy={moonY} r="15" fill={`url(#moon${id})`} />
+              <circle cx={moonX} cy={moonY} r="6" fill={moonCol} />
+              <circle cx={moonX + 2.6} cy={moonY - 1.6} r="5" fill={css(top)} opacity={blood ? 0.35 : 0.9} />
+            </>
+          )}
+          <path d={`M0 ${HORIZON - 3} Q 22 ${HORIZON - 14} 46 ${HORIZON - 5} T 96 ${HORIZON - 6} Q 128 ${HORIZON - 16} ${W} ${HORIZON - 4} L ${W} ${H} L 0 ${H} Z`} fill={hills} />
+          <path d={`M0 ${HORIZON + 3} Q 34 ${HORIZON - 4} 70 ${HORIZON + 2} T 140 ${HORIZON} T ${W} ${HORIZON + 2} L ${W} ${H} L 0 ${H} Z`} fill={hills2} />
+          {/* a little cottage whose window lights up at night */}
+          <path d={`M122 ${HORIZON - 1} l 7 -6 l 7 6 v 6 h -14 z`} fill={hills2} />
+          <rect x="127" y={HORIZON + 1} width="3" height="3" fill={d.night ? "#ffcf5a" : "#2a2a20"} />
         </g>
-        <path d="M2 22 Q10 18 18 21 T38 21 L38 24 L2 24 Z" fill={d.night ? "#1a2a1a" : "#3e6a2e"} />
+        <rect x="0.5" y="0.5" width={W - 1} height={H - 1} rx="10" fill="none" stroke="rgba(255,255,255,0.35)" />
       </svg>
-      <small>
-        {d.night ? "🌙 Нощ" : "☀️ Ден"} · {d.night ? "🌅" : "🌙"} след {left} {left === 1 ? "вълна" : "вълни"}
-      </small>
-    </span>
+      <div className="sv-sky-text">
+        <b>{label}</b>
+        <small>{next}</small>
+      </div>
+    </div>
   );
 }

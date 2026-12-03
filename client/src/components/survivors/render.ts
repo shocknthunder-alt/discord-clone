@@ -115,7 +115,7 @@ export interface DrawOpts {
   /** 🗺️ which map (its ground) */
   map?: SurvMapId;
   /** 🌗 the time of day: k = how dark the night is (0..1), dusk = warm light near dawn / dusk (0..1) */
-  day?: { k: number; dusk: number };
+  day?: { k: number; dusk: number; blood?: boolean };
 }
 
 /** World units visible at least (the zoom fits this into the canvas). */
@@ -808,6 +808,38 @@ export class Renderer {
           const sp = shrineSprite();
           c.drawImage(sp, m.x - sp.width / 4, m.y - sp.height / 2 + 6, sp.width / 2, sp.height / 2);
         }
+      } else if (m.kind === MK.wisp) {
+        // ✨ a will-o'-the-wisp: a pale blue flame bobbing above the grass with a soft halo and a tail of sparks
+        const t = this.clock;
+        const bob = Math.sin(t * 3 + m.x * 0.01) * 6;
+        const y = m.y - 26 + bob;
+        const g = c.createRadialGradient(m.x, y, 2, m.x, y, 46);
+        g.addColorStop(0, "rgba(220,245,255,0.95)");
+        g.addColorStop(0.25, "rgba(120,200,255,0.55)");
+        g.addColorStop(1, "rgba(80,140,255,0)");
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(m.x, y, 46, 0, Math.PI * 2);
+        c.fill();
+        c.save();
+        c.translate(m.x, y);
+        const fl = 1 + Math.sin(t * 11 + m.y) * 0.12;
+        c.beginPath();
+        c.moveTo(0, -16 * fl);
+        c.bezierCurveTo(8, -6, 9, 6, 0, 9);
+        c.bezierCurveTo(-9, 6, -8, -6, 0, -16 * fl);
+        c.fillStyle = "#cdeeff";
+        c.fill();
+        c.beginPath();
+        c.ellipse(0, 2, 3.5, 5, 0, 0, Math.PI * 2);
+        c.fillStyle = "#ffffff";
+        c.fill();
+        c.restore();
+        c.fillStyle = "rgba(0,0,0,0.22)";
+        c.beginPath();
+        c.ellipse(m.x, m.y + 6, 10, 3.5, 0, 0, Math.PI * 2);
+        c.fill();
+        if (!this.lowFx && Math.random() < 0.5) this.particles.push({ x: m.x + (Math.random() - 0.5) * 12, y: y + 6, vx: (Math.random() - 0.5) * 20, vy: 10 + Math.random() * 20, life: 0.7, max: 0.7, col: Math.random() < 0.5 ? "#9fd8ff" : "#e6f7ff", size: 2 });
       } else if (m.kind === MK.fire) {
         // 🔥 an old fireplace: a ring of stones + logs; lit = flames
         c.save();
@@ -2094,6 +2126,7 @@ export class Renderer {
       for (const m of v.marks) {
         if (m.kind === MK.fire && m.p >= 1) hole(m.x, m.y, 30, 260, 0.9);
         else if (m.kind === MK.merchant) hole(m.x, m.y - 60, 20, 220, 0.8);
+        else if (m.kind === MK.wisp) hole(m.x, m.y - 26, 10, 170, 0.8);
         else if (m.kind === MK.shrine || m.kind === MK.portal) hole(m.x, m.y, 20, 200, 0.7);
       }
       for (const q of v.projs) if (FOE.has(q.kind) && q.kind !== PK.poison) hole(q.x, q.y, 0, 40, 0.6);
@@ -2101,8 +2134,8 @@ export class Renderer {
       for (let i = 0; i + 2 < L.length; i += 3) hole(L[i]!, L[i + 1]!, 10, L[i + 2]!, 0.85);
       nc.globalCompositeOperation = "source-over";
       c.drawImage(N, 0, 0, this.w, this.h);
-      // the moon's cold light on top
-      c.fillStyle = `rgba(60,90,160,${0.08 * dk})`;
+      // the moon's cold light on top (🩸 a red one under the blood moon)
+      c.fillStyle = o.day?.blood ? `rgba(170,20,30,${0.1 + 0.12 * dk})` : `rgba(60,90,160,${0.08 * dk})`;
       c.fillRect(0, 0, this.w, this.h);
     }
 
@@ -2174,6 +2207,7 @@ export class Renderer {
     }
     c.restore();
     for (const m of v.marks) if (m.kind === MK.shrine) arrow(m.x, m.y, "#ffe27a", "🕯️");
+    for (const m of v.marks) if (m.kind === MK.wisp) arrow(m.x, m.y, "#9fd8ff", "✨");
     for (const m of v.marks) if (m.kind === MK.deal) arrow(m.x, m.y, "#ff4d6a", "⚖️");
     for (const m of v.marks) if (m.kind === MK.merchant) arrow(m.x, m.y, "#ffd34d", "🛒");
     for (const m of v.marks) if (m.kind === MK.fire && m.p < 1) arrow(m.x, m.y, "#ffb02e", "🔥");
