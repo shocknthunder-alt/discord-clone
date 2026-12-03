@@ -106,44 +106,19 @@ function normalize(s: string): string {
     .trim();
 }
 
-function distance(a: string, b: string): number {
-  if (a === b) return 0;
-  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    let last = prev[0]!;
-    prev[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const tmp = prev[j]!;
-      prev[j] = Math.min(prev[j]! + 1, prev[j - 1]! + 1, last + (a[i - 1] === b[j - 1] ? 0 : 1));
-      last = tmp;
-    }
-  }
-  return prev[b.length]!;
-}
-
 /**
- * Typos are forgiven word by word, and only in longer words: a whole-answer budget used to let
- * "Томи штарк" pass for "Тони Старк" (two small slips in two short words = a different name).
- * Short words (≤5 letters) and numbers must be exact; the first letter of a word must be right;
- * 6–10 letters allow one slip, 11+ letters two.
+ * Strict on purpose (owner, 2026-12-03): no typo forgiveness any more — "ърнест хемигуей" used to pass for
+ * "Ърнест Хемингуей", "Томи штарк" for "Тони Старк". Only case, ё/е, accents, punctuation, spaces and
+ * English articles are ignored; other accepted spellings (surname only, Latin, short forms) go in the
+ * question's aliases.
  */
-function wordMatches(guess: string, target: string): boolean {
-  if (guess === target) return true;
-  if (/\p{N}/u.test(target) || guess[0] !== target[0]) return false;
-  const allowed = target.length >= 11 ? 2 : target.length >= 6 ? 1 : 0;
-  return allowed > 0 && Math.abs(guess.length - target.length) <= allowed && distance(guess, target) <= allowed;
-}
-
 function isCorrect(text: string, q: TriviaQuestion): boolean {
   const guess = normalize(text);
   if (!guess || guess.length > 60) return false;
+  const tight = guess.replace(/ /g, "");
   for (const candidate of [q.answer, ...q.aliases]) {
     const target = normalize(candidate);
-    if (!target) continue;
-    if (guess === target || guess.replace(/ /g, "") === target.replace(/ /g, "")) return true;
-    const gw = guess.split(" ");
-    const tw = target.split(" ");
-    if (gw.length === tw.length && tw.every((w, i) => wordMatches(gw[i]!, w))) return true;
+    if (target && (guess === target || tight === target.replace(/ /g, ""))) return true;
   }
   return false;
 }
