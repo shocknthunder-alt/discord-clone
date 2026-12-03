@@ -329,9 +329,28 @@
   font-weight: 700;
   text-shadow: 0 1px 2px #000;
 }
-.sv-gold-forge {
-  font-size: 12px;
-  opacity: 0.9;
+.sv-forge-pay {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+.sv-forge-pay button {
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 210, 120, 0.25);
+  border-radius: 999px;
+  background: rgba(30, 20, 10, 0.7);
+  color: inherit;
+}
+.sv-forge-pay button em {
+  font-style: normal;
+  opacity: 0.7;
+  margin-left: 4px;
+}
+.sv-forge-pay button.on {
+  border-color: #ffd34d;
+  background: rgba(255, 210, 80, 0.18);
+  box-shadow: 0 0 8px rgba(255, 210, 80, 0.3);
 }
 .sv-menu .sv-refund {
   grid-column: 1 / -1;
@@ -2899,4 +2918,60 @@
   max-width: calc(100vw - 16px);
   color: #eee;
   font-family: inherit;
+}
+
+/* 🛡️ engraved gear slot pictures (SlotIcon.tsx) */
+.sl-icon {
+  width: 1.15em;
+  height: 1.15em;
+  display: inline-block;
+  vertical-align: -0.2em;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.7)) drop-shadow(0 0 3px rgba(255, 220, 150, 0.15));
+}
+.sl-shape > * {
+  fill: url(#slg);
+  stroke: #2a2016;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.sl-shape .sl-line {
+  fill: none;
+  stroke: rgba(255, 245, 220, 0.55);
+  stroke-width: 0.9;
+}
+.sl-shape .sl-cut {
+  fill: none;
+  stroke: #2a2016;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.sl-shape .sl-cut.thin {
+  stroke-width: 0.9;
+}
+.sl-shape .sl-rivet {
+  fill: #f4ead2;
+  stroke: #2a2016;
+  stroke-width: 0.6;
+}
+.sl-shape .sl-chain {
+  fill: none;
+  stroke: #c8b48a;
+  stroke-width: 1.4;
+  stroke-dasharray: 1.6 1;
+}
+.sl-shape .sl-gem {
+  fill: #6aa8ff;
+  stroke: #1a2a40;
+  stroke-width: 0.6;
+}
+.sv-doll-icon .sl-icon {
+  width: 30px;
+  height: 30px;
+}
+.sv-doll-slot.empty .sv-doll-icon .sl-icon {
+  opacity: 0.85;
+}
+.sv-craft-kinds button span .sl-icon {
+  width: 28px;
+  height: 28px;
 }

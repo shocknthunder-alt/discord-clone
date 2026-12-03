@@ -62,6 +62,7 @@ import {
   survLookKey,
   isUniquePower,
   isDeadPower,
+  survMythicValue,
   SURV_CRAFT,
   SURV_ITEM_KINDS,
   type SurvItemKind,
@@ -74,7 +75,7 @@ import { useAuthStore } from "../../store/authStore";
 import { survMusic } from "../blocks/music";
 import { DIFF_MECHANICS, HORDE_FROM, PET_TEXT, hordeOver } from "./content";
 import { MYTHIC_FLAVOUR } from "./content";
-import { DIFF_NAMES, GEAR_STAT_TEXT, ITEM_FLAVOUR, ITEM_TEXT, KIND_TEXT, RARITY, SLOT_ICON, SLOT_TEXT, diffText } from "./content";
+import { DIFF_NAMES, GEAR_STAT_TEXT, ITEM_FLAVOUR, ITEM_TEXT, KIND_TEXT, RARITY, SLOT_TEXT, diffText } from "./content";
 import { COMBO_SHORT, BOSS_ULT, BOSS_TOTEMS, ULT_DESC, weaponStats, WEAPON_RANGE, RANGE_TEXT, type WeaponId as WId } from "./content";
 
 /** ⚔️ a weapon's damage for the cards / tooltips: "18 → 28 щети на удар · ×2" (before the hero's bonuses) */
@@ -89,7 +90,8 @@ import { COMBOS, COMBO_IDS, TEMPERS, TIER_ROMAN, comboTier, combosOf, type Tempe
 import { GIFTS, GODS, MAPS, RELICS, RUNE_TEXT, MISSION_ALTARS, isRelic, type GiftId } from "./content";
 import { DEAL_TEXT, ELEMENT_TEXT, PET_TRICK, TALENT_KEY_NAME, TALENT_STAT, WEAPON_ELEMENT } from "./content";
 import { ACH_TEXT, BOSS_MOVE_DESC, BOSS_ORDER, BOSS_SPELLS, SKIN_TEXT, BOSS_WAVE_EVERY, CURSE_TEXT, ENEMIES, HEROES, HERO_IDS, META_TEXT, PASSIVES, WAVE_SECONDS, WEAPONS, WEAPON_IDS, fmtTime, weaponUpText, type EnemyId, type PassiveId, type WeaponId } from "./content";
-import { CONS, FX, World, isBossWave, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
+import { SlotIcon } from "./SlotIcon";
+import { CONS, FX, MERCHANT_NAME, WARE_TEXT, World, isBossWave, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
 import { SNAP_HZ, decodeSnapshot, encodeSnapshot, lerpView, type GuestInput, type GuestMsg, type HostMsg, type NetPlayer, type Snapshot } from "./net";
 import { Renderer } from "./render";
 import type { Renderer3D } from "./render3d";
@@ -284,6 +286,12 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   const [recSel, setRecSel] = useState<string[]>([]);
   /** ⚒️ crafting: the kind picked, the last thing made */
   const [craftKind, setCraftKind] = useState<SurvItemKind>("ring");
+  // ⚒️ how to pay for forging: a choice of its own (2026-12-03, owner), remembered
+  const [forgePay, setForgePayState] = useState<"dust" | "gold">(() => (localStorage.getItem("survForgePay") === "gold" ? "gold" : "dust"));
+  const setForgePay = (v: "dust" | "gold") => {
+    setForgePayState(v);
+    localStorage.setItem("survForgePay", v);
+  };
   const [crafted, setCrafted] = useState<SurvItem | null>(null);
   const dragRef = useRef<string | null>(null);
   const [mapSel, setMapSel] = useState<SurvMapId>(() => load<SurvMapId>("survMap", "polyana"));
@@ -1472,7 +1480,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           <div className="poe-sep" />
           {it.s.map(([k, v], i) => (isDeadPower(k) || (k === "amount" && kind !== "weapon") ? null :
             <div key={i} className={`poe-mod ${i === 0 ? "implicit" : ""} ${isUniquePower(k) ? (k.startsWith("m") ? "myth" : "uniq") : ""}`}>
-              {GEAR_STAT_TEXT[k]?.(v) ?? k}
+              {GEAR_STAT_TEXT[k]?.(survMythicValue(k, v)) ?? k}
             </div>
           ))}
           {it.r >= 3 && (
@@ -2344,7 +2352,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               }}
               title={it ? "" : `${SLOT_TEXT[slot]} — празно (пусни предмет тук или цъкни, за да видиш какво става)`}
             >
-              <span className="sv-doll-icon">{it ? <img src={itemIcon(it.b, it.r)} alt="" draggable={false} /> : SLOT_ICON[slot]}</span>
+              <span className="sv-doll-icon">{it ? <img src={itemIcon(it.b, it.r)} alt="" draggable={false} /> : <SlotIcon slot={slot} />}</span>
               <small>{t ? t.name : SLOT_TEXT[slot]}</small>
             </div>
           );
@@ -2453,7 +2461,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                       const n = freeCount(sl);
                       return (
                         <button key={sl} className={`${gearSlot === sl ? "on" : ""} ${n ? "" : "none"}`} onClick={() => setGearSlot(gearSlot === sl ? null : sl)} title={`${SLOT_TEXT[sl]}: ${n} свободни`}>
-                          {SLOT_ICON[sl]}
+                          <SlotIcon slot={sl} />
                           {n > 0 && <em>{n}</em>}
                         </button>
                       );
@@ -2555,7 +2563,9 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                   <div className="sv-craft-kinds">
                     {SURV_ITEM_KINDS.map((k) => (
                       <button key={k} className={craftKind === k ? "on" : ""} onClick={() => setCraftKind(k)}>
-                        <span>{SLOT_ICON[k === "ring" ? "ring1" : k]}</span>
+                        <span>
+                          <SlotIcon slot={k} />
+                        </span>
                         <small>{KIND_TEXT[k]}</small>
                       </button>
                     ))}
@@ -2574,10 +2584,22 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                 </div>
                 <div className="sv-forge-step">
                   <b>2. Как да се изкове?</b> <span className="sv-dim">(по-скъпото коване дава по-редки неща)</span>
+                  <div className="sv-forge-pay">
+                    <span>Плащаш с:</span>
+                    <button className={forgePay === "dust" ? "on" : ""} onClick={() => setForgePay("dust")}>
+                      ✨ Прах <em>{dust}</em>
+                    </button>
+                    <button className={forgePay === "gold" ? "on" : ""} onClick={() => setForgePay("gold")}>
+                      🪙 Злато <em>{profile.gold ?? 0}</em>
+                    </button>
+                  </div>
                   <div className="sv-craft-tiers">
                     {SURV_CRAFT.map((t, i) => {
                       const sum = t.weights.reduce((x, y) => x + y, 0);
-                      const can = dust >= t.cost;
+                      const gold = forgePay === "gold";
+                      const price = gold ? survCraftGold(i, forgeDiff) : t.cost;
+                      const have = gold ? (profile.gold ?? 0) : dust;
+                      const can = have >= price;
                       return (
                         <div key={i} className={`sv-tier ${can ? "" : "poor"}`}>
                           <b>{["🔨 Обикновено", "⚒️ Майсторско", "👑 Царско"][i]} коване</b>
@@ -2593,13 +2615,14 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                               ) : null,
                             )}
                           </small>
-                          <button className="sv-big" disabled={!can} onClick={() => craft(gh, craftKind, i)}>
-                            Изкови за {t.cost} ✨
+                          <button className="sv-big" disabled={!can} onClick={() => craft(gh, craftKind, i, gold)}>
+                            Изкови за {price} {gold ? "🪙" : "✨"}
                           </button>
-                          {!can && <small className="sv-dim">не стигат {t.cost - dust} ✨</small>}
-                          <button className="sv-gold-forge" disabled={(profile.gold ?? 0) < survCraftGold(i, forgeDiff)} onClick={() => craft(gh, craftKind, i, true)} title="Същото коване, платено със злато (по-скъпо за по-високо ниво на предмета)">
-                            или за 🪙 {survCraftGold(i, forgeDiff)}
-                          </button>
+                          {!can && (
+                            <small className="sv-dim">
+                              не стигат {price - have} {gold ? "🪙" : "✨"}
+                            </small>
+                          )}
                         </div>
                       );
                     })}
@@ -2614,7 +2637,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                     <small className="sv-dim">Отиде в торбата — сложи го в 🧍 Екипировка.</small>
                   </div>
                 )}
-                {dust < SURV_CRAFT[0]!.cost && (
+                {forgePay === "dust" && dust < SURV_CRAFT[0]!.cost && (
                   <div className="sv-dim">
                     Нямаш достатъчно прах. Рециклирай ненужните предмети в{" "}
                     <button className="sv-link" onClick={() => setGearView("recycle")}>
@@ -3105,7 +3128,7 @@ ${HEROES[me_.hero].skill.desc}`}>
           <div className="sv-offers-title">
             {offers.rk === "shop" ? (
               <>
-                🛒 Пътуващият търговец <small className="sv-dim">— купувай с монетите от тази игра (🪙 {hud?.gold ?? 0}; каквото похарчиш, не го носиш накрая)</small>
+                🛒 {MERCHANT_NAME} и каруцата му <small className="sv-dim">— „Хубави неща, чедо, няма такива по пазарите!“ Купувай с монетите от тази игра (🪙 {hud?.gold ?? 0}; каквото похарчиш, не го носиш накрая)</small>
               </>
             ) : offers.rk === "deal" ? (
               <>
@@ -3125,6 +3148,21 @@ ${HEROES[me_.hero].skill.desc}`}>
                     <b>{DEAL_TEXT[o.id].name}</b>
                     <small className="sv-deal-price">💀 Цена: {DEAL_TEXT[o.id].price}</small>
                     <small className="sv-deal-gain">✨ Награда: {DEAL_TEXT[o.id].gain}</small>
+                  </>
+                ) : o.kind === "ware" ? (
+                  <>
+                    <span className="sv-card-emoji">{WARE_TEXT[o.id].icon}</span>
+                    <b>{WARE_TEXT[o.id].name}</b>
+                    {(o.id === "bundle" || o.id === "mythbox") && <span className="sv-card-lvl new">остава след играта</span>}
+                    <small>{WARE_TEXT[o.id].desc}</small>
+                    <span className="sv-card-price">🪙 {o.cost}</span>
+                  </>
+                ) : o.kind === "restock" ? (
+                  <>
+                    <span className="sv-card-emoji">🔄</span>
+                    <b>Друга стока</b>
+                    <small>„Чакай да бръкна по-надълбоко в каруцата…“ — нови 4 неща.</small>
+                    <span className="sv-card-price">🪙 {o.cost}</span>
                   </>
                 ) : o.kind === "chest" || o.kind === "reroll" || o.kind === "banish" ? (
                   <>

@@ -494,6 +494,8 @@ test.describe("🧟 Шмиркленд", () => {
     // 10 slots around the hero; Пейо has nothing on (his armour was broken down), Баткан his weapon
     await expect(b.page.locator(".sv-doll-slot")).toHaveCount(10);
     await expect(b.page.locator(".sv-doll-slot:not(.empty)")).toHaveCount(0);
+    await expect(b.page.locator(".sv-doll-slot.empty .sl-icon")).toHaveCount(10);
+    await b.page.locator(".sv-doll").screenshot({ path: "explore/surv-slot-icons.png" });
     await b.page.locator(".sv-gear-heroes button").nth(4).click();
     await expect(b.page.locator(".sv-doll-slot:not(.empty)")).toHaveCount(used.size);
     await expect(b.page.locator(".sv-doll-slot.s-weapon")).not.toHaveClass(/empty/);
@@ -527,6 +529,12 @@ test.describe("🧟 Шмиркленд", () => {
     await b.page.locator(".sv-gear-tabs button", { hasText: "Ковачница" }).click();
     await expect(b.page.locator(".sv-forge .sv-tier")).toHaveCount(3);
     await b.page.screenshot({ path: "explore/surv-craft.png" });
+    // pay with dust or gold: a choice of its own, the prices follow it
+    await b.page.locator(".sv-forge-pay button", { hasText: "Злато" }).click();
+    await expect(b.page.locator(".sv-forge .sv-tier .sv-big").first()).toContainText("🪙");
+    await b.page.screenshot({ path: "explore/surv-craft-gold.png" });
+    await b.page.locator(".sv-forge-pay button", { hasText: "Прах" }).click();
+    await expect(b.page.locator(".sv-forge .sv-tier .sv-big").first()).toContainText("✨");
     await b.page.locator(".sv-gear-tabs button", { hasText: "Екипировка" }).click();
     // 📖 the guide: every combo and evolution
     await b.page.locator(".sv-tabs button", { hasText: "Наръчник" }).click();

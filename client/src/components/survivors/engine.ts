@@ -259,7 +259,10 @@ export const CONS_MAX = 3;
 /** 🎒 an item pickup is k = GK.item + rarity (10..13) */
 export const isItemGem = (k: number) => k >= GK.item && k <= GK.item + 4;
 /** map marks */
-export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12, deal: 13, fire: 14, jar: 15, brine: 16, hoe: 17, broom: 18 } as const;
+export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12, deal: 13, fire: 14, jar: 15, brine: 16, hoe: 17, broom: 18, merchant: 19 } as const;
+/** 🛒 the merchant every 5th wave: Дядо Добри drives his cart up to you (2026-12-03, owner) */
+export const MERCHANT_EVERY = 5;
+export const MERCHANT_NAME = "Дядо Добри";
 /** Баба Кукуруз: how long her hoe's strip is, how far a broom flight goes */
 export const HOE_LEN = 400;
 export const BROOM_LEN = 640;
@@ -366,6 +369,9 @@ export interface Player extends RPlayer {
   /** gift timers: lightning, sun flare, veil, storm cool-down */
   gT: { strike: number; flare: number; veil: number; storm: number };
   veilN: number;
+  /** 🛒 wares bought from Дядо Добри; wine works while wave < wineW */
+  wares: Set<WareId>;
+  wineW?: number;
   /** Мокош's blessing saved you already */
   saved: boolean;
   /** 💎 boss relics (this game), the dragon's heart used, the bell timer */
@@ -548,6 +554,9 @@ export interface Mark extends RMark {
   /** (2026-12-02) total time of a direction mark (broom / hoe), the damage it does */
   d?: number;
   dmg?: number;
+  /** 🛒 the merchant's cart: where it stops, 0 driving in / 1 standing / 2 driving away */
+  tx?: number;
+  st?: number;
 }
 
 export type Offer =
@@ -565,7 +574,26 @@ export type Offer =
   | { kind: "reroll"; cost: number }
   | { kind: "banish"; id: WeaponId; cost: number }
   /** ⚖️ a crossroads deal */
-  | { kind: "deal"; id: DealId };
+  | { kind: "deal"; id: DealId }
+  /** 🛒 (2026-12-03) Дядо Добри's own wares, and "show me other things" */
+  | { kind: "ware"; id: WareId; cost: number }
+  | { kind: "restock"; cost: number };
+
+/** 🛒 Дядо Добри's wares: odd, one-of-a-kind things for this game's gold (owner wanted interesting offers) */
+export type WareId = "bundle" | "mythbox" | "wine" | "horseshoe" | "beads" | "recipe" | "dice" | "honey" | "rakia" | "cross";
+export const WARE_IDS: WareId[] = ["bundle", "mythbox", "wine", "horseshoe", "beads", "recipe", "dice", "honey", "rakia", "cross"];
+export const WARE_TEXT: Record<WareId, { icon: string; name: string; desc: string }> = {
+  bundle: { icon: "🎁", name: "Вързоп от каруцата", desc: "Истински предмет — поне рядък — за теб. Остава ти и след играта (в 🎒 Снаряжение)." },
+  mythbox: { icon: "🗝️", name: "Заключеното ковчеже", desc: "„Не го отварях от младини…“ Уникален предмет за след играта, 20% да е митичен." },
+  wine: { icon: "🍷", name: "Мелнишко вино", desc: "+40% щети за следващите 3 вълни." },
+  horseshoe: { icon: "🍀", name: "Подкова за късмет", desc: "До края на играта: +25% късмет и +40% обхват на прибиране." },
+  beads: { icon: "🧿", name: "Синьо мънисто", desc: "Пази от уроки: следващите 4 удара по теб не те нараняват." },
+  recipe: { icon: "📜", name: "Тайната рецепта", desc: "Оръжие на ниво 8 еволюира веднага — без нужната пасивка." },
+  dice: { icon: "🎲", name: "Заровете на дядото", desc: "Хвърли: 50% всички оръжия +1 ниво, 50% губиш половината си живот." },
+  honey: { icon: "🍯", name: "Буркан планински мед", desc: "Пълен живот и +15% максимален живот до края на играта." },
+  rakia: { icon: "🥃", name: "Ракия за кураж", desc: "Умението (Q/E) е готово веднага и се зарежда 20% по-бързо до края." },
+  cross: { icon: "✝️", name: "Сребърен кръст", desc: "+40% щети срещу босове и елитни врагове до края на играта." },
+};
 
 /** ⚖️ crossroads deals: a price + a reward */
 export type DealId = "blood" | "bossbet" | "trade" | "glass" | "greed" | "haste";
@@ -897,6 +925,7 @@ export class World {
         blessed: new Set(),
         gT: { strike: 2, flare: 3, veil: 0, storm: 0 },
         veilN: 0,
+        wares: new Set(),
         saved: false,
         relics: [],
         heartUsed: false,
@@ -1064,6 +1093,9 @@ export class World {
     if (rl("bearking")) (s.maxHp *= 1.4), (s.armor += 2);
     if (rl("babakriva")) s.speed += 0.15;
     if (rl("torbalan")) (s.magnet += 0.5), (s.maxHp *= 1.15), (s.greed += 0.1);
+    // 🛒 Дядо Добри's wares
+    if ((p.wineW ?? 0) > this.wave) s.might += 0.4;
+    if (p.wares?.has("horseshoe")) (s.luck += 0.25), (s.magnet += 0.4);
     // ⚖️ deals
     if (p.deal) {
       s.maxHp *= p.deal.hp;
@@ -1273,6 +1305,8 @@ export class World {
 
   private startWave() {
     this.wave++;
+    // 🍷 the merchant's wine wears off
+    for (const p of this.players) if (p.wineW && p.wineW === this.wave) this.refreshStats(p);
     this.waveT = 0;
     const w = this.wave;
     const pf = 1 + 0.6 * (this.pf - 1);
@@ -1527,11 +1561,16 @@ export class World {
     this.breakT = this.bw(this.wave) ? WAVE_BREAK + 2 : WAVE_BREAK;
     this.waveLeft = 0;
     this.boss = null;
-    // 🛒 the travelling merchant after every 4th wave
-    if (this.wave % 4 === 0 && !this.mission) {
-      this.breakT += 3;
-      this.fx.push([FX.banner, "🛒 Пътуващият търговец спря каруцата!", 2]);
-      this.openSpecial("shop");
+    // 🛒 every 5th wave Дядо Добри drives his cart up to the party; the shop opens when he stops
+    if (this.wave % MERCHANT_EVERY === 0 && !this.mission) {
+      this.breakT += 6;
+      const ps = this.alive.length ? this.alive : this.players;
+      const cx = ps.reduce((s, p) => s + p.x, 0) / Math.max(1, ps.length);
+      const cy = ps.reduce((s, p) => s + p.y, 0) / Math.max(1, ps.length);
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      this.marks = this.marks.filter((m) => m.kind !== MK.merchant);
+      this.marks.push({ kind: MK.merchant, x: cx - dir * 760, y: cy + 150, r: 120, p: 0, t: 60, a: dir, tx: cx - dir * 150, st: 0 });
+      this.fx.push([FX.banner, `🛒 ${MERCHANT_NAME} кара каруцата насам…`, 2]);
     }
   }
 
@@ -1796,7 +1835,8 @@ export class World {
     if (!g.mStorm && !g.mPhoenix && !g.mCritBoom && !g.mChrono && !g.mLeech && !g.mVolley) return;
     if ((p.stormMT -= dt) > 0) return;
     p.stormMT = SURV_MYTHIC_EVERY;
-    const pow = (v: number) => this.skillDmg(p, Math.min(70, v));
+    // the same power on several items stacks (survGearStats caps each item, then adds them up)
+    const pow = (v: number) => this.skillDmg(p, Math.min(700, v));
     const near = this.within(p.x, p.y, 520).filter((e) => e.type !== "pot" && e.type !== "altar");
     if (g.mStorm) {
       // ⚡ Буря: lightning on 6 enemies
@@ -1813,7 +1853,7 @@ export class World {
     if (g.mChrono) {
       // ⏳ Спряно време: everything but bosses round you freezes for a moment
       this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 300, 4]);
-      for (const e of this.within(p.x, p.y, 300)) if (!e.boss && e.type !== "pot" && e.type !== "altar") e.frozenT = Math.max(e.frozenT, Math.min(2, g.mChrono));
+      for (const e of this.within(p.x, p.y, 300)) if (!e.boss && e.type !== "pot" && e.type !== "altar") e.frozenT = Math.max(e.frozenT, Math.min(12, g.mChrono));
     }
     if (g.mLeech) this.heal(p, p.maxHp * 0.05); // old items: 💧 Извор
     if (g.mVolley) p.invulnT = Math.max(p.invulnT, 1.5); // old items: 🛡️ Щит
@@ -5367,6 +5407,28 @@ export class World {
         }
         // the fires go out with the wave
         if (this.task?.kind !== "fires" || this.task.state !== 0) m.t = Math.min(m.t, 6);
+      } else if (m.kind === MK.merchant) {
+        if (m.st === 0) {
+          // driving in
+          const left = (m.tx ?? m.x) - m.x;
+          const stepX = Math.sign(left) * Math.min(Math.abs(left), 330 * dt);
+          m.x += stepX;
+          if (Math.abs(left) < 1) {
+            m.st = 1;
+            m.p = 1;
+            m.t = 600;
+            this.fx.push([FX.banner, `🛒 ${MERCHANT_NAME} спря каруцата!`, 2]);
+            this.openSpecial("shop");
+          }
+        } else if (m.st === 1) {
+          // stays while the shop is open (or waiting behind other cards)
+          if (!(this.choosing && this.roundKind === "shop") && !this.specials.includes("shop")) {
+            m.st = 2;
+            m.p = 0;
+            m.t = 4;
+            this.fx.push([FX.text, Math.round(m.x), Math.round(m.y - 120), "„Със здраве!“", "#ffe27a"]);
+          }
+        } else m.x += m.a * 300 * dt;
       } else if (m.kind === MK.deal) {
         const inside = this.alive.some((p) => dist2(p.x, p.y, m.x, m.y) < m.r * m.r);
         m.p = inside ? m.p + dt / 2 : Math.max(0, m.p - dt / 6);
@@ -5600,6 +5662,34 @@ export class World {
   /** 🛒 what the merchant has: 2 upgrades, bread, a chest, +1 🎲 or a ban — dearer every wave */
   shopOffers(p: Player): Offer[] {
     const w = this.wave;
+    const price: Record<WareId, number> = {
+      bundle: 200 + 20 * w,
+      mythbox: 600 + 50 * w,
+      wine: 60 + 10 * w,
+      horseshoe: 80 + 10 * w,
+      beads: 50 + 8 * w,
+      recipe: 150 + 20 * w,
+      dice: 40 + 8 * w,
+      honey: 45 + 6 * w,
+      rakia: 70 + 10 * w,
+      cross: 90 + 12 * w,
+    };
+    const ok = WARE_IDS.filter((id) => {
+      if (id === "recipe") return p.weapons.some((x) => !x.evo && x.lvl >= MAX_WEAPON_LEVEL);
+      if (id === "dice") return p.weapons.some((x) => !x.evo && x.lvl < MAX_WEAPON_LEVEL);
+      if (id === "mythbox") return Math.random() < 0.35; // he doesn't always have it
+      if (id === "horseshoe") return !p.wares.has("horseshoe");
+      if (id === "cross") return !p.wares.has("cross");
+      return true;
+    }).sort(() => Math.random() - 0.5);
+    const out: Offer[] = ok.slice(0, 4).map((id) => ({ kind: "ware" as const, id, cost: Math.round(price[id]) }));
+    out.push({ kind: "restock", cost: Math.round(15 + 3 * w) });
+    return out;
+  }
+
+  /** 🛒 the old merchant's cards (before 2026-12-03): upgrades, bread, a chest, a reroll, a ban */
+  oldShopOffers(p: Player): Offer[] {
+    const w = this.wave;
     const out: Offer[] = [];
     const ups = this.candidates(p, true).sort(() => Math.random() - 0.5);
     const fresh = this.candidates(p).filter((o) => "lvl" in o && o.lvl === 1).sort(() => Math.random() - 0.5);
@@ -5659,6 +5749,64 @@ export class World {
     }
   }
 
+  /** 🛒 what Дядо Добри's wares do (host side, like everything else) */
+  private applyWare(p: Player, id: WareId) {
+    const pi = this.players.indexOf(p);
+    const say = (t: string) => this.fx.push([FX.chest, pi, [`${WARE_TEXT[id].icon} ${WARE_TEXT[id].name}`, t]]);
+    p.wares.add(id);
+    if (id === "bundle") {
+      const r = Math.max(2, survRollRarity(Math.random, this.diff, p.st.luck ?? 0));
+      p.loot.push(r);
+      say(`🎒 ${RARITY[r]!.name} предмет — ще го намериш в Снаряжение след играта`);
+    } else if (id === "mythbox") {
+      const r = Math.random() < 0.2 ? 4 : 3;
+      p.loot.push(r);
+      say(r === 4 ? "✧ МИТИЧЕН предмет! Дядото се прекръсти." : `🎒 ${RARITY[r]!.name} предмет за след играта`);
+    } else if (id === "wine") {
+      p.wineW = this.wave + 4;
+      this.refreshStats(p);
+      say("+40% щети за следващите 3 вълни. Наздраве!");
+    } else if (id === "horseshoe") {
+      say("+25% късмет, +40% прибиране");
+    } else if (id === "beads") {
+      p.veilN += 4;
+      p.veil = true;
+      say("4 удара минават покрай теб");
+    } else if (id === "recipe") {
+      const w = this.recipeWeapon(p);
+      if (w) {
+        w.evo = true;
+        p.evos++;
+        this.fx.push([FX.evolve, pi, WEAPON_IDS.indexOf(w.id)]);
+        say(`${WEAPONS[w.id].evo.name}!`);
+      }
+    } else if (id === "dice") {
+      if (Math.random() < 0.5) {
+        for (const x of p.weapons) if (!x.evo) x.lvl = Math.min(MAX_WEAPON_LEVEL, x.lvl + 1);
+        say("🎉 Шестица! Всички оръжия +1 ниво");
+      } else {
+        p.hp = Math.max(1, p.hp * 0.5);
+        say("💀 Единица… половината живот отиде");
+      }
+    } else if (id === "honey") {
+      p.deal.hp *= 1.15;
+      this.refreshStats(p);
+      p.hp = p.maxHp;
+      say("пълен живот, +15% максимален живот");
+    } else if (id === "rakia") {
+      p.skillCd = 0;
+      p.gear = { ...p.gear, skillCd: (p.gear.skillCd ?? 0) + 20 };
+      say("умението е готово и се зарежда 20% по-бързо");
+    } else if (id === "cross") {
+      p.gear = { ...p.gear, tBoss: (p.gear.tBoss ?? 0) + 40 };
+      say("+40% щети срещу босове и елитни");
+    }
+  }
+
+  private recipeWeapon(p: Player) {
+    return p.weapons.find((x) => !x.evo && x.lvl >= MAX_WEAPON_LEVEL);
+  }
+
   /** 🤝 a joint strike: a blast between the two + both get a short power-up */
   private jointStrike(a: Player, b: Player) {
     this.jointCd = 12;
@@ -5708,7 +5856,14 @@ export class World {
       if (o) {
         if (this.gold < offerCost(o)) return;
         this.gold -= offerCost(o);
-        if (o.kind === "buy") this.apply(p, o.what);
+        if (o.kind === "restock") {
+          // other wares on the cart (the price is paid, the list is new)
+          this.offers.set(uid, this.shopOffers(p));
+          this.shopVer++;
+          return;
+        }
+        if (o.kind === "ware") this.applyWare(p, o.id);
+        else if (o.kind === "buy") this.apply(p, o.what);
         else if (o.kind === "chest") this.openChest(p);
         else if (o.kind === "reroll") p.rerolls++;
         else if (o.kind === "banish") p.banned.add(o.id);
@@ -5809,5 +5964,7 @@ export function offerTitle(o: Offer): string {
   if (o.kind === "reroll") return "🎲 +1 ново теглене";
   if (o.kind === "banish") return `🚫 Без ${WEAPONS[o.id].name}`;
   if (o.kind === "deal") return "⚖️ Сделка";
+  if (o.kind === "ware") return `${WARE_TEXT[o.id].icon} ${WARE_TEXT[o.id].name}`;
+  if (o.kind === "restock") return "🔄 Друга стока";
   return o.kind === "gold" ? "🪙 +25 злато" : "❤️ Хляб и сол (+50% живот)";
 }

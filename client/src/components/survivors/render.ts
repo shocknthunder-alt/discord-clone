@@ -1,6 +1,7 @@
 import type { SurvHeroId, SurvMapId } from "@discord-clone/shared";
 import { AFFIXES, AFFIX_TEXT, COMBO_IDS, ENEMIES, ENEMY_IDS, HEROES, RARITY, type EnemyId } from "./content";
 import { BROOM_LEN, FX, GK, HEROES_ORDER, HOE_LEN, MK, PK, type Fx, type RPlayer, type RView } from "./engine";
+import { drawMerchant } from "./merchant";
 import { decorSprite, enemySize, enemySprite, garlicSprite, groundTile, heroSprite, petSprite, pickupSprite, projSprite, shrineSprite } from "./sprites";
 
 // 🧟 Шмиркленд — draws a view (the host's world, or a guest's snapshot) onto the canvas: meadow, scenery,
@@ -218,9 +219,13 @@ export class Renderer {
   }
 
   resize(cssW: number, cssH: number) {
-    this.dpr = Math.min(2, window.devicePixelRatio || 1) * (this.quality === "high" ? 1 : this.quality === "low" ? 0.6 : this.q);
     this.w = Math.max(1, cssW);
     this.h = Math.max(1, cssH);
+    // (2026-12-03) full screen on a 1440p / 4K screen = 4–8 million pixels a frame: friends lost fps (and their
+    // streams stuttered). The picture is capped at a pixel budget and the browser scales it up.
+    const budget = this.quality === "high" ? 2560 * 1440 : this.quality === "low" ? 1280 * 720 : 1920 * 1080;
+    const cap = Math.sqrt(budget / (this.w * this.h));
+    this.dpr = Math.min(2, window.devicePixelRatio || 1, cap) * (this.quality === "high" ? 1 : this.quality === "low" ? 0.6 : this.q);
     this.canvas.width = Math.round(this.w * this.dpr);
     this.canvas.height = Math.round(this.h * this.dpr);
     // by area, so narrow / tall windows (phones) are not tiny
@@ -946,6 +951,8 @@ export class Renderer {
       }
     };
     for (const m of v.marks) if (m.kind === MK.shrine || m.kind === MK.portal || m.kind === MK.deal || m.kind === MK.fire) drawMark(m);
+    // 🛒 Дядо Добри's cart (a = direction, p = 1 when he has stopped)
+    for (const m of v.marks) if (m.kind === MK.merchant && onScreen(m.x, m.y, 220)) drawMerchant(c, m.x, m.y, ((m as { a?: number }).a ?? 1) < 0 ? -1 : 1, m.p >= 0.5, this.clock);
 
     // ground cracks (Баткан's punch)
     for (let i = this.cracks.length - 1; i >= 0; i--) {
@@ -1345,7 +1352,7 @@ export class Renderer {
       c.fillStyle = `rgba(170,230,30,${0.14 + 0.3 * v.fog})`;
       c.fillRect(x0 - 50, y0 - 50, x1 - x0 + 100, y1 - y0 + 100);
     }
-    for (const m of v.marks) if (m.kind !== MK.shrine && m.kind !== MK.portal && m.kind !== MK.deal && m.kind !== MK.fire) drawMark(m);
+    for (const m of v.marks) if (m.kind !== MK.shrine && m.kind !== MK.portal && m.kind !== MK.deal && m.kind !== MK.fire && m.kind !== MK.merchant) drawMark(m);
     for (const q of v.projs) {
       if (q.kind !== PK.poison || !onScreen(q.x, q.y, q.r + 20)) continue;
       // still arming (q.a < 1): a faint growing spot + a bright ring closing in = "move away", no harm yet
@@ -1942,6 +1949,7 @@ export class Renderer {
     c.restore();
     for (const m of v.marks) if (m.kind === MK.shrine) arrow(m.x, m.y, "#ffe27a", "🕯️");
     for (const m of v.marks) if (m.kind === MK.deal) arrow(m.x, m.y, "#ff4d6a", "⚖️");
+    for (const m of v.marks) if (m.kind === MK.merchant) arrow(m.x, m.y, "#ffd34d", "🛒");
     for (const m of v.marks) if (m.kind === MK.fire && m.p < 1) arrow(m.x, m.y, "#ffb02e", "🔥");
     for (const m of v.marks) if (m.kind === MK.portal) arrow(m.x, m.y, "#c890ff", "🌀");
     for (const e of v.enemies) if (e.type === "altar") arrow(e.x, e.y, "#ffb02a", "🗿");

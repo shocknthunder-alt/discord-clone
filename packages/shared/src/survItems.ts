@@ -71,6 +71,10 @@ export const SURV_MYTHIC_EVERY = 15;
 /** legendary ✦ powers do nothing any more (2026-12-02): they're dropped from the gear sum and hidden on items */
 export const isDeadPower = (k: string) => isUniquePower(k) && !isMythicPower(k);
 export const isMythicPower = (k: string) => k.startsWith("m") && k.length > 2 && k[1] === k[1]!.toUpperCase();
+/** ✧ how strong ONE item's mythic power can be; the same power on several items STACKS (2026-12-03, owner:
+ *  freeze 2 s on two items = 4 s) — each item is capped on its own, then they add up */
+export const SURV_MYTHIC_CAP: Partial<Record<string, number>> = { mPhoenix: 70, mStorm: 70, mCritBoom: 70, mChrono: 2 };
+export const survMythicValue = (k: string, v: number) => Math.min(SURV_MYTHIC_CAP[k] ?? v, v);
 
 
 /** a roll at "common": min..max (percent, except armor / regen / amount); rarer items multiply it */
@@ -289,7 +293,7 @@ export function survGearStats(items: SurvItem[] | undefined, worn: Partial<Recor
     if (!it || used.has(it.id) || !survItemFits(it, hero, slot)) continue;
     used.add(it.id);
     // +projectiles count from the weapon only (2026-12-01); legendary ✦ powers are gone (2026-12-02)
-    for (const [k, v] of it.s) if ((k !== "amount" || slot === "weapon") && !isDeadPower(k)) out[k] = (out[k] ?? 0) + v;
+    for (const [k, v] of it.s) if ((k !== "amount" || slot === "weapon") && !isDeadPower(k)) out[k] = (out[k] ?? 0) + survMythicValue(k, v);
   }
   if (out.amount) out.amount = Math.min(SURV_AMOUNT_MAX, out.amount);
   return out;
@@ -301,7 +305,7 @@ export function cleanSurvGearStats(v: unknown): Partial<Record<SurvGearStat, num
   for (const k of Object.keys(SURV_GEAR_STATS) as SurvGearStat[]) {
     const x = (v as Record<string, unknown>)[k];
     // ten items, legendary at difficulty 10 ≈ 15 × 2.6 × 1.6 each
-    if (typeof x === "number" && Number.isFinite(x) && x > 0) if (!isDeadPower(k)) out[k] = Math.min(k === "amount" ? SURV_AMOUNT_MAX : isUniquePower(k) ? 200 : 600, x);
+    if (typeof x === "number" && Number.isFinite(x) && x > 0) if (!isDeadPower(k)) out[k] = Math.min(k === "amount" ? SURV_AMOUNT_MAX : isMythicPower(k) ? (SURV_MYTHIC_CAP[k] ?? 100) * 10 : isUniquePower(k) ? 200 : 600, x);
   }
   return out;
 }

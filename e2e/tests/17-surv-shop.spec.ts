@@ -27,7 +27,8 @@ test("merchant, deals, late boss hp", async ({ browser }) => {
   await W(`(w) => { w.players[0].invulnT = 9999; w.gold = 1000; w.openSpecial("shop"); }`);
   const cards = a.page.locator(".sv-card.shop");
   await expect(cards).toHaveCount(5);
-  await expect(a.page.locator(".sv-offers-title")).toContainText("търговец");
+  await expect(a.page.locator(".sv-offers-title")).toContainText("Дядо Добри");
+  await expect(a.page.locator(".sv-card.shop").last()).toContainText("Друга стока");
   await a.page.locator(".sv-offers").screenshot({ path: "explore/surv-shop-cards.png" });
   const g0 = await W<number>(`(w) => w.gold`);
   await cards.first().click();
@@ -36,6 +37,7 @@ test("merchant, deals, late boss hp", async ({ browser }) => {
   await a.page.getByRole("button", { name: /Тръгни си/ }).click();
   await expect(a.page.locator(".sv-offers")).toHaveCount(0);
   expect(await W<boolean>(`(w) => w.choosing`)).toBe(false);
+
 
   // ⚖️ a deal through the altar: stand in it
   await W(`(w) => { const p = w.players[0]; w.marks.push({ kind: 13, x: p.x, y: p.y, r: 70, p: 0, t: 20, a: 0 }); }`);
@@ -90,6 +92,26 @@ test("merchant, deals, late boss hp", async ({ browser }) => {
   const hp = await W<number>(`(w) => { w.wave = 19; w.breakT = 0.01; w.waveBosses = []; for (const e of w.enemies) e.dead = true; return 0; }`);
   expect(hp).toBe(0);
   await expect.poll(() => W<number>(`(w) => w.waveBosses.length`), { timeout: 5000 }).toBeGreaterThan(0);
+  // 🛒 the real thing: after wave 5 Дядо Добри drives his cart up, stops, and the shop opens; he leaves after
+  await W(`(w) => { w.wave = 5; w.gold = 1000; w.endWave(); }`);
+  await expect.poll(() => W<number>(`(w) => w.marks.find((m) => m.kind === 19)?.st ?? -1`), { timeout: 8000 }).toBe(1);
+  await expect(cards).toHaveCount(5);
+  await a.page.locator(".sv-offers").evaluate((el) => ((el as HTMLElement).style.opacity = "0"));
+  await a.page.waitForTimeout(300);
+  await a.page.screenshot({ path: "explore/surv-merchant-cart.png" });
+  await a.page.locator(".sv-offers").evaluate((el) => ((el as HTMLElement).style.opacity = ""));
+  // 🔄 other wares: paid, still 5 cards
+  const g1 = await W<number>(`(w) => w.gold`);
+  await cards.last().click();
+  await expect(cards).toHaveCount(5);
+  expect(await W<number>(`(w) => w.gold`)).toBeLessThan(g1);
+  await a.page.getByRole("button", { name: /Тръгни си/ }).click();
+  await expect.poll(() => W<number>(`(w) => w.marks.find((m) => m.kind === 19)?.st ?? -1`), { timeout: 3000 }).toBe(2);
+  await a.page.waitForTimeout(600);
+  await a.page.screenshot({ path: "explore/surv-merchant-leaves.png" });
+  // 4th wave: no merchant any more
+  await W(`(w) => { w.marks = w.marks.filter((m) => m.kind !== 19); w.wave = 4; w.endWave(); }`);
+  expect(await W<number>(`(w) => w.marks.filter((m) => m.kind === 19).length`)).toBe(0);
   expect(errors).toEqual([]);
   await closeAll(a.context);
 });

@@ -726,7 +726,8 @@ export class Renderer3D {
     if (!this.gl) return;
     this.w = Math.max(1, cssW);
     this.h = Math.max(1, cssH);
-    this.gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    // the same pixel budget as the 2D layer (full screen on big monitors cost a lot of fps)
+    this.gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1, Math.sqrt((1920 * 1080) / (this.w * this.h))));
     this.gl.setSize(this.w, this.h, false);
   }
 
