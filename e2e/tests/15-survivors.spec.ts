@@ -129,7 +129,7 @@ test.describe("🧟 Шмиркленд", () => {
 
     // server sanity: impossible runs, unknown hero, a non-game channel
     const url = `/text-channels/${textChannel.id}/survivors/run`;
-    const ok = { seconds: 60, kills: 100, level: 5, gold: 10, bosses: 0, coop: false, hero: "peyo", curses: [], season: 3 };
+    const ok = { seconds: 60, kills: 100, level: 5, gold: 10, bosses: 0, coop: false, hero: "peyo", curses: [], season: 4 };
     // too-big numbers are cut down to the ceilings (the game and its items still count) — on another account
     const cut = await register("cut");
     await api(cut.token, "POST", "/servers/join", { inviteCode: server.inviteCode });
@@ -373,7 +373,7 @@ test.describe("🧟 Шмиркленд", () => {
     const server = await serverWith(bo);
     const { textChannel } = await api(bo.token, "POST", `/servers/${server.id}/text-channels`, { name: "шмиркленд", type: "survivors" });
     const url = `/text-channels/${textChannel.id}/survivors/run`;
-    const base = { seconds: 600, kills: 900, level: 30, gold: 50, bosses: 2, coop: false, hero: "strahil", curses: [], wave: 20, map: "polyana", mission: true, season: 3 };
+    const base = { seconds: 600, kills: 900, level: 30, gold: 50, bosses: 2, coop: false, hero: "strahil", curses: [], wave: 20, map: "polyana", mission: true, season: 4 };
     // asks for difficulty 5 without having it: played as 0; a won mission opens 1, the loot comes back as items
     const r1 = await api(bo.token, "POST", url, { ...base, won: true, diff: 5, loot: [3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] });
     expect(r1.newDiff).toBe(1);

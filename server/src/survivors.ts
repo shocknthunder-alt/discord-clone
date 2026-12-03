@@ -281,7 +281,7 @@ type ProfileRow = { userId: string; gold: number; upgrades: unknown; heroes: unk
 
 /**
  * 🌱 A new season (SURV_SEASON): the first read of a profile from an older season clears what the season starts over
- * — items, gear, dust, shop upgrades, gold, pets (+ their XP), difficulties, missions. One SQL statement that only
+ * — items, gear, dust, shop upgrades, gold, pets (+ their XP), difficulties, missions, runes, talents (+ hero levels). One SQL statement that only
  * matches the old season, so two readers at once clear it once. The old values are kept in AppConfig
  * `survSeasonBak:<season>:<userId>` in case something must be given back. (2026-12-03: the season-2 migration
  * cleared the items, but old unsaved runs brought them back, and the owner wanted upgrades + pets reset too.)
@@ -297,7 +297,7 @@ async function seasonReset(row: ProfileRow): Promise<ProfileRow> {
   }
   const done = await prisma.$queryRawUnsafe<ProfileRow[]>(
     `UPDATE "SurvivorProfile" SET "gold" = 0, "upgrades" = '{}'::jsonb,
-       "extra" = (COALESCE("extra", '{}'::jsonb) - 'items' - 'gear' - 'dust' - 'pets' - 'pet' - 'petXp' - 'diffs' - 'missions') || jsonb_build_object('season', $2::int),
+       "extra" = (COALESCE("extra", '{}'::jsonb) - 'items' - 'gear' - 'dust' - 'pets' - 'pet' - 'petXp' - 'diffs' - 'missions' - 'runes' - 'equipped' - 'talents' - 'heroXp') || jsonb_build_object('season', $2::int),
        "updatedAt" = NOW()
      WHERE "userId" = $1 AND COALESCE(("extra"->>'season')::int, 0) <> $2
      RETURNING "userId", "gold", "upgrades", "heroes", "stats", "extra"`,

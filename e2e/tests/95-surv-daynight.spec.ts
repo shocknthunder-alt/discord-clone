@@ -14,7 +14,7 @@ test("🌗 ден и нощ: часовник, мрак, петел, нощни 
   await a.page.addInitScript(() => {
     localStorage.setItem("survGfx2", "2d");
     localStorage.setItem("survHintSettings", "1");
-    localStorage.setItem("survSeason3", "1");
+    localStorage.setItem("survSeason4", "1");
   });
   await openServer(a.page, server.name);
   await openTextChannel(a.page, "шмиркленд");
@@ -59,8 +59,17 @@ test("🌗 ден и нощ: часовник, мрак, петел, нощни 
   await W(`(w) => { w.event = null; w.startEvent("wolfnight"); w.event = null; w.startEvent("zadushnica"); }`);
   expect(await W<number>(`(w) => w.enemies.length`)).toBeGreaterThan(before + 20);
   // dawn (t ≈ 230 s): the day breaks again
-  await W(`(w) => { w.t = 228; }`);
-  await expect.poll(() => W<boolean>(`(w) => w.nightNow`), { timeout: 8000 }).toBe(false);
+  // (the packs above may have levelled us up: a solo game waits for the card, so take one)
+  await W(`(w) => { for (const e of w.enemies) e.dead = true; w.t = 228; }`);
+  await expect
+    .poll(
+      async () => {
+        if (await a.page.locator(".sv-card").first().isVisible().catch(() => false)) await a.page.keyboard.press("1");
+        return W<boolean>(`(w) => w.nightNow`);
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(false);
   await a.page.waitForTimeout(300);
   await sky.screenshot({ path: "explore/surv-sky-dawn.png" });
   const d = await W<string>(`(w) => w.nextBossType()`);
@@ -81,7 +90,7 @@ test("снимки на новите босове", async ({ browser }) => {
   await a.page.addInitScript(() => {
     localStorage.setItem("survGfx2", "2d");
     localStorage.setItem("survHintSettings", "1");
-    localStorage.setItem("survSeason3", "1");
+    localStorage.setItem("survSeason4", "1");
   });
   await openServer(a.page, server.name);
   await openTextChannel(a.page, "шмиркленд");

@@ -20,6 +20,9 @@ test("стар профил от минал сезон → изчистен пр
     missions: { polyana: 3 },
     achievements: ["first"],
     runes: { zlato: 2 },
+    equipped: ["zlato"],
+    talents: { peyo: { W1: 3 } },
+    heroXp: { peyo: 5000 },
     skins: [],
   };
   await dbQuery(
@@ -36,13 +39,14 @@ test("стар профил от минал сезон → изчистен пр
   expect(p.dust ?? 0).toBe(0);
   expect(p.diffs ?? {}).toEqual({});
   expect(p.missions ?? {}).toEqual({});
-  expect(p.runes).toEqual({ zlato: 2 });
+  expect(p.runes ?? {}).toEqual({});
+  expect(p.talents ?? {}).toEqual({});
   const [row] = await dbQuery<{ extra: Record<string, unknown> }>(`SELECT extra FROM "SurvivorProfile" WHERE "userId" = $1`, [u.id]);
-  expect(row!.extra.season).toBe(3);
-  const [bak] = await dbQuery<{ value: string }>(`SELECT value FROM "AppConfig" WHERE key = $1`, [`survSeasonBak:3:${u.id}`]);
+  expect(row!.extra.season).toBe(4);
+  const [bak] = await dbQuery<{ value: string }>(`SELECT value FROM "AppConfig" WHERE key = $1`, [`survSeasonBak:4:${u.id}`]);
   expect(JSON.parse(bak!.value).gold).toBe(12345);
   // a second read changes nothing more; gold earned now stays
-  const run = await api(u.token, "POST", `/text-channels/${textChannel.id}/survivors/run`, { seconds: 60, kills: 50, level: 3, gold: 10, bosses: 0, coop: false, hero: "peyo", curses: [], season: 3 });
+  const run = await api(u.token, "POST", `/text-channels/${textChannel.id}/survivors/run`, { seconds: 60, kills: 50, level: 3, gold: 10, bosses: 0, coop: false, hero: "peyo", curses: [], season: 4 });
   expect(run.profile.gold).toBeGreaterThan(0);
   const again = await api(u.token, "GET", `/text-channels/${textChannel.id}/survivors`);
   expect(again.profile.gold).toBe(run.profile.gold);

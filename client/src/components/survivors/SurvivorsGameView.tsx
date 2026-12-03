@@ -93,7 +93,7 @@ import { DEAL_TEXT, ELEMENT_TEXT, PET_TRICK, TALENT_KEY_NAME, TALENT_STAT, WEAPO
 import { ACH_TEXT, BOSS_MOVE_DESC, BOSS_ORDER, BOSS_SPELLS, SKIN_TEXT, BOSS_WAVE_EVERY, CURSE_TEXT, ENEMIES, HEROES, HERO_IDS, META_TEXT, PASSIVES, WAVE_SECONDS, WEAPONS, WEAPON_IDS, fmtTime, weaponUpText, type EnemyId, type PassiveId, type WeaponId } from "./content";
 import { SlotIcon } from "./SlotIcon";
 import { DayDial } from "./DayDial";
-import { CONS, FX, MERCHANT_NAME, WARE_TEXT, dayCycle, World, isBossWave, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
+import { CONS, FX, MERCHANT_NAME, WARE_TEXT, dayCycle, World, isBossWave, isBossWaveIn, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
 import { SNAP_HZ, decodeSnapshot, encodeSnapshot, lerpView, type GuestInput, type GuestMsg, type HostMsg, type NetPlayer, type Snapshot } from "./net";
 import { Renderer } from "./render";
 import type { Renderer3D } from "./render3d";
@@ -1707,16 +1707,16 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     );
   };
 
-  const [seasonSeen, setSeasonSeen] = useState(() => localStorage.getItem("survSeason3") === "1");
+  const [seasonSeen, setSeasonSeen] = useState(() => localStorage.getItem("survSeason4") === "1");
   const menu = (
     <div className="sv-menu">
       {!seasonSeen && (
         <div className="sv-season">
           <b>🌱 Нов сезон</b>
-          <span>Всички започват отначало: предметите, прахът, златото, подобренията от магазина, любимците, трудностите и мисиите са изчистени. Има 3 нови карти — 🔥 Странджа, 🕯️ Родопските пещери и 🌊 Черноморието — със свои великани, ден и нощ и нови босове. Героите, костюмите, руните, талантите и постиженията остават.</span>
+          <span>Всички започват отначало: предметите, прахът, златото, подобренията от магазина, любимците, руните, талантите (и нивата на героите), трудностите и мисиите са изчистени. Има 3 нови карти — 🔥 Странджа, 🕯️ Родопските пещери и 🌊 Черноморието — със свои великани, ден и нощ и нови босове. Героите, костюмите и постиженията остават.</span>
           <button
             onClick={() => {
-              localStorage.setItem("survSeason3", "1");
+              localStorage.setItem("survSeason4", "1");
               setSeasonSeen(true);
             }}
           >
@@ -2982,11 +2982,11 @@ ${PASSIVES[id].desc}
             <div className="sv-clock">
               {hud.breakT > 0 ? (
                 <b className="sv-wave next">
-                  {isBossWave(hud.wave + 1) ? "💀" : "⚔️"} Вълна {hud.wave + 1} след {Math.ceil(hud.breakT)}…
+                  {isBossWaveIn(hud.wave + 1, !!hud.mission) ? "💀" : "⚔️"} Вълна {hud.wave + 1} след {Math.ceil(hud.breakT)}…
                 </b>
               ) : (
-                <b className={`sv-wave ${isBossWave(hud.wave) ? "boss" : ""}`}>
-                  {isBossWave(hud.wave) ? "💀" : "⚔️"} Вълна {hud.wave}
+                <b className={`sv-wave ${isBossWaveIn(hud.wave, !!hud.mission) ? "boss" : ""}`}>
+                  {isBossWaveIn(hud.wave, !!hud.mission) ? "💀" : "⚔️"} Вълна {hud.wave}
                 </b>
               )}
               {hordeOver(hud.level) > 0 && (
@@ -2994,7 +2994,7 @@ ${PASSIVES[id].desc}
                   🔥 Ордата крепне: +{4 * hordeOver(hud.level)}% живот · 🎒 повече плячка
                 </span>
               )}
-              {hud.breakT <= 0 && !isBossWave(hud.wave) && (
+              {hud.breakT <= 0 && !isBossWaveIn(hud.wave, !!hud.mission) && (
                 <div className="sv-wave-bar">
                   <div style={{ width: `${Math.max(0, 100 - (hud.waveT / WAVE_SECONDS) * 100)}%` }} />
                 </div>

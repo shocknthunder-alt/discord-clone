@@ -502,10 +502,12 @@ Owner pronouns unknown: use they/them.
   Черноморието (sand, foam, gulls, giant Морският цар `morskicar`); decor kinds 10–13 / 20–23 / 30–33 (`DECOR_BY_MAP`),
   `ambient()` in render.ts = per-map particles + vignette, decor 11/21/22 are light sources at night.
   🌱 SEASON 3 (2026-12-03): shared `SURV_SEASON`; server `seasonReset` in `profileOf` clears an older season's profile lazily
-  (one SQL UPDATE … WHERE season <> N: gold 0, upgrades {}, extra − items/gear/dust/pets/pet/petXp/diffs/missions + season;
+  (one SQL UPDATE … WHERE season <> N: gold 0, upgrades {}, extra − items/gear/dust/pets/pet/petXp/diffs/missions/runes/equipped/
+  talents/heroXp + season (season 4 added runes + talents, owner);
   backup in AppConfig `survSeasonBak:<N>:<userId>`); `extraOf` always writes `season`; a run without `season` = no loot
-  (old unsaved runs in localStorage). Menu note `survSeason3`. Bump SURV_SEASON for the next season. e2e 96.
-  Wave bosses −30% hp until wave 6, back to full by wave 12 (`early`).
+  (old unsaved runs in localStorage). Menu note `survSeason4`. Bump SURV_SEASON for the next season. e2e 96.
+  Wave bosses −30% hp until wave 6, back to full by wave 12 (`early`); the first 3 bosses of a game −15% more (`bossesMet`).
+  Missions: boss waves only from `MISSION_BOSS_FROM` 4 (`isBossWaveIn(w, mission)`, also the HUD).
   🌗 DAY / NIGHT by the CLOCK (2026-12-03, was by waves): `DAY_SECONDS` 240 (120 day + 120 night, starts early morning),
   `dayCycle(t)` {c, night, k darkness, dusk, left s}, `World.nightNow` (checked before the break return),
   night mobs join at dusk (`nightMix`, removed at dawn); `nextBossType` picks at RANDOM among the queued bosses of this time of

@@ -714,6 +714,10 @@ export function xpFor(level: number, players: number): number {
 }
 
 export const isBossWave = (wave: number) => wave > 0 && wave % BOSS_WAVE_EVERY === 0;
+/** 🎯 (2026-12-03, owner) in a mission the bosses only start coming from this wave on */
+export const MISSION_BOSS_FROM = 4;
+/** a boss wave in this kind of game (endless / mission) */
+export const isBossWaveIn = (wave: number, mission: boolean) => isBossWave(wave) && (!mission || wave >= MISSION_BOSS_FROM);
 
 /* ───────────── spatial grid ───────────── */
 
@@ -862,6 +866,8 @@ export class World {
   /** 🗺️ the map, 🎯 the mission */
   readonly map: SurvMapId;
   readonly mission: boolean;
+  /** wave bosses that came so far (the first ones are a bit weaker) */
+  private bossesMet = 0;
   missionPhase = 0;
   altarsLeft = 0;
   finalBoss: Enemy | null = null;
@@ -884,7 +890,7 @@ export class World {
   private rng: (() => number) | null = null;
   /** a boss wave? (boss rush: all of them) */
   bw(w: number) {
-    return this.rush ? w > 0 : isBossWave(w);
+    return this.rush ? w > 0 : isBossWaveIn(w, this.mission);
   }
   /** run f with Math.random = the world's seeded numbers (weekly games) */
   private seeded<T>(f: () => T): T {
@@ -1402,8 +1408,10 @@ export class World {
         const late = w > 6 ? 1 + 0.04 * Math.pow(w - 6, 1.6) : 1;
         // (2026-12-03, owner: the first bosses, met with no items yet, were far too tanky) −30% until wave 6, back to full by wave 12
         const early = w <= 6 ? 0.7 : Math.min(1, 0.7 + 0.05 * (w - 6));
+        // (2026-12-03, owner) and the first 3 bosses of a game −15% on top
+        const first = this.bossesMet++ < 3 ? 0.85 : 1;
         const bet = this.bossBet > 0 && k === 0 ? 2 : 1;
-        const b = this.spawn(type, x, y, { boss: true, hp: hp * this.bossHpX() * late * early * bet });
+        const b = this.spawn(type, x, y, { boss: true, hp: hp * this.bossHpX() * late * early * first * bet });
         if (bet > 1) {
           this.bossBet--;
           b.bet = true;

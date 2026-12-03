@@ -443,9 +443,10 @@ export interface SurvListsDTO {
 /**
  * 🌱 The season. A profile saved in an older season is cleared lazily the next time the server reads it
  * (items, gear, dust, shop upgrades, pets, gold, difficulties, missions — a backup goes to AppConfig), and a
- * run sent without this season brings no items (old unsaved runs kept in localStorage). (2026-12-03: 3)
+ * run sent without this season brings no items (old unsaved runs kept in localStorage). (2026-12-03: 3; 4 = runes and
+ * talents too, the owner saw them still there)
  */
-export const SURV_SEASON = 3;
+export const SURV_SEASON = 4;
 
 /** POST /text-channels/:id/survivors/run */
 export interface SurvRunDTO {
