@@ -1,3 +1,7 @@
+import type { BatSkinId } from "@discord-clone/shared";
+import { drawFlyer } from "./flyers";
+import { botForest, botIce, botStone, botVillage } from "./gateBottoms";
+import { topForest, topIce, topStone, topVillage } from "./gateTops";
 import { BAT_R, BIOME_NAMES, BIOME_NAMES_EN, GATE_W, GROUND, H, biomeOf, rng, type BatGame, type Gate } from "./engine";
 
 /**
@@ -108,6 +112,15 @@ const FAR_H = 330;
 const MID_H = 250;
 const NEAR_H = 170;
 const GROUND_H = H - GROUND + 6;
+/** room above the ground line for the grass (it used to be cut off at the layer's top edge = "dashes") */
+const GRASS_UP = 34;
+
+/** a #rrggbb colour made lighter (k > 0) or darker (k < 0) */
+function shade(hex: string, k: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v: number) => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k));
+  return `rgb(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
+}
 
 function canvasOf(w: number, h: number) {
   const c = document.createElement("canvas");
@@ -275,55 +288,155 @@ function makeLayers(b: number, s: number): Layers {
     }
   });
 
-  // GROUND strip (scrolls with the gates)
-  const ground = layer(GROUND_H, (c) => {
-    const g = c.createLinearGradient(0, 0, 0, GROUND_H);
+  // GROUND strip (scrolls with the gates). The surface line is GRASS_UP below the layer's top, so the grass
+  // has room to grow (2026-12-03: it was cut off at the top edge and looked like a row of dashes).
+  const ground = layer(GROUND_H + GRASS_UP, (c) => {
+    const y0 = GRASS_UP + 6;
+    const g = c.createLinearGradient(0, y0 - 2, 0, y0 + GROUND_H);
     g.addColorStop(0, p.groundTop);
-    g.addColorStop(0.18, p.ground);
+    g.addColorStop(0.16, p.ground);
     g.addColorStop(1, p.ground);
     c.fillStyle = g;
-    c.fillRect(0, 4, LW, GROUND_H);
+    c.beginPath();
+    c.moveTo(0, y0 + 2);
+    for (let x = 0; x <= LW; x += 30) c.lineTo(x, y0 + Math.sin((x / LW) * TAU * 9) * 1.5);
+    c.lineTo(LW, y0 + GROUND_H);
+    c.lineTo(0, y0 + GROUND_H);
+    c.closePath();
+    c.fill();
     const rr = rng(90 + b);
     if (b === 2) {
-      // snow lumps + sparkles
-      c.fillStyle = p.groundTop;
-      for (let x = 0; x < LW; x += 24) {
+      // snow: soft drifts with blue shadows, sparkles, a few dry stalks and stones poking out
+      for (let x = -20; x < LW + 20; x += 22) {
+        const w = 22 + rr() * 16;
+        const h = 6 + rr() * 6;
+        c.fillStyle = "rgba(120,160,200,0.35)";
         c.beginPath();
-        c.ellipse(x, 6, 18 + rr() * 10, 6 + rr() * 3, 0, 0, TAU);
+        c.ellipse(x + 3, y0 + 4, w, h, 0, Math.PI, 0);
+        c.fill();
+        c.fillStyle = p.groundTop;
+        c.beginPath();
+        c.ellipse(x, y0 + 3, w, h, 0, Math.PI, 0);
         c.fill();
       }
-      for (let i = 0; i < 80; i++) {
-        c.fillStyle = "rgba(255,255,255,0.9)";
-        c.fillRect(rr() * LW, 6 + rr() * 30, 1.5, 1.5);
-      }
-    } else {
-      // grass blades along the top edge
-      c.strokeStyle = p.groundTop;
-      c.lineWidth = 2;
-      for (let x = 0; x < LW; x += 4) {
-        const h = 4 + rr() * 9;
+      c.strokeStyle = "rgba(90,70,50,0.7)";
+      c.lineWidth = 1.2;
+      for (let i = 0; i < 40; i++) {
+        const x = rr() * LW;
+        const h = 6 + rr() * 12;
         c.beginPath();
-        c.moveTo(x, 6);
-        c.quadraticCurveTo(x + 1, 6 - h * 0.6, x + (rr() - 0.5) * 6, 6 - h);
+        c.moveTo(x, y0 - 2);
+        c.quadraticCurveTo(x + 2, y0 - h * 0.6, x + (rr() - 0.5) * 6, y0 - h);
         c.stroke();
       }
-      // little glowing things in the grass (forest mushrooms / star flowers)
-      if (b === 1 || b === 3) {
-        for (let i = 0; i < 26; i++) {
-          const x = rr() * LW;
-          const gl = c.createRadialGradient(x, 6, 0, x, 6, 9);
+      for (let i = 0; i < 120; i++) {
+        c.fillStyle = `rgba(255,255,255,${0.5 + rr() * 0.5})`;
+        c.fillRect(rr() * LW, y0 - 6 + rr() * 34, 1.5, 1.5);
+      }
+    } else {
+      // soil: pebbles, roots
+      for (let i = 0; i < 90; i++) {
+        c.fillStyle = `rgba(0,0,0,${0.12 + rr() * 0.12})`;
+        c.beginPath();
+        c.ellipse(rr() * LW, y0 + 10 + rr() * 34, 2 + rr() * 4, 1 + rr() * 2, 0, 0, TAU);
+        c.fill();
+      }
+      for (let i = 0; i < 40; i++) {
+        c.fillStyle = "rgba(255,255,255,0.05)";
+        c.beginPath();
+        c.ellipse(rr() * LW, y0 + 12 + rr() * 30, 1.5 + rr() * 2, 1, 0, 0, TAU);
+        c.fill();
+      }
+      // grass in three rows: dark at the back, the place's green in front, a few light tips on top.
+      // Each blade is a filled, tapering, bending leaf, in clumps of different heights.
+      const back = shade(p.groundTop, -0.45);
+      const mid = p.groundTop;
+      const light = shade(p.groundTop, 0.35);
+      const blade = (x: number, base: number, h: number, bend: number, wd: number, col: string) => {
+        c.fillStyle = col;
+        c.beginPath();
+        c.moveTo(x - wd, base);
+        c.quadraticCurveTo(x - wd * 0.3 + bend * 0.4, base - h * 0.55, x + bend, base - h);
+        c.quadraticCurveTo(x + wd * 0.3 + bend * 0.4, base - h * 0.5, x + wd, base);
+        c.closePath();
+        c.fill();
+      };
+      const row = (col: string, dens: number, minH: number, maxH: number, baseY: number) => {
+        let x = -6;
+        while (x < LW + 6) {
+          const clump = rr() < 0.18;
+          const n = clump ? 4 + Math.floor(rr() * 4) : 1;
+          for (let k = 0; k < n; k++) {
+            const h = (minH + rr() * (maxH - minH)) * (clump ? 1.35 : 1);
+            const bend = (rr() - 0.5) * h * 0.7;
+            const xx = x + (k - n / 2) * 2.2;
+            for (const w of [xx, xx - LW, xx + LW]) if (w > -20 && w < LW + 20) blade(w, baseY, h, bend, 1.4 + rr() * 1.4, col);
+          }
+          x += dens * (0.6 + rr() * 0.8);
+        }
+      };
+      row(back, 5, 9, 20, y0 + 2);
+      row(mid, 4, 6, 16, y0 + 4);
+      row(light, 14, 4, 10, y0 + 5);
+      // flowers / mushrooms by the place
+      for (let i = 0; i < (b === 0 ? 34 : 22); i++) {
+        const x = rr() * LW;
+        const h = 8 + rr() * 12;
+        if (b === 0) {
+          // small field flowers: white daisies and yellow buttercups
+          c.strokeStyle = back;
+          c.lineWidth = 1;
+          c.beginPath();
+          c.moveTo(x, y0 + 3);
+          c.lineTo(x + 1, y0 - h);
+          c.stroke();
+          const col = rr() < 0.6 ? "rgba(240,236,255,0.85)" : "rgba(255,214,90,0.85)";
+          c.fillStyle = col;
+          for (let k = 0; k < 5; k++) {
+            const aa = (k / 5) * TAU;
+            c.beginPath();
+            c.arc(x + 1 + Math.cos(aa) * 2, y0 - h + Math.sin(aa) * 2, 1.4, 0, TAU);
+            c.fill();
+          }
+          c.fillStyle = "#ffcf6b";
+          c.beginPath();
+          c.arc(x + 1, y0 - h, 1.1, 0, TAU);
+          c.fill();
+        } else if (b === 1) {
+          // pale glowing mushrooms in the grass
+          const gl = c.createRadialGradient(x, y0 - 3, 0, x, y0 - 3, 11);
           gl.addColorStop(0, p.glow);
           gl.addColorStop(1, "rgba(0,0,0,0)");
+          c.globalAlpha = 0.55;
           c.fillStyle = gl;
-          c.fillRect(x - 9, -3, 18, 18);
+          c.fillRect(x - 11, y0 - 14, 22, 22);
+          c.globalAlpha = 1;
+          c.fillStyle = "#cfe9dc";
+          c.fillRect(x - 0.8, y0 - 5, 1.6, 6);
+          c.fillStyle = "#9dffe0";
+          c.beginPath();
+          c.ellipse(x, y0 - 5, 4, 2.6, 0, Math.PI, 0);
+          c.fill();
+        } else {
+          // star flowers: little glowing violet bells
+          c.strokeStyle = back;
+          c.lineWidth = 1;
+          c.beginPath();
+          c.moveTo(x, y0 + 3);
+          c.quadraticCurveTo(x + 3, y0 - h * 0.6, x + 4, y0 - h);
+          c.stroke();
+          const gl = c.createRadialGradient(x + 4, y0 - h, 0, x + 4, y0 - h, 8);
+          gl.addColorStop(0, p.glow);
+          gl.addColorStop(1, "rgba(0,0,0,0)");
+          c.globalAlpha = 0.6;
+          c.fillStyle = gl;
+          c.fillRect(x - 4, y0 - h - 8, 16, 16);
+          c.globalAlpha = 1;
+          c.fillStyle = "#ecd4ff";
+          c.beginPath();
+          c.arc(x + 4, y0 - h, 1.8, 0, TAU);
+          c.fill();
         }
-      }
-      // pebbles / soil texture
-      for (let i = 0; i < 70; i++) {
-        c.fillStyle = "rgba(0,0,0,0.18)";
-        c.beginPath();
-        c.ellipse(rr() * LW, 16 + rr() * 30, 2 + rr() * 4, 1 + rr() * 2, 0, 0, TAU);
-        c.fill();
       }
     }
   });
@@ -475,6 +588,8 @@ export class BatRenderer {
   private milky: HTMLCanvasElement | null = null;
   private particles: Particle[] = [];
   private ambient: { x: number; y: number; vx: number; vy: number; ph: number; size: number }[] = [];
+  /** ✦ the bought look of the flyer */
+  skin: BatSkinId = "bat";
   private shake = 0;
   private flash = 0;
   private scorePop = 0;
@@ -639,6 +754,17 @@ export class BatRenderer {
       const center = game.gapCenter(g);
       drawGate(c, g, center - g.gap / 2, center + g.gap / 2, t, now);
     }
+    {
+      const ground = (b: number, a: number) => {
+        if (a <= 0) return;
+        c.save();
+        c.globalAlpha = a;
+        this.drawGround(c, b, camX, sx, sy);
+        c.restore();
+      };
+      if (this.blend < 1) ground(this.biomeFrom, 1);
+      ground(this.biomeTo, this.blend < 1 ? easeInOut(this.blend) : 1);
+    }
 
     // the bat's shadow on the ground
     const hgt = Math.max(0, GROUND - batY);
@@ -649,7 +775,7 @@ export class BatRenderer {
 
     // the bat
     const tilt = game.ptilt + (game.tilt - game.ptilt) * alpha;
-    drawBat(c, batX, batY, tilt, game.flapT, now, game.state === "dead", game.spin);
+    drawFlyer(c, batX, batY, tilt, game.flapT, now, game.state === "dead", game.spin, 1, this.skin);
     if (game.state === "dead" && game.landed) dizzyStars(c, batX, batY - 30, now);
 
     // particles (world)
@@ -811,7 +937,18 @@ export class BatRenderer {
     c.setTransform(1, 0, 0, 1, 0, 0);
     put(l.mid, 0.28, GROUND - MID_H + 4, 0.5);
     put(l.near, 0.55, GROUND - NEAR_H + 4, 0.8);
-    put(l.ground, 1, GROUND - 4, 1);
+  }
+
+  /** the ground + grass, drawn after the gates so the grass grows in front of their feet */
+  private drawGround(c: CanvasRenderingContext2D, b: number, camX: number, sx: number, sy: number) {
+    const l = this.layers(b);
+    const s = this.s;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const vwPx = this.canvas.width;
+    const cv = l.ground;
+    const off = ((camX % LW) + LW) % LW;
+    const y = Math.round((GROUND - 4 - GRASS_UP + sy) * s);
+    for (let x = -off * s + sx * s; x < vwPx; x += LW * s) c.drawImage(cv, Math.floor(x), y, cv.width + 1, cv.height);
   }
 
   private drawParticles(c: CanvasRenderingContext2D, dt: number) {
@@ -1022,214 +1159,19 @@ function makeMilky(vw: number, s: number) {
 function drawGate(c: CanvasRenderingContext2D, g: Gate, top: number, bot: number, t: number, now: number) {
   const x = g.x;
   const w = GATE_W;
-  const r = rng(g.seed);
+  // each place has its own standing piece (gateBottoms.ts) and hanging piece (gateTops.ts)
   if (g.biome === 0) {
-    // bottom: a brick chimney with a cap and a wisp of smoke
-    columnFill(c, x, bot + 12, w, GROUND - bot - 12, ["#6b3024", "#b9654c", "#6a2e22"]);
-    c.strokeStyle = "rgba(40,10,5,0.35)";
-    c.lineWidth = 1.2;
-    for (let y = bot + 24, row = 0; y < GROUND; y += 12, row++) {
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(x + w, y);
-      for (let bx = x + (row % 2 ? 12 : 0); bx < x + w; bx += 24) {
-        c.moveTo(bx, y);
-        c.lineTo(bx, y + 12);
-      }
-      c.stroke();
-    }
-    capFill(c, x - 6, bot, w + 12, 14, ["#3f2520", "#7a4436"]);
-    c.fillStyle = "rgba(20,10,10,0.6)";
-    c.fillRect(x + 8, bot + 2, w - 16, 4);
-    for (let k = 0; k < 3; k++) {
-      const ph = (now * 0.35 + k / 3 + r()) % 1;
-      c.fillStyle = `rgba(220,215,235,${0.16 * (1 - ph)})`;
-      c.beginPath();
-      c.arc(x + w / 2 + Math.sin(ph * 6 + k) * 8, bot - 4 - ph * 38, 6 + ph * 12, 0, TAU);
-      c.fill();
-    }
-    // top: a dark wooden beam with iron bands and a lantern
-    columnFill(c, x, -20, w, top - 14 + 20, ["#2e1f15", "#6f4d31", "#2c1d13"]);
-    c.strokeStyle = "rgba(0,0,0,0.35)";
-    c.lineWidth = 1.5;
-    for (let px = x + 18; px < x + w; px += 18) {
-      c.beginPath();
-      c.moveTo(px, -20);
-      c.lineTo(px, top - 14);
-      c.stroke();
-    }
-    c.fillStyle = "#3b3b46";
-    for (let y = top - 80; y > -20; y -= 90) c.fillRect(x, y, w, 6);
-    capFill(c, x - 6, top - 14, w + 12, 14, ["#7a5436", "#3a281a"]);
-    const lx = x + w / 2;
-    const ly = top - 34;
-    const sw = Math.sin(now * 1.6 + g.seed) * 0.12;
-    c.save();
-    c.translate(lx, ly - 10);
-    c.rotate(sw);
-    glowDot(c, 0, 12, 34, "255,200,110", 0.45);
-    c.fillStyle = "#2a2a30";
-    c.fillRect(-1, -6, 2, 8);
-    c.fillStyle = "#ffcf6b";
-    c.beginPath();
-    c.roundRect(-6, 2, 12, 16, 3);
-    c.fill();
-    c.strokeStyle = "#2a2a30";
-    c.lineWidth = 1.5;
-    c.stroke();
-    c.restore();
+    botVillage(c, x, w, bot, g.seed, now);
+    topVillage(c, x, w, top, g.seed, now);
   } else if (g.biome === 1) {
-    // bottom: a gnarled dead trunk with a broken top and glowing mushrooms
-    columnFill(c, x, bot + 10, w, GROUND - bot - 10, ["#25211b", "#5b5246", "#221e18"]);
-    c.strokeStyle = "rgba(0,0,0,0.35)";
-    c.lineWidth = 2;
-    for (let k = 0; k < 5; k++) {
-      const bx = x + 8 + k * 14 + r() * 4;
-      c.beginPath();
-      c.moveTo(bx, bot + 14);
-      for (let y = bot + 14; y < GROUND; y += 20) c.lineTo(bx + Math.sin(y * 0.05 + k) * 3, y);
-      c.stroke();
-    }
-    c.fillStyle = "#3a3229";
-    c.beginPath();
-    c.moveTo(x, bot + 14);
-    for (let k = 0; k <= 6; k++) c.lineTo(x + (k * w) / 6, bot + (k % 2 ? 0 : 12) + r() * 4);
-    c.lineTo(x + w, bot + 14);
-    c.closePath();
-    c.fill();
-    c.fillStyle = "rgba(80,140,70,0.45)"; // moss
-    c.beginPath();
-    c.ellipse(x + w * 0.3, bot + 50 + r() * 40, 14, 6, 0.3, 0, TAU);
-    c.fill();
-    for (let k = 0; k < 3; k++) {
-      const mx = x + (k === 1 ? w + 2 : -2);
-      const my = bot + 40 + k * 26 + r() * 10;
-      const pulse = 0.7 + Math.sin(now * 2 + k + g.seed) * 0.3;
-      glowDot(c, mx, my, 18, "125,255,212", 0.4 * pulse);
-      c.fillStyle = "#9dffe0";
-      c.beginPath();
-      c.ellipse(mx, my, 7, 4, k === 1 ? 0.3 : -0.3, Math.PI, 0);
-      c.fill();
-    }
-    // top: hanging roots and vines
-    columnFill(c, x, -20, w, top - 10 + 20, ["#1f1a14", "#43392c", "#1c1712"]);
-    c.strokeStyle = "#2f2820";
-    c.lineCap = "round";
-    for (let k = 0; k < 6; k++) {
-      const rx = x + 6 + k * 12;
-      const len = 6 + r() * 10;
-      c.lineWidth = 4 - k * 0.3;
-      c.beginPath();
-      c.moveTo(rx, top - 12);
-      c.quadraticCurveTo(rx + 3, top - 12 + len * 0.5, rx - 1, top - 12 + len * 0.6);
-      c.stroke();
-    }
-    c.strokeStyle = "rgba(90,150,80,0.7)";
-    c.lineWidth = 2;
-    for (const vx of [x + 4, x + w - 4]) {
-      c.beginPath();
-      c.moveTo(vx, -20);
-      for (let y = -20; y < top - 14; y += 16) c.lineTo(vx + Math.sin(y * 0.1 + vx) * 4, y);
-      c.stroke();
-    }
+    botForest(c, x, w, bot, g.seed, now);
+    topForest(c, x, w, top, g.seed, now);
   } else if (g.biome === 2) {
-    // ice pillars: bottom with a snow cap, top ending in icicles
-    const ice = ["rgba(70,150,200,0.95)", "rgba(215,244,255,0.97)", "rgba(60,130,185,0.95)"] as [string, string, string];
-    columnFill(c, x, bot + 8, w, GROUND - bot - 8, ice);
-    columnFill(c, x, -20, w, top - 8 + 20, ice);
-    c.strokeStyle = "rgba(255,255,255,0.55)";
-    c.lineWidth = 1.5;
-    for (let k = 0; k < 4; k++) {
-      const yy = bot + 30 + k * 70 + r() * 20;
-      c.beginPath();
-      c.moveTo(x + 6, yy);
-      c.lineTo(x + w * 0.5, yy + 18);
-      c.lineTo(x + w - 8, yy + 4);
-      c.stroke();
-      const yt = top - 40 - k * 80 - r() * 20;
-      c.beginPath();
-      c.moveTo(x + 8, yt);
-      c.lineTo(x + w * 0.55, yt - 16);
-      c.stroke();
-    }
-    // snow cap
-    c.fillStyle = "#f5fbff";
-    c.beginPath();
-    c.roundRect(x - 5, bot, w + 10, 14, 7);
-    c.fill();
-    for (let k = 0; k < 4; k++) {
-      c.beginPath();
-      c.ellipse(x + 8 + k * 19, bot + 13, 4, 5 + r() * 5, 0, 0, TAU);
-      c.fill();
-    }
-    // icicles hanging from the top pillar
-    c.fillStyle = "rgba(220,246,255,0.95)";
-    c.beginPath();
-    c.moveTo(x, top - 10);
-    for (let k = 0; k < 6; k++) {
-      const ix = x + (k * w) / 6;
-      c.lineTo(ix + w / 12, top - 1 - (k % 2) * 4);
-      c.lineTo(ix + w / 6, top - 10);
-    }
-    c.closePath();
-    c.fill();
-    c.fillStyle = "rgba(255,255,255,0.85)";
-    c.fillRect(x, top - 12, w, 4);
-    // a cold glow on the edges
-    c.save();
-    c.globalCompositeOperation = "lighter";
-    glowDot(c, x + w / 2, bot + 6, 40, "180,235,255", 0.18);
-    glowDot(c, x + w / 2, top - 6, 40, "180,235,255", 0.18);
-    c.restore();
+    botIce(c, x, w, bot, g.seed, now);
+    topIce(c, x, w, top, g.seed, now);
   } else {
-    // old rune stones with a capital, the runes glow and breathe
-    const stone = ["#2f2840", "#6c5f88", "#2b2439"] as [string, string, string];
-    columnFill(c, x, bot + 14, w, GROUND - bot - 14, stone);
-    columnFill(c, x, -20, w, top - 14 + 20, stone);
-    c.strokeStyle = "rgba(10,5,20,0.4)";
-    c.lineWidth = 1.5;
-    for (let y = bot + 60; y < GROUND; y += 46) {
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(x + w, y);
-      c.stroke();
-    }
-    for (let y = top - 60; y > -20; y -= 46) {
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(x + w, y);
-      c.stroke();
-    }
-    capFill(c, x - 7, bot, w + 14, 16, ["#4b4063", "#2a2238"]);
-    capFill(c, x - 7, top - 16, w + 14, 16, ["#2a2238", "#4b4063"]);
-    const pulse = 0.6 + Math.sin(now * 1.5 + g.seed) * 0.4;
-    for (const ry of [bot + 46, top - 50]) {
-      c.save();
-      c.globalCompositeOperation = "lighter";
-      glowDot(c, x + w / 2, ry, 30, "200,140,255", 0.35 * pulse);
-      c.restore();
-      c.strokeStyle = `rgba(220,170,255,${0.5 + pulse * 0.5})`;
-      c.lineWidth = 2.2;
-      c.lineCap = "round";
-      const k = r();
-      c.beginPath();
-      c.moveTo(x + w / 2, ry - 12);
-      c.lineTo(x + w / 2, ry + 12);
-      if (k < 0.33) {
-        c.moveTo(x + w / 2, ry - 4);
-        c.lineTo(x + w / 2 + 8, ry - 12);
-        c.moveTo(x + w / 2, ry + 2);
-        c.lineTo(x + w / 2 - 8, ry - 6);
-      } else if (k < 0.66) {
-        c.moveTo(x + w / 2 - 8, ry - 8);
-        c.lineTo(x + w / 2 + 8, ry + 8);
-      } else {
-        c.moveTo(x + w / 2, ry - 12);
-        c.lineTo(x + w / 2 + 8, ry - 4);
-        c.lineTo(x + w / 2, ry + 4);
-      }
-      c.stroke();
-    }
+    botStone(c, x, w, bot, g.seed, now);
+    topStone(c, x, w, top, g.seed, now);
   }
   // a gentle moving gate hint: two little arrows on the side
   if (g.move) {
@@ -1260,262 +1202,6 @@ function drawGate(c: CanvasRenderingContext2D, g: Gate, top: number, bot: number
     c.fillStyle = "#1c1030";
     c.fillText(label, mx, my + 1);
   }
-}
-
-function columnFill(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cols: [string, string, string]) {
-  if (h <= 0) return;
-  const g = c.createLinearGradient(x, 0, x + w, 0);
-  g.addColorStop(0, cols[0]);
-  g.addColorStop(0.35, cols[1]);
-  g.addColorStop(1, cols[2]);
-  c.fillStyle = g;
-  c.fillRect(x, y, w, h);
-  // rim light from the moon (right side)
-  c.fillStyle = "rgba(255,255,255,0.08)";
-  c.fillRect(x + w - 5, y, 3, h);
-  c.fillStyle = "rgba(0,0,0,0.25)";
-  c.fillRect(x, y, 4, h);
-}
-
-function capFill(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cols: [string, string]) {
-  const g = c.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, cols[0]);
-  g.addColorStop(1, cols[1]);
-  c.fillStyle = g;
-  c.beginPath();
-  c.roundRect(x, y, w, h, 4);
-  c.fill();
-  c.fillStyle = "rgba(255,255,255,0.12)";
-  c.fillRect(x + 3, y + 1, w - 6, 2);
-}
-
-/* ───────────── the bat ───────────── */
-
-/** Wing angle (radians, + = up) from the time since the last beat: a quick downstroke, a slower lift. */
-function wingAngle(flapT: number, now: number, dead: boolean) {
-  if (dead) return 0.9 + Math.sin(now * 20) * 0.1;
-  if (flapT < 0.09) return 0.95 - (flapT / 0.09) * 1.75; // down
-  if (flapT < 0.32) return -0.8 + ((flapT - 0.09) / 0.23) * 1.25; // back up
-  return 0.45 + Math.sin(now * 7) * 0.12; // gliding, wings a bit up
-}
-
-export function drawBat(c: CanvasRenderingContext2D, x: number, y: number, tilt: number, flapT: number, now: number, dead: boolean, spin: number, scale = 1) {
-  const squash = Math.max(0, 1 - flapT / 0.14);
-  c.save();
-  c.translate(x, y);
-  c.rotate(dead ? tilt + Math.sin(spin) * 0.3 : tilt * 0.55);
-  c.scale(scale * (1 + squash * 0.1), scale * (1 - squash * 0.09));
-
-  // a soft light around it, so it never gets lost on a dark sky
-  const halo = c.createRadialGradient(0, 0, 8, 0, 0, 46);
-  halo.addColorStop(0, "rgba(200,170,255,0.28)");
-  halo.addColorStop(1, "rgba(200,170,255,0)");
-  c.fillStyle = halo;
-  c.fillRect(-46, -46, 92, 92);
-
-  const a = wingAngle(flapT, now, dead);
-  wing(c, a, 1);
-  wing(c, a, -1);
-
-  // ears
-  for (const d of [-1, 1]) {
-    c.fillStyle = "#8d6fd0";
-    c.strokeStyle = "#2b1b4d";
-    c.lineWidth = 1.6;
-    c.beginPath();
-    c.moveTo(d * 4, -13);
-    c.quadraticCurveTo(d * 9, -34, d * 15, -30);
-    c.quadraticCurveTo(d * 16, -18, d * 13, -9);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#f3a6cf";
-    c.beginPath();
-    c.moveTo(d * 7, -14);
-    c.quadraticCurveTo(d * 10, -27, d * 13.5, -26);
-    c.quadraticCurveTo(d * 13.5, -18, d * 11.5, -12);
-    c.closePath();
-    c.fill();
-  }
-
-  // the round fuzzy body
-  const bg = c.createRadialGradient(-6, -8, 2, 0, 0, 22);
-  bg.addColorStop(0, "#c9b2ff");
-  bg.addColorStop(0.6, "#9a7ce0");
-  bg.addColorStop(1, "#6d50b0");
-  c.fillStyle = bg;
-  c.strokeStyle = "#2b1b4d";
-  c.lineWidth = 1.8;
-  c.beginPath();
-  const n = 16;
-  for (let i = 0; i <= n; i++) {
-    const ang = (i / n) * TAU;
-    const rr = 17.5 + (i % 2 ? 1.2 : -0.4);
-    const px = Math.cos(ang) * rr;
-    const py = Math.sin(ang) * rr * 0.96;
-    if (i === 0) c.moveTo(px, py);
-    else c.lineTo(px, py);
-  }
-  c.closePath();
-  c.fill();
-  c.stroke();
-  // fluffy belly
-  c.fillStyle = "rgba(240,228,255,0.75)";
-  c.beginPath();
-  c.ellipse(0, 7.5, 9.5, 7.5, 0, 0, TAU);
-  c.fill();
-  c.strokeStyle = "rgba(160,130,210,0.6)";
-  c.lineWidth = 1;
-  for (const [fx, fy] of [
-    [-4, 4],
-    [0, 3],
-    [4, 4],
-  ] as const) {
-    c.beginPath();
-    c.moveTo(fx - 1.5, fy + 2);
-    c.lineTo(fx, fy);
-    c.lineTo(fx + 1.5, fy + 2);
-    c.stroke();
-  }
-  // moon rim light
-  c.strokeStyle = "rgba(255,248,230,0.55)";
-  c.lineWidth = 1.6;
-  c.beginPath();
-  c.arc(0, 0, 16, -1.3, 0.2);
-  c.stroke();
-
-  // face
-  if (dead) {
-    c.strokeStyle = "#1a1030";
-    c.lineWidth = 2.2;
-    c.lineCap = "round";
-    for (const d of [-1, 1]) {
-      c.beginPath();
-      c.moveTo(d * 6.5 - 3, -6);
-      c.lineTo(d * 6.5 + 3, 0);
-      c.moveTo(d * 6.5 + 3, -6);
-      c.lineTo(d * 6.5 - 3, 0);
-      c.stroke();
-    }
-    c.fillStyle = "#1a1030";
-    c.beginPath();
-    c.ellipse(0, 6, 2.6, 3, 0, 0, TAU);
-    c.fill();
-  } else {
-    const blink = (now % 3.7) < 0.12;
-    for (const d of [-1, 1]) {
-      if (blink) {
-        c.strokeStyle = "#1a1030";
-        c.lineWidth = 2;
-        c.beginPath();
-        c.arc(d * 6.5, -3, 4.5, 0.2, Math.PI - 0.2);
-        c.stroke();
-        continue;
-      }
-      c.fillStyle = "#1a1030";
-      c.beginPath();
-      c.ellipse(d * 6.5, -3, 5, 5.6, 0, 0, TAU);
-      c.fill();
-      const eg = c.createRadialGradient(d * 6.5, 0, 0, d * 6.5, -1, 5);
-      eg.addColorStop(0, "rgba(140,90,255,0.6)");
-      eg.addColorStop(1, "rgba(140,90,255,0)");
-      c.fillStyle = eg;
-      c.beginPath();
-      c.ellipse(d * 6.5, -3, 5, 5.6, 0, 0, TAU);
-      c.fill();
-      c.fillStyle = "#fff";
-      c.beginPath();
-      c.arc(d * 6.5 + 1.6, -5, 1.9, 0, TAU);
-      c.fill();
-      c.beginPath();
-      c.arc(d * 6.5 - 1.6, -0.8, 0.9, 0, TAU);
-      c.fill();
-    }
-    // cheeks
-    c.fillStyle = "rgba(255,130,180,0.55)";
-    for (const d of [-1, 1]) {
-      c.beginPath();
-      c.ellipse(d * 11.5, 3.5, 3.2, 2, 0, 0, TAU);
-      c.fill();
-    }
-    // smile + two little fangs
-    c.strokeStyle = "#1a1030";
-    c.lineWidth = 1.4;
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(-3.6, 3.2);
-    c.quadraticCurveTo(-1.8, 5.2, 0, 3.6);
-    c.quadraticCurveTo(1.8, 5.2, 3.6, 3.2);
-    c.stroke();
-    c.fillStyle = "#fff";
-    c.beginPath();
-    c.moveTo(-2.6, 4.2);
-    c.lineTo(-1.9, 6.4);
-    c.lineTo(-1.2, 4.4);
-    c.moveTo(1.2, 4.4);
-    c.lineTo(1.9, 6.4);
-    c.lineTo(2.6, 4.2);
-    c.fill();
-  }
-  // tiny feet
-  c.fillStyle = "#3a2768";
-  for (const d of [-1, 1]) {
-    c.beginPath();
-    c.ellipse(d * 5, 17, 2.6, 1.8, 0, 0, TAU);
-    c.fill();
-  }
-  c.restore();
-}
-
-function wing(c: CanvasRenderingContext2D, angle: number, d: number) {
-  c.save();
-  c.translate(d * 12, -1);
-  c.scale(d, 1);
-  c.rotate(-angle);
-  // membrane: from the shoulder out to three finger tips, scalloped edge
-  const g = c.createLinearGradient(0, 0, 40, 0);
-  g.addColorStop(0, "#7a5bc4");
-  g.addColorStop(1, "#4d3590");
-  c.fillStyle = g;
-  c.strokeStyle = "#2b1b4d";
-  c.lineWidth = 1.6;
-  c.lineJoin = "round";
-  c.beginPath();
-  c.moveTo(0, -4);
-  c.quadraticCurveTo(16, -16, 36, -12); // top edge to the first tip
-  c.quadraticCurveTo(30, -3, 33, 4); // scallop
-  c.quadraticCurveTo(24, 3, 24, 12); // scallop to the 2nd
-  c.quadraticCurveTo(15, 7, 10, 14); // to the 3rd
-  c.quadraticCurveTo(5, 6, 0, 8);
-  c.closePath();
-  c.fill();
-  c.stroke();
-  // finger bones
-  c.strokeStyle = "rgba(43,27,77,0.8)";
-  c.lineWidth = 1.2;
-  c.beginPath();
-  c.moveTo(2, -2);
-  c.lineTo(33, 4);
-  c.moveTo(2, -1);
-  c.lineTo(24, 12);
-  c.moveTo(2, 0);
-  c.lineTo(10, 14);
-  c.stroke();
-  // a little claw on the top
-  c.fillStyle = "#2b1b4d";
-  c.beginPath();
-  c.moveTo(36, -12);
-  c.lineTo(40, -15);
-  c.lineTo(37, -10);
-  c.fill();
-  // soft highlight
-  c.strokeStyle = "rgba(220,200,255,0.35)";
-  c.lineWidth = 1.2;
-  c.beginPath();
-  c.moveTo(4, -6);
-  c.quadraticCurveTo(16, -14, 32, -11);
-  c.stroke();
-  c.restore();
 }
 
 function dizzyStars(c: CanvasRenderingContext2D, x: number, y: number, now: number) {

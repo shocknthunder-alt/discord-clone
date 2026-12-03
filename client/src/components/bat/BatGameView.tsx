@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { http } from "../../api/http";
 import { tr, useLang } from "../../i18n";
 import { useAuthStore } from "../../store/authStore";
+import { BAT_SKINS, type BatSkinId, type BatWalletDTO } from "@discord-clone/shared";
+import { drawFlyer } from "./flyers";
 import { BIOME_NAMES, BIOME_NAMES_EN, BatGame, STEP, biomeOf } from "./engine";
 import { BatRenderer } from "./render";
 import { batAudio } from "./audio";
@@ -25,6 +27,8 @@ interface Row {
 interface Lists {
   top: Row[];
   mine: { best: number; fireflies: number; games: number } | null;
+  /** ✦ the firefly wallet + skins (servers older than 2026-12-03 don't send it) */
+  wallet?: BatWalletDTO;
 }
 
 type Phase = "menu" | "play" | "paused" | "over";
@@ -68,7 +72,31 @@ export function BatGameView({ channelId }: { channelId: string }) {
   const [music, setMusic] = useState(() => readBool(LS_MUSIC, true));
   const [vol, setVol] = useState(() => Number(localStorage.getItem(LS_VOL) ?? 45));
   const [sfx, setSfx] = useState(() => readBool(LS_SFX, true));
+  const [wallet, setWallet] = useState<BatWalletDTO | null>(null);
+  const [shop, setShop] = useState(false);
+  const [buying, setBuying] = useState<BatSkinId | null>(null);
+  const [shopErr, setShopErr] = useState("");
+  const skin: BatSkinId = wallet?.skin ?? "bat";
+  useEffect(() => {
+    if (rendererRef.current) rendererRef.current.skin = skin;
+  }, [skin]);
+  const chooseSkin = useCallback(
+    (id: BatSkinId) => {
+      setBuying(id);
+      setShopErr("");
+      http
+        .post<{ wallet: BatWalletDTO }>(`/api/text-channels/${channelId}/bat/skin`, { skin: id })
+        .then((r) => setWallet(r.data.wallet))
+        .catch(() => setShopErr(tr("Не стана — опитай пак.", "That didn't work — try again.")))
+        .finally(() => setBuying(null));
+    },
+    [channelId],
+  );
 
+  const shopRef = useRef(false);
+  shopRef.current = shop;
+  const skinRef = useRef<BatSkinId>("bat");
+  skinRef.current = skin;
   const setPhase = useCallback((p: Phase) => {
     phaseRef.current = p;
     setPhaseState(p);
@@ -99,6 +127,7 @@ export function BatGameView({ channelId }: { channelId: string }) {
         if (!alive) return;
         listsRef.current = r.data;
         setLists(r.data);
+        if (r.data.wallet) setWallet(r.data.wallet);
         gameRef.current.best = r.data.mine?.best ?? 0;
         applyMarkers(gameRef.current, r.data);
       })
@@ -129,6 +158,7 @@ export function BatGameView({ channelId }: { channelId: string }) {
         .then((r) => {
           listsRef.current = r.data;
           setLists(r.data);
+          if (r.data.wallet) setWallet(r.data.wallet);
           setResult((cur) => (cur ? { ...cur, record: r.data.record && score > 0, saved: true } : cur));
         })
         // not saved (offline, or the server refused it): no "new best" for something not kept
@@ -162,6 +192,10 @@ export function BatGameView({ channelId }: { channelId: string }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (shopRef.current) {
+        if (e.code === "Escape") setShop(false);
+        return;
+      }
       if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Enter") {
         e.preventDefault();
         if (e.repeat) return;
@@ -197,6 +231,7 @@ export function BatGameView({ channelId }: { channelId: string }) {
     const wrap = wrapRef.current;
     if (!canvas || !wrap) return;
     const r = new BatRenderer(canvas);
+    r.skin = skinRef.current;
     rendererRef.current = r;
     let dprCap = 2;
     const fit = () => {
@@ -280,6 +315,16 @@ export function BatGameView({ channelId }: { channelId: string }) {
   }, [en, press, setPhase, submit]);
 
   const top = lists?.top ?? [];
+  const shopButton = wallet && (
+    <div className="bat-wallet" onPointerDown={(e) => e.stopPropagation()}>
+      <span className="bat-wallet-ff" title={tr("Светулки за харчене (събираш ги в полет)", "Fireflies to spend (you catch them in flight)")}>
+        ✦ {wallet.fireflies}
+      </span>
+      <button className="bat-shop-btn" onClick={() => setShop(true)}>
+        🎨 {tr("Скинове", "Skins")}
+      </button>
+    </div>
+  );
   const placeName = (b: number) => (en ? BIOME_NAMES_EN[b] : BIOME_NAMES[b]) ?? "";
 
   return (
@@ -324,6 +369,7 @@ export function BatGameView({ channelId }: { channelId: string }) {
               <div className="bat-title">{tr("Шмирколет", "Shmircolet")}</div>
               <div className="bat-sub">{tr("Прилепчето Шмирко лети през нощта — пази го от комините, корените и ледовете.", "Shmirko the little bat flies through the night — keep it clear of the chimneys, the roots and the ice.")}</div>
               <div className="bat-cta">{tr("Space / клик — размахай крила", "Space / click — flap")}</div>
+              {shopButton}
               {best > 0 && (
                 <div className="bat-mybest">
                   {tr("Твоят рекорд", "Your best")}: <b>{best}</b>
@@ -354,14 +400,85 @@ export function BatGameView({ channelId }: { channelId: string }) {
                 <span>🗺️ {placeName(result.biome)}</span>
                 <span>🏆 {Math.max(best, result.score)}</span>
               </div>
+              {result.fireflies > 0 && result.saved && (
+                <div className="bat-earned">
+                  +{result.fireflies} ✦ {tr("в торбичката", "to your pouch")}
+                </div>
+              )}
+              {shopButton}
               {top.length > 0 && <TopList rows={top.slice(0, 5)} meId={me?.id} en={en} />}
               <div className="bat-cta">{tr("Space / клик — лети пак", "Space / click — fly again")}</div>
+            </div>
+          </div>
+        )}
+        {shop && wallet && (phase === "menu" || phase === "over") && (
+          <div className="bat-overlay bat-shop-wrap" onPointerDown={(e) => e.stopPropagation()}>
+            <div className="bat-card bat-shop">
+              <div className="bat-shop-head">
+                <div className="bat-title small">🎨 {tr("Скинове", "Skins")}</div>
+                <span className="bat-wallet-ff">✦ {wallet.fireflies}</span>
+                <button className="bat-shop-x" onClick={() => setShop(false)} title={tr("Затвори", "Close")}>
+                  ✕
+                </button>
+              </div>
+              <div className="bat-hint">{tr("Купуваш със светулките, които хващаш в полет.", "Paid with the fireflies you catch in flight.")}</div>
+              <div className="bat-skins">
+                {BAT_SKINS.map((s) => {
+                  const owned = wallet.owned.includes(s.id);
+                  const worn = wallet.skin === s.id;
+                  const can = owned || wallet.fireflies >= s.price;
+                  return (
+                    <button
+                      key={s.id}
+                      className={`bat-skin ${worn ? "worn" : ""} ${owned ? "owned" : ""} ${s.kind}`}
+                      disabled={worn || !can || buying !== null}
+                      onClick={() => chooseSkin(s.id)}
+                      title={s.desc}
+                    >
+                      <SkinPreview skin={s.id} />
+                      <b>{en ? s.nameEn : s.name}</b>
+                      <small>{s.desc}</small>
+                      <span className="bat-skin-act">
+                        {worn ? tr("✓ Носиш го", "✓ Wearing") : owned ? tr("Сложи", "Wear") : `✦ ${s.price}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {shopErr && <div className="bat-shop-err">{shopErr}</div>}
             </div>
           </div>
         )}
       </div>
     </div>
   );
+}
+
+/** a little animated picture of a skin, flapping */
+function SkinPreview({ skin }: { skin: BatSkinId }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = 110 * dpr;
+    cv.height = 84 * dpr;
+    const c = cv.getContext("2d");
+    if (!c) return;
+    let raf = 0;
+    const t0 = performance.now() + Math.random() * 400;
+    const loop = (ms: number) => {
+      raf = requestAnimationFrame(loop);
+      const now = ms / 1000;
+      const flapT = ((ms - t0) / 1000) % 0.7;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, 110, 84);
+      drawFlyer(c, 55, 46 + Math.sin(now * 2.4) * 3, 0, flapT, now, false, 0, 1.15, skin);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [skin]);
+  return <canvas ref={ref} className="bat-skin-pic" style={{ width: 110, height: 84 }} />;
 }
 
 function TopList({ rows, meId, en }: { rows: Row[]; meId?: string; en: boolean }) {

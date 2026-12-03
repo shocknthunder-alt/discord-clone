@@ -538,6 +538,17 @@ Owner pronouns unknown: use they/them.
   effects tuned to the song's scale; muffled after a crash), `BatGameView.tsx` (Space / ↑ / W / Enter / click / tap;
   P / Esc + blur = pause; result card + top list; prefs `batMusic` / `batMusicVol` / `batSfx`; dev `__bat()`,
   `__batPress()`, `__batSkip(n)`). e2e `21-bat` (autopilot, pictures of all places in explore/bat-*.png).
+  **2026-12-03 v2** (owner: top obstacles looked like boards, grass like dashes): gate halves are own files —
+  `gateTops.ts` (village beam + tiled eave + peppers + lantern, forest trunk → tangled roots + moss + cobweb, Pirin ice
+  stalactite + icicles + drip, stars chipped rune blocks + crystal capital) and `gateBottoms.ts` (old brick chimney with
+  whitewash, soot, ivy, tiled hood + smoke; broken stump with splinters, bracket fungi, owl hollow, roots; ice crag with a
+  dripping snow overhang + crystals; rune blocks + violet bells). Every piece ends exactly at the hit edge. Ground layer has
+  `GRASS_UP` room above the line (the blades used to be cut off) and is drawn AFTER the gates (`drawGround`): 3 rows of
+  filled blades + flowers / mushrooms / star bells. 🎨 SKINS: shared `batSkins.ts` (`BAT_SKINS`: bat, ruby, emerald, sunset,
+  aurora, squirrel 350, dragon 600), wallet per person in AppConfig `bat:<userId>` {ff, total, owned, skin} (server bat.ts,
+  per-user lock; fireflies of every saved flight are added; GET returns `wallet`, POST `.../bat/skin` {skin} buys + wears);
+  pictures in `flyers.ts` (`drawFlyer`, `BatRenderer.skin`); shop overlay in BatGameView (🎨 Скинове in the menu / result).
+  e2e `24-bat-skins` (explore/bat-shop.png, bat-skin-*.png).
 - **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors/bat (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`. ⛶ full screen for draw/match/survivors = `useGameFullscreen` (GameFullscreen.tsx) in TextChatView: header button + wrapper `.game-fs-wrap`, 🗗 bottom-left to leave; Шметрис keeps its own.
 - **Channel icons** (2026-12-02): `components/ChannelIcon.tsx` draws SVG icons for survivors (fur hat + huge mustache), match (cut gem),
   blocks (falling T); other types stay emoji. The "🎮 Игри" title shimmers lilac (`.games-title-text`, like `.owner-name-text`).

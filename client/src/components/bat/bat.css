@@ -216,3 +216,129 @@
   min-width: 30px;
   text-align: right;
 }
+
+/* ✦ wallet + 🎨 skin shop (2026-12-03) */
+.bat-wallet {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+.bat-wallet-ff {
+  font-weight: 800;
+  color: #fff1a8;
+  text-shadow: 0 0 10px rgba(255, 230, 120, 0.6);
+}
+.bat-shop-btn {
+  cursor: pointer;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 220, 140, 0.55);
+  background: linear-gradient(180deg, rgba(255, 210, 110, 0.28), rgba(160, 90, 255, 0.22));
+  color: #fff6dc;
+  font-weight: 700;
+}
+.bat-shop-btn:hover {
+  filter: brightness(1.2);
+}
+.bat-earned {
+  margin-top: 6px;
+  font-weight: 700;
+  color: #fff1a8;
+}
+.bat-shop-wrap {
+  z-index: 5;
+  pointer-events: auto;
+}
+.bat-shop.bat-card {
+  pointer-events: auto;
+  max-width: min(760px, 96%);
+  width: 760px;
+  max-height: 92%;
+  overflow: auto;
+}
+.bat-shop-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: center;
+  position: relative;
+}
+.bat-shop-x {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  cursor: pointer;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff;
+}
+.bat-skins {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.bat-skin {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 8px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(200, 175, 255, 0.25);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f2ecff;
+  text-align: center;
+  transition: transform 0.12s, background 0.12s;
+}
+.bat-skin:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.1);
+}
+.bat-skin:disabled {
+  cursor: default;
+}
+.bat-skin:disabled:not(.worn) {
+  opacity: 0.55;
+}
+.bat-skin.creature {
+  border-color: rgba(255, 210, 120, 0.45);
+  background: linear-gradient(180deg, rgba(255, 210, 120, 0.1), rgba(255, 255, 255, 0.03));
+}
+.bat-skin.worn {
+  border-color: #9dffb0;
+  box-shadow: 0 0 0 1px #9dffb0 inset, 0 0 16px rgba(157, 255, 176, 0.25);
+}
+.bat-skin b {
+  font-size: 14px;
+}
+.bat-skin small {
+  font-size: 11px;
+  opacity: 0.75;
+  line-height: 1.25;
+  min-height: 28px;
+}
+.bat-skin-act {
+  margin-top: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 12px;
+  background: rgba(255, 230, 120, 0.18);
+  color: #fff1a8;
+}
+.bat-skin.owned .bat-skin-act {
+  background: rgba(157, 255, 176, 0.16);
+  color: #c9ffd3;
+}
+.bat-shop-err {
+  margin-top: 8px;
+  color: #ff9a9a;
+}
