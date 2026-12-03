@@ -3912,3 +3912,19 @@ input[type="range"] {
   font-size: 11px;
   word-break: break-all;
 }
+
+/* ⛶ full-screen stream (2026-12-03): nothing over the picture while the mouse rests; 📊 frames arriving vs shown */
+.screen-share-wrap:fullscreen.fs-idle { cursor: none; }
+.screen-share-wrap:fullscreen.fs-idle > :not(video) { display: none !important; }
+.screen-share-wrap:fullscreen { border-radius: 0; overflow: visible; }
+.stream-fs-stats-btn {
+  position: absolute; right: 10px; bottom: 10px; z-index: 5; padding: 4px 9px; border-radius: 14px; border: none;
+  background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 13px; cursor: pointer; opacity: 0.6;
+}
+.stream-fs-stats-btn:hover, .stream-fs-stats-btn.on { opacity: 1; }
+.stream-fs-stats {
+  position: absolute; right: 10px; bottom: 44px; z-index: 5; max-width: 360px; padding: 8px 12px; border-radius: 10px;
+  background: rgba(0, 0, 0, 0.75); color: #e8e8e8; font-size: 12px; line-height: 1.55; pointer-events: none;
+}
+.stream-fs-stats b { color: #fff; }
+.stream-fs-hint { margin-top: 4px; color: #ffd27a; }

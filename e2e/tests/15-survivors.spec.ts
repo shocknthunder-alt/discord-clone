@@ -129,7 +129,7 @@ test.describe("🧟 Шмиркленд", () => {
 
     // server sanity: impossible runs, unknown hero, a non-game channel
     const url = `/text-channels/${textChannel.id}/survivors/run`;
-    const ok = { seconds: 60, kills: 100, level: 5, gold: 10, bosses: 0, coop: false, hero: "peyo", curses: [] };
+    const ok = { seconds: 60, kills: 100, level: 5, gold: 10, bosses: 0, coop: false, hero: "peyo", curses: [], season: 3 };
     // too-big numbers are cut down to the ceilings (the game and its items still count) — on another account
     const cut = await register("cut");
     await api(cut.token, "POST", "/servers/join", { inviteCode: server.inviteCode });
@@ -288,8 +288,8 @@ test.describe("🧟 Шмиркленд", () => {
     await openServer(a.page, server.name);
     await openTextChannel(a.page, "шмиркленд");
     // only the first map is open
-    await expect(a.page.locator(".sv-map")).toHaveCount(4);
-    await expect(a.page.locator(".sv-map.locked")).toHaveCount(3);
+    await expect(a.page.locator(".sv-map")).toHaveCount(7);
+    await expect(a.page.locator(".sv-map.locked")).toHaveCount(6);
     await a.page.locator(".sv-modes button", { hasText: "Мисия" }).click();
     await a.page.getByRole("button", { name: /Играй сам/ }).click();
     await expect(a.page.locator(".sv-mission")).toContainText("Капища 0/5");
@@ -373,7 +373,7 @@ test.describe("🧟 Шмиркленд", () => {
     const server = await serverWith(bo);
     const { textChannel } = await api(bo.token, "POST", `/servers/${server.id}/text-channels`, { name: "шмиркленд", type: "survivors" });
     const url = `/text-channels/${textChannel.id}/survivors/run`;
-    const base = { seconds: 600, kills: 900, level: 30, gold: 50, bosses: 2, coop: false, hero: "strahil", curses: [], wave: 20, map: "polyana", mission: true };
+    const base = { seconds: 600, kills: 900, level: 30, gold: 50, bosses: 2, coop: false, hero: "strahil", curses: [], wave: 20, map: "polyana", mission: true, season: 3 };
     // asks for difficulty 5 without having it: played as 0; a won mission opens 1, the loot comes back as items
     const r1 = await api(bo.token, "POST", url, { ...base, won: true, diff: 5, loot: [3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] });
     expect(r1.newDiff).toBe(1);

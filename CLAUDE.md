@@ -480,6 +480,9 @@ Owner pronouns unknown: use they/them.
   stats `t*` (`SURV_TALENT_KEYS`: tBoss, tFirst, tCrit, tLowHp, tSkillHeal, tSkillShield, tSkillRush, tRevive, tDashNova,
   tKillHeal; engine hooks in hurt / kill / hurtPlayer / dashEnd / castSkill), names per hero `TALENT_KEY_NAME`, other nodes
   named by stat `TALENT_STAT`. UI `.sv-ttree`: absolute nodes over an SVG of lines (lit = parent full, gold = used), hover tip.
+  Viewer full screen (2026-12-03, a friend: choppy only in full screen): ScreenSharePlayer hides every overlay + the cursor after
+  2.5 s still (`.fs-idle`), 📊 in full screen = shown fps (requestVideoFrameCallback) vs arriving fps / dropped / decoder; all
+  frames shown but still choppy = the monitor's G-Sync/FreeSync in full screen (Fixed Refresh for Shmirka.exe / the browser).
   Stream (2026-12-02): `SfuMediaManager.startEncoderGuard` — media-source frames rise but framesEncoded doesn't for ~4 s = the GPU
   encoder hung (a friend saw 2 s then black) → `forceCpu` + saved setting "cpu" + `refreshScreenVideo`; no frames at all in
   the first 40 s → a hint (`onScreenNotice`).
@@ -498,8 +501,19 @@ Owner pronouns unknown: use they/them.
   Огнен змей `ognenzmey`), Родопските пещери (always ≥ 0.55 dark, glowing crystals, giant Пещерният крал `peshtenkral`),
   Черноморието (sand, foam, gulls, giant Морският цар `morskicar`); decor kinds 10–13 / 20–23 / 30–33 (`DECOR_BY_MAP`),
   `ambient()` in render.ts = per-map particles + vignette, decor 11/21/22 are light sources at night.
-  🌗 DAY / NIGHT: `DAY_WAVES` 6 (3 day + 3 night), `dayCycle(wave, waveT)` {c, night, k darkness, dusk}, `isNightWave`,
-  `World.nightNow`, FX.daynight 21 → banner + `survSound.rooster()` (dawn) / `howl()` (dusk) (formant `voice()` synth);
+  🌱 SEASON 3 (2026-12-03): shared `SURV_SEASON`; server `seasonReset` in `profileOf` clears an older season's profile lazily
+  (one SQL UPDATE … WHERE season <> N: gold 0, upgrades {}, extra − items/gear/dust/pets/pet/petXp/diffs/missions + season;
+  backup in AppConfig `survSeasonBak:<N>:<userId>`); `extraOf` always writes `season`; a run without `season` = no loot
+  (old unsaved runs in localStorage). Menu note `survSeason3`. Bump SURV_SEASON for the next season. e2e 96.
+  Wave bosses −30% hp until wave 6, back to full by wave 12 (`early`).
+  🌗 DAY / NIGHT by the CLOCK (2026-12-03, was by waves): `DAY_SECONDS` 240 (120 day + 120 night, starts early morning),
+  `dayCycle(t)` {c, night, k darkness, dusk, left s}, `World.nightNow` (checked before the break return),
+  night mobs join at dusk (`nightMix`, removed at dawn); `nextBossType` picks at RANDOM among the queued bosses of this time of
+  day (75%) or the timeless ones. 🌙 NIGHT EVENTS (`NIGHT_EVENTS`, one per night, two from the 3rd; `nightEvAt`): ✨ wisps
+  (`MK.wisp` 20, flee, touch = coins + XP + heal, all 5 = chest), 🌕 wolf night (wolves ring + werewolf elite, FX.daynight 2 =
+  howl), 🕯️ Задушница (ghost procession), 🩸 blood moon (`bloodMoonT` 30 s: mobs ×1.25 speed, XP gems ×2, red tint; net `bm`,
+  RView/Hud `blood`). Sky `DayDial.tsx` = `.sv-sky` absolute top right of `.sv-hud-top` (sun/moon arcs, sunset colours, stars).
+  Old notes: `World.nightNow`, FX.daynight 21 → banner + `survSound.rooster()` (dawn) / `howl()` (dusk) (formant `voice()` synth);
   render: dusk tint + half-res night layer with light holes (players, fires, merchant, shrines, foe shots, decor lights);
   3D `dayK` dims the lights; HUD `DayDial.tsx` (`.sv-clock`). `BOSS_TIME` picks day / night bosses from the queue,
   `NIGHT_MOBS` join night waves, night coins +1 at 15%. Four new bosses (appended last): Полудницата `poludnitsa` + Горянинът

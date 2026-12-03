@@ -3,7 +3,7 @@ import { canPopOutWindows, closePopout, popOutStream, usePopoutStore } from "../
 import { cancelControl, requestControl, sendControlInput, useControlStore } from "../webrtc/remoteControl";
 import { tr } from "../i18n";
 import { ClipBuffer, clipsSupported } from "../webrtc/clipBuffer";
-import { getClipVoiceTracks } from "../webrtc/useVoiceChannel";
+import { getClipVoiceTracks, getReceivedStreamStats } from "../webrtc/useVoiceChannel";
 import { useHotkeyTarget } from "../hotkeys/hotkeys";
 import { useAppPrefs } from "../utils/appPrefs";
 import ClipDialog from "./ClipDialog";
@@ -158,8 +158,106 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
     if (!controlling) heldKeys.current.clear();
   }, [controlling]);
 
+  // ⛶ Full screen (2026-12-03, a friend's stream looked choppy only in full screen): the buttons hide after 2.5 s
+  // without a mouse move (with the cursor), so nothing sits on top of the picture and the browser can hand the video
+  // straight to the screen; 📊 shows what arrives vs what is really shown, to tell a network/decoder problem apart
+  // from the monitor's own sync (G-Sync / FreeSync in full screen).
+  const [fs, setFs] = useState(false);
+  const [idle, setIdle] = useState(false);
+  const idleTimer = useRef<number | null>(null);
+  useEffect(() => {
+    const on = () => setFs(!!wrapRef.current && document.fullscreenElement === wrapRef.current);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+  const wake = () => {
+    if (idle) setIdle(false);
+    if (idleTimer.current) window.clearTimeout(idleTimer.current);
+    idleTimer.current = window.setTimeout(() => setIdle(true), 2500);
+  };
+  useEffect(() => {
+    if (!fs) {
+      setIdle(false);
+      if (idleTimer.current) window.clearTimeout(idleTimer.current);
+      return;
+    }
+    wake();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fs]);
+  const [showStats, setShowStats] = useState(false);
+  const [fsStats, setFsStats] = useState<{ shown: number; rx: Awaited<ReturnType<typeof getReceivedStreamStats>> } | null>(null);
+  useEffect(() => {
+    if (!fs || !showStats) return;
+    const v = ref.current as (HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number; cancelVideoFrameCallback?: (h: number) => void }) | null;
+    if (!v) return;
+    let frames = 0;
+    let handle = 0;
+    const tick = () => {
+      frames++;
+      handle = v.requestVideoFrameCallback?.(tick) ?? 0;
+    };
+    if (v.requestVideoFrameCallback) handle = v.requestVideoFrameCallback(tick);
+    let last = performance.now();
+    const id = window.setInterval(() => {
+      const now = performance.now();
+      const shown = Math.round((frames * 1000) / (now - last));
+      frames = 0;
+      last = now;
+      void (streamerId ? getReceivedStreamStats(streamerId) : Promise.resolve(null)).then((rx) => setFsStats({ shown, rx }));
+    }, 2000);
+    return () => {
+      window.clearInterval(id);
+      if (handle) v.cancelVideoFrameCallback?.(handle);
+    };
+  }, [fs, showStats, streamerId]);
+
   return (
-    <div className="screen-share-wrap" ref={wrapRef}>
+    <div className={`screen-share-wrap ${fs && idle && !controlling ? "fs-idle" : ""}`} ref={wrapRef} onPointerMove={fs ? wake : undefined}>
+      {fs && (
+        <button
+          className={`stream-fs-stats-btn ${showStats ? "on" : ""}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowStats((s) => !s);
+          }}
+          title={tr("Колко кадъра пристигат и колко се показват", "Frames arriving vs frames shown")}
+        >
+          📊
+        </button>
+      )}
+      {fs && showStats && (
+        <div className="stream-fs-stats">
+          {fsStats ? (
+            <>
+              <div>
+                {tr("Показва", "Shown")}: <b>{fsStats.shown}</b> fps
+              </div>
+              {fsStats.rx && (
+                <>
+                  <div>
+                    {tr("Пристига", "Arriving")}: <b>{fsStats.rx.fps}</b> fps · {fsStats.rx.width}×{fsStats.rx.height}
+                  </div>
+                  <div>
+                    {tr("Изпуснати", "Dropped")}: {fsStats.rx.droppedFrames} · {tr("загуби", "loss")} {fsStats.rx.lossPercent}% · {tr("засичания", "freezes")} {fsStats.rx.freezes}
+                  </div>
+                  <div>
+                    {tr("Декодер", "Decoder")}: {fsStats.rx.decoder || "?"} · jitter {fsStats.rx.jitterMs} ms
+                  </div>
+                </>
+              )}
+              <div className="stream-fs-hint">
+                {fsStats.rx && fsStats.rx.fps >= 50 && fsStats.shown >= fsStats.rx.fps - 3 && fsStats.rx.droppedFrames < 4
+                  ? tr("Всички кадри се показват. Ако пак насича — виновна е синхронизацията на монитора (G-Sync/FreeSync) на цял екран.", "Every frame is shown. If it still stutters, it's the monitor's full-screen sync (G-Sync/FreeSync).")
+                  : fsStats.rx && fsStats.shown < fsStats.rx.fps - 5
+                    ? tr("Пристигат повече кадри, отколкото се показват — компютърът не смогва да ги покаже.", "More frames arrive than are shown — this PC can't keep up showing them.")
+                    : ""}
+              </div>
+            </>
+          ) : (
+            tr("Меря…", "Measuring…")
+          )}
+        </div>
+      )}
       <video
         className="screen-share-video"
         ref={ref}
