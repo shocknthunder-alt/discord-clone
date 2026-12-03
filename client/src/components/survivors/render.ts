@@ -114,6 +114,8 @@ export interface DrawOpts {
   three?: boolean;
   /** 🗺️ which map (its ground) */
   map?: SurvMapId;
+  /** 🌗 the time of day: k = how dark the night is (0..1), dusk = warm light near dawn / dusk (0..1) */
+  day?: { k: number; dusk: number };
 }
 
 /** World units visible at least (the zoom fits this into the canvas). */
@@ -514,6 +516,7 @@ export class Renderer {
   }
 
   private layer: HTMLCanvasElement | null = null;
+  private nightLayer: HTMLCanvasElement | null = null;
 
   draw(v: RView, o: DrawOpts, dt: number) {
     const main = this.c;
@@ -1887,6 +1890,53 @@ export class Renderer {
         c.fillStyle = `rgba(${this.flash.col},${0.38 * (this.flash.t / this.flash.max) * fa})`;
         c.fillRect(0, 0, this.w, this.h);
       }
+    }
+
+    // 🌗 the time of day: warm light at dawn / dusk, then the dark with a lantern's circle round every hero
+    const dk = o.day?.k ?? 0;
+    if (o.day && o.day.dusk > 0.01) {
+      c.fillStyle = `rgba(255,120,40,${0.13 * o.day.dusk})`;
+      c.fillRect(0, 0, this.w, this.h);
+    }
+    if (dk > 0.01 && !o.night) {
+      if (!this.nightLayer) this.nightLayer = document.createElement("canvas");
+      const N = this.nightLayer;
+      const s = 0.5; // half resolution: it is all soft gradients
+      const nw = Math.max(1, Math.round(this.w * s));
+      const nh = Math.max(1, Math.round(this.h * s));
+      if (N.width !== nw || N.height !== nh) {
+        N.width = nw;
+        N.height = nh;
+      }
+      const nc = N.getContext("2d")!;
+      nc.globalCompositeOperation = "source-over";
+      nc.clearRect(0, 0, nw, nh);
+      nc.fillStyle = `rgba(6,10,30,${0.7 * dk})`;
+      nc.fillRect(0, 0, nw, nh);
+      nc.globalCompositeOperation = "destination-out";
+      const hole = (x: number, y: number, r0: number, r1: number, a = 1) => {
+        const sx = (x - x0) * z * s;
+        const sy = (y - y0) * z * s;
+        const R = r1 * z * s;
+        if (sx < -R || sy < -R || sx > nw + R || sy > nh + R) return;
+        const g = nc.createRadialGradient(sx, sy, r0 * z * s, sx, sy, R);
+        g.addColorStop(0, `rgba(0,0,0,${a})`);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        nc.fillStyle = g;
+        nc.fillRect(sx - R, sy - R, R * 2, R * 2);
+      };
+      for (const p of v.players) if (!(p as { gone?: boolean }).gone) hole(p.x, p.y, 90, 360, p.dead ? 0.5 : 1);
+      for (const m of v.marks) {
+        if (m.kind === MK.fire && m.p >= 1) hole(m.x, m.y, 30, 260, 0.9);
+        else if (m.kind === MK.merchant) hole(m.x, m.y - 60, 20, 220, 0.8);
+        else if (m.kind === MK.shrine || m.kind === MK.portal) hole(m.x, m.y, 20, 200, 0.7);
+      }
+      for (const q of v.projs) if (FOE.has(q.kind) && q.kind !== PK.poison) hole(q.x, q.y, 0, 40, 0.6);
+      nc.globalCompositeOperation = "source-over";
+      c.drawImage(N, 0, 0, this.w, this.h);
+      // the moon's cold light on top
+      c.fillStyle = `rgba(60,90,160,${0.08 * dk})`;
+      c.fillRect(0, 0, this.w, this.h);
     }
 
     // the night: only a circle around you

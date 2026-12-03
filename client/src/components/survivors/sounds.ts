@@ -1,4 +1,60 @@
-import { bell, noise, tone } from "../blocks/sounds";
+import { bell, noise, sfxGraph, tone } from "../blocks/sounds";
+
+/** a voice with a pitch contour [ms, Hz][] and a loudness contour [ms, 0..1][] through formant filters */
+function voice(pitch: [number, number][], loud: [number, number][], o: { vol: number; type: OscillatorType; formants: [number, number, number][]; vib?: number; vibHz?: number; rasp?: number; at?: number }) {
+  const g0 = sfxGraph();
+  if (!g0) return;
+  const { ctx: a, bus } = g0;
+  const t0 = a.currentTime + (o.at ?? 0) / 1000 + 0.02;
+  const end = Math.max(pitch[pitch.length - 1]![0], loud[loud.length - 1]![0]) / 1000;
+  const osc = a.createOscillator();
+  osc.type = o.type;
+  osc.frequency.setValueAtTime(pitch[0]![1], t0);
+  for (const [ms, f] of pitch.slice(1)) osc.frequency.linearRampToValueAtTime(f, t0 + ms / 1000);
+  if (o.vib) {
+    const lfo = a.createOscillator();
+    const lg = a.createGain();
+    lfo.frequency.value = o.vibHz ?? 6;
+    lg.gain.value = o.vib;
+    lfo.connect(lg).connect(osc.frequency);
+    lfo.start(t0);
+    lfo.stop(t0 + end + 0.05);
+  }
+  const amp = a.createGain();
+  amp.gain.setValueAtTime(0.0001, t0);
+  for (const [ms, v] of loud) amp.gain.linearRampToValueAtTime(Math.max(0.0001, v * o.vol), t0 + ms / 1000);
+  const mix = a.createGain();
+  mix.gain.value = 1;
+  amp.connect(mix);
+  // formants: parallel band-passes give the throat its colour
+  for (const [f, q, gain] of o.formants) {
+    const bp = a.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = f;
+    bp.Q.value = q;
+    const fg = a.createGain();
+    fg.gain.value = gain;
+    osc.connect(bp).connect(fg).connect(amp);
+  }
+  if (o.rasp) {
+    // a bit of breath / rasp riding on the same loudness
+    const src = a.createBufferSource();
+    src.buffer = g0.noise;
+    src.loop = true;
+    const hp = a.createBiquadFilter();
+    hp.type = "bandpass";
+    hp.frequency.value = 2600;
+    hp.Q.value = 0.8;
+    const ng = a.createGain();
+    ng.gain.value = o.rasp;
+    src.connect(hp).connect(ng).connect(amp);
+    src.start(t0);
+    src.stop(t0 + end + 0.05);
+  }
+  mix.connect(bus);
+  osc.start(t0);
+  osc.stop(t0 + end + 0.05);
+}
 import type { WeaponId } from "./content";
 
 // 🧟 Шмиркленд sound effects — synthesized (no files), through the same graph as the other games.
@@ -111,6 +167,29 @@ export const survSound = {
       case "kosher":
         break;
     }
+  },
+  /** 🐓 dawn: кукуригу! (ку-ку-ри-гууу, the last syllable long and wavering) */
+  rooster() {
+    if (!vol) return;
+    voice(
+      [[0, 560], [90, 640], [150, 600], [180, 600], [280, 720], [330, 690], [370, 820], [500, 1040], [560, 1120], [900, 1080], [1250, 960], [1500, 720]],
+      [[0, 0], [25, 0.8], [110, 0.6], [150, 0.05], [195, 0.85], [300, 0.6], [345, 0.08], [390, 0.9], [500, 0.75], [540, 0.3], [580, 1], [1050, 0.85], [1380, 0.55], [1520, 0]],
+      { vol: 0.22 * vol, type: "sawtooth", formants: [[950, 4, 1.4], [2300, 6, 0.9], [3600, 8, 0.4]], vib: 28, vibHz: 9, rasp: 0.06 },
+    );
+  },
+  /** 🐺 dusk: a wolf howls far away (a second one answers) */
+  howl() {
+    if (!vol) return;
+    voice(
+      [[0, 330], [500, 520], [1500, 560], [2300, 470], [2800, 380]],
+      [[0, 0], [400, 0.7], [1600, 0.9], [2400, 0.5], [2850, 0]],
+      { vol: 0.16 * vol, type: "triangle", formants: [[600, 3, 1.4], [1200, 5, 0.6]], vib: 9, vibHz: 5 },
+    );
+    voice(
+      [[0, 290], [600, 440], [1500, 470], [2100, 400]],
+      [[0, 0], [500, 0.4], [1500, 0.5], [2150, 0]],
+      { vol: 0.07 * vol, type: "triangle", formants: [[520, 3, 1.4]], vib: 7, vibHz: 4.5, at: 1500 },
+    );
   },
   wave() {
     if (!vol) return;

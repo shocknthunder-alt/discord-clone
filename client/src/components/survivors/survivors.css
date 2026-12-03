@@ -2997,3 +2997,24 @@
   min-width: 240px;
   font-size: 13px;
 }
+
+/* 🌗 day / night clock */
+.sv-daydial {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px 1px 3px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+.sv-daydial small {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sv-daydial.night small {
+  color: #c8d4ff;
+}
+.sv-daydial.day small {
+  color: #ffe9a8;
+}

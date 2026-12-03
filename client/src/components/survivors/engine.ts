@@ -47,6 +47,8 @@ import {
   type BossMove,
   ENEMIES,
   ENEMY_IDS,
+  BOSS_TIME,
+  NIGHT_MOBS,
   HEROES,
   MAX_PASSIVES,
   MAX_WEAPONS,
@@ -295,7 +297,24 @@ export const FX = {
   wave: 18, // wave boss(0/1)
   task: 19, // 1 done / 0 failed, text
   combo: 20, // comboIndex x y r — each weapon combo has its own look
+  daynight: 21, // 1 night fell / 0 the day broke (sounds: rooster / howl)
 } as const;
+
+/* ───────────── 🌗 day and night (2026-12-03, owner) ───────────── */
+
+/** one day = this many waves: the first half day, the second half night */
+export const DAY_WAVES = 6;
+/** where we are in the day: c 0..1 (0 dawn, 0.25 noon, 0.5 dusk, 0.75 midnight), night = second half,
+ *  k = how dark (0..1, smooth), dusk = 0..1 near dawn / dusk (warm light) */
+export function dayCycle(wave: number, waveT: number) {
+  const p = Math.max(0, Math.min(1, waveT / WAVE_SECONDS));
+  const c = wave <= 0 ? 0 : ((((wave - 1 + p) / DAY_WAVES) % 1) + 1) % 1;
+  const s = Math.sin(c * Math.PI * 2);
+  const x = Math.max(0, Math.min(1, (0.08 - s) / 0.55));
+  return { c, night: c >= 0.5, k: x * x * (3 - 2 * x), dusk: Math.max(0, 1 - Math.abs(s) * 3) };
+}
+/** a whole wave is in the night (waves 4, 5, 6 of every 6) */
+export const isNightWave = (w: number) => w >= 1 && (w - 1) % DAY_WAVES >= DAY_WAVES / 2;
 export type Fx = (number | string | string[])[];
 
 /* ───────────── state ───────────── */
@@ -814,6 +833,8 @@ export class World {
   theme = "";
   private lastThemes: number[] = [];
   private bossQueue: EnemyId[] = [];
+  /** 🌗 is it night now (for the rooster / the howl) */
+  nightNow = false;
   private bossCycle = 0;
   /** ☠️ Стана's plague: where poisoned enemies fell inside her cloud (they burst next frame) */
   private plague: { x: number; y: number }[] = [];
@@ -1324,6 +1345,11 @@ export class World {
     this.lastThemes = [pick.i, ...this.lastThemes].slice(0, Math.min(6, usable.length - 1));
     this.theme = pick.t.name;
     this.waveMix = pick.mobs;
+    // 🌙 at night the creatures of the night come out too
+    if (isNightWave(w) && !this.rush) {
+      const night = NIGHT_MOBS.filter((id) => open(id) && !this.waveMix.includes(id));
+      if (night.length) this.waveMix = [...this.waveMix, pickOne(night), ...(w >= 10 && night.length > 1 ? [pickOne(night)] : [])];
+    }
     // the map's own monsters come along (and a few waves earlier than elsewhere)
     const fav = this.mapDef.favour.filter((id) => ENEMIES[id].from <= w + 3 && !this.waveMix.includes(id));
     if (fav.length) this.waveMix = [...this.waveMix, pickOne(fav)];
@@ -1386,7 +1412,10 @@ export class World {
       this.bossQueue = this.wave <= BOSS_WAVE_EVERY ? [...shuffle(BOSS_EASY), ...shuffle(BOSS_HARD)] : shuffle([...BOSS_EASY, ...BOSS_HARD]);
       if (this.wave > BOSS_WAVE_EVERY) this.bossCycle++;
     }
-    return this.bossQueue.shift()!;
+    // 🌗 day bosses by day, night bosses by night (the first one in the queue that fits; else the first)
+    const now = isNightWave(this.wave) ? "night" : "day";
+    const i = this.bossQueue.findIndex((b) => (BOSS_TIME[b] ?? now) === now);
+    return this.bossQueue.splice(Math.max(0, i), 1)[0]!;
   }
 
   /* ───────── 🎯 wave tasks ───────── */
@@ -1494,6 +1523,13 @@ export class World {
       return;
     }
     this.waveT += dt;
+    // 🌗 the day turns: a rooster at dawn, a howl at dusk
+    const dn = dayCycle(this.wave, this.waveT);
+    if (dn.night !== this.nightNow) {
+      this.nightNow = dn.night;
+      this.fx.push([FX.daynight, dn.night ? 1 : 0]);
+      this.fx.push([FX.banner, dn.night ? "🌙 Мръкна се — нощните създания излизат" : "🌅 Съмна се! Кукуригу!", 2]);
+    }
     const w = this.wave;
     const pf = 1 + 0.6 * (this.pf - 1);
     const cap = Math.min(MAX_ENEMIES, (56 + w * 18) * pf * (this.curses.has("horde") ? 1.4 : 1) * (1 + 0.18 * this.diff));
@@ -5349,7 +5385,8 @@ export class World {
         this.taskStep("gems");
         break;
       case GK.coin:
-        this.gold += 1;
+        // 🌙 night pays better (+15% on average)
+        this.gold += isNightWave(this.wave) && Math.random() < 0.15 ? 2 : 1;
         break;
       case GK.bag:
         this.gold += g.v;

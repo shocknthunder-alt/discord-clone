@@ -91,7 +91,8 @@ import { GIFTS, GODS, MAPS, RELICS, RUNE_TEXT, MISSION_ALTARS, isRelic, type Gif
 import { DEAL_TEXT, ELEMENT_TEXT, PET_TRICK, TALENT_KEY_NAME, TALENT_STAT, WEAPON_ELEMENT } from "./content";
 import { ACH_TEXT, BOSS_MOVE_DESC, BOSS_ORDER, BOSS_SPELLS, SKIN_TEXT, BOSS_WAVE_EVERY, CURSE_TEXT, ENEMIES, HEROES, HERO_IDS, META_TEXT, PASSIVES, WAVE_SECONDS, WEAPONS, WEAPON_IDS, fmtTime, weaponUpText, type EnemyId, type PassiveId, type WeaponId } from "./content";
 import { SlotIcon } from "./SlotIcon";
-import { CONS, FX, MERCHANT_NAME, WARE_TEXT, World, isBossWave, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
+import { DayDial } from "./DayDial";
+import { CONS, FX, MERCHANT_NAME, WARE_TEXT, dayCycle, World, isBossWave, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
 import { SNAP_HZ, decodeSnapshot, encodeSnapshot, lerpView, type GuestInput, type GuestMsg, type HostMsg, type NetPlayer, type Snapshot } from "./net";
 import { Renderer } from "./render";
 import type { Renderer3D } from "./render3d";
@@ -536,6 +537,10 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             break;
           case FX.wave:
             if (f[2] !== 1) survSound.wave();
+            break;
+          case FX.daynight:
+            if (f[1] === 1) survSound.howl();
+            else survSound.rooster();
             break;
           case FX.streak:
             survSound.streak();
@@ -1317,8 +1322,10 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         const three = !!g3 && g3.ready && !g3.failed;
         const night = s.curses.includes("night");
         const me = s.mode === "spec" ? null : myId;
-        r.draw(view, { me, night, numbers: numbersRef.current, fxAlpha: fxAlphaRef.current, camX, camY, three, map: s.map }, dt);
-        if (three) g3!.render(view, { me, camX: camX + r.shakeX, camY: camY + r.shakeY, zoom: r.zNow, night, map: s.map }, dt);
+        const dn = dayCycle(hudSrc?.wave ?? 0, hudSrc ? (hudSrc.breakT > 0 ? WAVE_SECONDS : hudSrc.waveT) : 0);
+        const day = { k: dn.k, dusk: dn.dusk };
+        r.draw(view, { me, night, numbers: numbersRef.current, fxAlpha: fxAlphaRef.current, camX, camY, three, map: s.map, day }, dt);
+        if (three) g3!.render(view, { me, camX: camX + r.shakeX, camY: camY + r.shakeY, zoom: r.zNow, night, map: s.map, dayK: dn.k }, dt);
       }
 
       // music follows the boss
@@ -2975,6 +2982,7 @@ ${PASSIVES[id].desc}
                   {isBossWave(hud.wave) ? "💀" : "⚔️"} Вълна {hud.wave}
                 </b>
               )}
+              <DayDial wave={hud.wave} waveT={hud.breakT > 0 ? WAVE_SECONDS : hud.waveT} />
               {hordeOver(hud.level) > 0 && (
                 <span className="sv-horde" title={`След ниво ${HORDE_FROM} враговете стават по-силни с всяко ниво, но пускат повече предмети`}>
                   🔥 Ордата крепне: +{4 * hordeOver(hud.level)}% живот · 🎒 повече плячка

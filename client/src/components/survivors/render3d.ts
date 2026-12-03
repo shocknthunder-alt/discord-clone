@@ -683,6 +683,8 @@ export interface Draw3DOpts {
   zoom: number;
   night: boolean;
   map?: SurvMapId;
+  /** 🌗 how dark the night is now (0..1) */
+  dayK?: number;
 }
 
 export class Renderer3D {
@@ -1137,11 +1139,12 @@ export class Renderer3D {
     // lights follow the camera
     this.sun.target.position.set(cx, 0, cz);
     this.sun.position.set(cx - 700, 1400, cz + 500);
-    this.sun.intensity = o.night ? 0.35 : L.sunI;
-    this.hemi.intensity = o.night ? 0.35 : L.skyI;
+    const dk = o.dayK ?? 0;
+    this.sun.intensity = o.night ? 0.35 : L.sunI * (1 - 0.7 * dk);
+    this.hemi.intensity = o.night ? 0.35 : L.skyI * (1 - 0.6 * dk);
     const me = v.players.find((p) => p.uid === o.me) ?? v.players[0];
     if (me) this.lamp.position.set(me.x, 90, me.y + 20);
-    this.lamp.intensity = o.night ? 6 : 0;
+    this.lamp.intensity = o.night ? 6 : 6 * dk;
 
     // ground snapped to its tile so the pattern never swims
     if (this.ground) this.ground.position.set(Math.round(cx / 512) * 512, 0, Math.round(cz / 512) * 512);

@@ -21,6 +21,13 @@ export function audioGraph() {
   return { ctx: a, musicIn, musicTone, musicEcho, musicBus, noise: noiseBuf };
 }
 
+/** the effects bus, for sounds that need their own nodes (Шмиркленд's rooster / howl) */
+export function sfxGraph() {
+  const a = ac();
+  if (!a || !sfxBus || !noiseBuf) return null;
+  return { ctx: a, bus: sfxBus, noise: noiseBuf };
+}
+
 export function setMusicVolume(v: number) {
   musicVolume = Math.max(0, Math.min(1, v));
   if (musicBus && ctx) musicBus.gain.setTargetAtTime(musicVolume, ctx.currentTime, 0.05);

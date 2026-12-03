@@ -548,6 +548,28 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
 };
 
 export const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
+/** 🌗 (2026-12-03) when each boss comes: by its legend (not listed = any time) */
+export const BOSS_TIME: Partial<Record<EnemyId, "day" | "night">> = {
+  karak: "night",
+  mora: "night",
+  vampking: "night",
+  ghostking: "night",
+  chuma: "night",
+  torbalan: "night",
+  samqueen: "night",
+  wolfking: "night",
+  swampking: "night",
+  lamia: "day",
+  zmey: "day",
+  hala: "day",
+  ispolin: "day",
+  kukerchief: "day",
+  bearking: "day",
+  kralimarko: "day",
+  babakriva: "day",
+};
+/** the creatures that join the waves at night */
+export const NIGHT_MOBS: EnemyId[] = ["bat", "ghost", "vampire", "werewolf", "skeleton"];
 /** the easier ones come first (shuffled among themselves), then the rest — no boss twice until all were seen */
 export const BOSS_EASY: EnemyId[] = ["karak", "mora", "lamia", "kukerchief", "kralimarko", "babakriva"];
 export const BOSS_HARD: EnemyId[] = ["wolfking", "chuma", "zmey", "hala", "vampking", "ispolin", "samqueen", "swampking", "ghostking", "bearking", "mimic", "torbalan"];
