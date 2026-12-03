@@ -1,5 +1,29 @@
 import { bell, noise, sfxGraph, tone } from "../blocks/sounds";
 
+/** recorded sounds: decoded once, played through the game's sound bus */
+const samples = new Map<string, Promise<AudioBuffer | null>>();
+async function playSample(url: string, gain: number) {
+  const g0 = sfxGraph();
+  if (!g0) return;
+  const { ctx: a, bus } = g0;
+  let p = samples.get(url);
+  if (!p) {
+    p = fetch(url)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((buf) => a.decodeAudioData(buf))
+      .catch(() => null);
+    samples.set(url, p);
+  }
+  const buf = await p;
+  if (!buf) return;
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const g = a.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(bus);
+  src.start();
+}
+
 /** a voice with a pitch contour [ms, Hz][] and a loudness contour [ms, 0..1][] through formant filters */
 function voice(pitch: [number, number][], loud: [number, number][], o: { vol: number; type: OscillatorType; formants: [number, number, number][]; vib?: number; vibHz?: number; rasp?: number; at?: number; rough?: number; roughHz?: number; drive?: number }) {
   const g0 = sfxGraph();
@@ -196,30 +220,10 @@ export const survSound = {
         break;
     }
   },
-  /** 🐓 dawn: кукуригу! (ку-ку-ри-гууу, the last syllable long and wavering) */
+  /** 🐓 dawn: the owner's rooster recording (2026-12-03), quiet, through the game's sound volume */
   rooster() {
     if (!vol) return;
-    // (2026-12-03, owner: "doesn't sound like a rooster") ку – ку – ри – гуууу: three short clipped calls climbing,
-    // then the long screechy crow that holds and falls at the end; a square wave through bright, nasal formants,
-    // a fast throat rattle and some clipping. A second rooster answers from far away.
-    const crow = (at: number, k: number, gain: number) =>
-      voice(
-        [
-          [0, 620 * k], [110, 700 * k],
-          [150, 700 * k], [170, 760 * k], [290, 820 * k],
-          [320, 860 * k], [350, 980 * k], [450, 1060 * k],
-          [480, 1180 * k], [560, 1320 * k], [900, 1300 * k], [1150, 1220 * k], [1380, 1000 * k], [1520, 820 * k],
-        ],
-        [
-          [0, 0], [18, 0.75], [100, 0.6], [125, 0.02],
-          [170, 0.02], [188, 0.85], [275, 0.65], [300, 0.02],
-          [330, 0.02], [348, 0.9], [440, 0.7], [462, 0.05],
-          [485, 0.05], [520, 1], [950, 0.95], [1250, 0.75], [1450, 0.4], [1540, 0],
-        ],
-        { vol: gain * vol, type: "square", formants: [[1300, 3, 1.3], [2500, 4, 1.1], [3700, 6, 0.6]], vib: 22, vibHz: 7, rasp: 0.12, rough: 0.7, roughHz: 48, drive: 0.5, at },
-      );
-    crow(0, 1, 0.16);
-    crow(1900, 0.93, 0.05);
+    void playSample("/sounds/surv/rooster.mp3", 0.35 * vol);
   },
   /** 🐺 dusk: a wolf howls far away (a second one answers) */
   howl() {

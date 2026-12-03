@@ -508,7 +508,7 @@ Owner pronouns unknown: use they/them.
   (old unsaved runs in localStorage). Menu note `survSeason4`. Bump SURV_SEASON for the next season. e2e 96.
   Wave bosses −30% hp until wave 6, back to full by wave 12 (`early`); the first 3 bosses of a game −15% more (`bossesMet`).
   Missions: boss waves only from `MISSION_BOSS_FROM` 4 (`isBossWaveIn(w, mission)`, also the HUD); the very first boss ×0.9 more;
-  Дядо Добри comes in missions too. Rooster = 4 clipped syllables + long crow (`voice` rough/drive options).
+  Дядо Добри comes in missions too. Rooster = the owner's recording `client/public/sounds/surv/rooster.mp3` (mono 96k, `playSample` in sounds.ts, gain 0.35 × sfx volume). Ability buttons (R / Space / Q) explain themselves on hover via `data-tip`.
   🌗 DAY / NIGHT by the CLOCK (2026-12-03, was by waves): `DAY_SECONDS` 240 (120 day + 120 night, starts early morning),
   `dayCycle(t)` {c, night, k darkness, dusk, left s}, `World.nightNow` (checked before the break return),
   night mobs join at dusk (`nightMix`, removed at dawn); `nextBossType` picks at RANDOM among the queued bosses of this time of
@@ -603,7 +603,9 @@ Owner pronouns unknown: use they/them.
   token up to 30 days past expiry, `verifyTokenForRefresh`) and retries the request; only a refused renewal logs out. AppShell
   renews every 3 h (`keepLoginFresh`), a socket refusal logs out only on the server's own `User not found` 404 JSON. `logout(reason)`
   keeps localStorage `lastLogout` → the login page shows why (`.auth-why`); `lastLogin` pre-fills the name. Server logs `[auth] 401 …`.
-  e2e 23-auth-refresh.
+  e2e 23-auth-refresh. The MEDIA server refuses an expired token (`connect_error` "Invalid or expired token", socket.io never
+  retries a server refusal): `mediaSocket.ts` then runs `keepLoginFresh()` and reconnects (≤ 5 tries) — a desktop app open for days
+  couldn't join voice (2026-12-03, nginx log: 40-byte polling replies = that error).
 - Socket rooms (`server:`, `channel:`, `dm:`, voice) are per connection: anything that joins a room must join again on
   `socket.on("connect")` (reconnects after Wi-Fi drops / Render restarts / sleep). Missing this froze voice lists and chat (fixed 2026-11-23, e2e 13-reconnect).
 - SFU link drops (fixed 2026-12-02, e2e 20-sfu-reconnect): the media server forgets a peer the moment its socket

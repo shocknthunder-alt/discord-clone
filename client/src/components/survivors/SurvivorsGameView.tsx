@@ -3102,7 +3102,7 @@ ${PASSIVES[id].desc}
           {me_ && mode !== "spec" && (
             <div className="sv-abilities">
               {(me_.bag ?? []).length > 0 && (
-                <button className="sv-ability sv-cons" onClick={() => inputRef.current.use++} onPointerDown={(e) => e.stopPropagation()} title={(me_.bag ?? []).map((k, i) => `${i === 0 ? "▶ " : ""}${CONS[k]?.icon} ${CONS[k]?.name} — ${CONS[k]?.desc}`).join("\n") + "\n(R — ползва първото)"}>
+                <button className="sv-ability sv-cons" onClick={() => inputRef.current.use++} onPointerDown={(e) => e.stopPropagation()} data-tip={`🎒 [R] Използва нещо, което носиш (до 3)\n` + (me_.bag ?? []).map((k, i) => `${i === 0 ? "▶ сега: " : "после: "}${CONS[k]?.icon} ${CONS[k]?.name} — ${CONS[k]?.desc}`).join("\n")}>
                   <span>{CONS[me_.bag![0]!]?.icon}</span>
                   <small className="sv-cons-more">
                     {(me_.bag ?? []).slice(1).map((k) => CONS[k]?.icon).join("")}
@@ -3110,12 +3110,12 @@ ${PASSIVES[id].desc}
                   <em className="sv-key">R</em>
                 </button>
               )}
-              <button className="sv-ability" onClick={() => inputRef.current.dash++} onPointerDown={(e) => e.stopPropagation()} title="Претъркулване (Space)">
+              <button className="sv-ability" onClick={() => inputRef.current.dash++} onPointerDown={(e) => e.stopPropagation()} data-tip={`💨 [Space] Претъркулване\nСкок напред натам, накъдето вървиш — за миг не те удрят, минаваш през враговете.\nЗарежда се ${me_.relics?.includes("babakriva") ? "1,5" : "2,2"} с.`}>
                 <span>💨</span>
+                <em className="sv-key">␣</em>
                 {me_.dashCd > 0 && <i style={{ height: `${(me_.dashCd / 2.2) * 100}%` }} />}
               </button>
-              <button className={`sv-ability big ${me_.skillCd <= 0 ? "ready" : ""}`} onClick={() => inputRef.current.skill++} onPointerDown={(e) => e.stopPropagation()} title={`🔮 ${HEROES[me_.hero].skill.name} (Q/E) — зарежда се ${HEROES[me_.hero].skill.cd} с
-${HEROES[me_.hero].skill.desc}`}>
+              <button className={`sv-ability big ${me_.skillCd <= 0 ? "ready" : ""}`} onClick={() => inputRef.current.skill++} onPointerDown={(e) => e.stopPropagation()} data-tip={`🔮 [Q / E] ${HEROES[me_.hero].skill.name} — умението на героя\n${HEROES[me_.hero].skill.desc}\nЗарежда се ${HEROES[me_.hero].skill.cd} с (светне ли — готово е).`}>
                 <span>✨</span>
                 <small>{HEROES[me_.hero].skill.name}</small>
                 {me_.skillCd <= 0 && <em className="sv-key">Q</em>}
