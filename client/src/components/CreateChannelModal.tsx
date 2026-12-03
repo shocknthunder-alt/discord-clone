@@ -14,7 +14,7 @@ export default function CreateChannelModal({ serverId, type, onClose }: Props) {
   useEscapeKey(onClose);
   const { addTextChannel, addVoiceChannel } = useServerStore();
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<"text" | "trivia" | "forum" | "draw" | "blocks" | "match" | "survivors">("text");
+  const [kind, setKind] = useState<"text" | "trivia" | "forum" | "draw" | "blocks" | "match" | "survivors" | "bat">("text");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,6 +87,10 @@ export default function CreateChannelModal({ serverId, type, onClose }: Props) {
             <label className="modal-checkbox-label">
               <input type="radio" name="channel-kind" checked={kind === "survivors"} onChange={() => setKind("survivors")} />
               🧟 {tr("Шмиркленд (оцелей срещу ордите, сам или кооп)", "Shmirkland (survive the hordes, solo or co-op)")}
+            </label>
+            <label className="modal-checkbox-label">
+              <input type="radio" name="channel-kind" checked={kind === "bat"} onChange={() => setKind("bat")} />
+              🦇 {tr("Шмирколет (прилепче в нощта, един бутон, класация)", "Shmircolet (a little bat in the night, one button, top list)")}
             </label>
           </div>
         )}

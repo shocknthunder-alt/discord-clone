@@ -1,0 +1,218 @@
+/* 🦇 Шмирколет */
+.bat-view {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  background: #0a0f2e;
+}
+.bat-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+.bat-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.bat-tools {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(10, 6, 30, 0.45);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  z-index: 3;
+  cursor: default;
+  margin-top: 26px;
+}
+.bat-tool {
+  background: none;
+  border: none;
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px 5px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: #fff;
+}
+.bat-tool:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.bat-tool.off {
+  opacity: 0.55;
+}
+.bat-vol {
+  width: 70px;
+  accent-color: #b99bff;
+}
+
+.bat-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+  padding: 16px;
+}
+.bat-card {
+  pointer-events: none;
+  min-width: min(380px, 92%);
+  max-width: 440px;
+  padding: 22px 26px 18px;
+  border-radius: 22px;
+  text-align: center;
+  color: #f2ecff;
+  background: linear-gradient(180deg, rgba(36, 22, 74, 0.72), rgba(14, 8, 34, 0.78));
+  border: 1px solid rgba(200, 175, 255, 0.28);
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  animation: bat-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.bat-menu {
+  margin-top: 30vh;
+}
+@media (max-height: 640px) {
+  .bat-menu {
+    margin-top: 0;
+  }
+}
+@keyframes bat-pop {
+  from {
+    transform: scale(0.85) translateY(10px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.bat-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  background: linear-gradient(180deg, #fff6d6 10%, #ffcf6b 55%, #e08a3a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 10px rgba(255, 190, 90, 0.35));
+  line-height: 1.1;
+}
+.bat-title.small {
+  font-size: 32px;
+}
+.bat-sub {
+  margin: 8px 0 12px;
+  font-size: 14px;
+  color: #cfc3ee;
+  line-height: 1.45;
+}
+.bat-cta {
+  margin-top: 12px;
+  font-weight: 800;
+  font-size: 15px;
+  color: #fff;
+  animation: bat-breathe 1.6s ease-in-out infinite;
+}
+@keyframes bat-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+.bat-mybest {
+  margin-top: 8px;
+  font-size: 14px;
+  color: #ffd98a;
+}
+.bat-hint {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #9d90c4;
+}
+.bat-score {
+  font-size: 72px;
+  font-weight: 900;
+  line-height: 1;
+  margin: 6px 0 4px;
+  color: #fff;
+  text-shadow: 0 4px 18px rgba(185, 155, 255, 0.55);
+}
+.bat-over.record .bat-score {
+  color: #ffd56b;
+  text-shadow: 0 4px 22px rgba(255, 200, 90, 0.6);
+}
+.bat-over.record {
+  border-color: rgba(255, 210, 110, 0.55);
+}
+.bat-stats {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #d8ccff;
+}
+.bat-top {
+  margin-top: 14px;
+  text-align: left;
+  background: rgba(0, 0, 0, 0.22);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.bat-top-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #a99ad6;
+  margin-bottom: 4px;
+}
+.bat-top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  padding: 2px 0;
+}
+.bat-top-row.me {
+  color: #ffd98a;
+}
+.bat-top-pos {
+  width: 26px;
+  text-align: center;
+}
+.bat-top-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bat-top-ff {
+  font-size: 12px;
+  color: #fff1a8;
+  opacity: 0.8;
+}
+.bat-top-best {
+  font-weight: 800;
+  min-width: 30px;
+  text-align: right;
+}

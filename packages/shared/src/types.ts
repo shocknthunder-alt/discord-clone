@@ -44,8 +44,9 @@ export interface TextChannelDTO {
    * "trivia" channels are handled by the Trivia Bot; "forum" = a list of topics, each its own thread;
    * "draw" = the 🎨 draw-and-guess game; "blocks" = 🧱 Шметрис (solo falling blocks + server top list); "match" = 🍬 Шмиксер (solo match-3 + top list);
    * "survivors" = 🧟 Шмиркленд (survive the hordes, solo / co-op).
+   * "bat" = 🦇 Шмирколет (one-button night flyer, solo).
    */
-  type: "text" | "trivia" | "forum" | "draw" | "blocks" | "match" | "survivors";
+  type: "text" | "trivia" | "forum" | "draw" | "blocks" | "match" | "survivors" | "bat";
   /** Newest message by a person (not the trivia bot), for unread markers. Missing on old servers. */
   lastMessageAt?: string | null;
 }

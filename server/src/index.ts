@@ -22,6 +22,7 @@ import { setActivity } from "./presence/activity.js";
 import { registerPolls } from "./polls.js";
 import { blocksRouter } from "./blocks.js";
 import { matchRouter } from "./match.js";
+import { batRouter } from "./bat.js";
 import { survivorsRouter } from "./survivors.js";
 import { registerSurvivorsCoopGateway } from "./survivorsCoop.js";
 import { SocketEvents } from "@discord-clone/shared";
@@ -49,6 +50,7 @@ app.use("/api", channelsRouter);
 app.use("/api", messagesRouter);
 app.use("/api", blocksRouter);
 app.use("/api", matchRouter);
+app.use("/api", batRouter);
 app.use("/api", survivorsRouter);
 
 app.use(errorHandler);

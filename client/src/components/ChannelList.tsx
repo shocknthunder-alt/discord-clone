@@ -171,7 +171,7 @@ function InviteRow({ code }: { code: string }) {
   );
 }
 
-const GAME_TYPES = new Set(["trivia", "draw", "blocks", "match", "survivors"]);
+const GAME_TYPES = new Set(["trivia", "draw", "blocks", "match", "survivors", "bat"]);
 const isGameChannel = (type: string | undefined) => !!type && GAME_TYPES.has(type);
 
 export default function ChannelList({ onSelectText, onSelectVoice }: Props) {

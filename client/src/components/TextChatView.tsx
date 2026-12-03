@@ -31,6 +31,7 @@ import DrawGameView from "./draw/DrawGameView";
 import BlocksGameView from "./blocks/BlocksGameView";
 import MatchGameView from "./match/MatchGameView";
 import { SurvivorsGameView } from "./survivors/SurvivorsGameView";
+import { BatGameView } from "./bat/BatGameView";
 import { useGameFullscreen } from "./GameFullscreen";
 import { isMutedHere, useMuteStore } from "../store/muteStore";
 import EditedTag from "./EditHistory";
@@ -394,7 +395,7 @@ export default function TextChatView({ channelId }: Props) {
       <div className="chat-header">
         <MobileNavButton />
         <span className="chat-header-title"><ChannelIcon type={channel?.type} /> {channel?.name ?? ""}</span>
-        {channel?.type !== "draw" && channel?.type !== "blocks" && channel?.type !== "match" && channel?.type !== "survivors" && (
+        {channel?.type !== "draw" && channel?.type !== "blocks" && channel?.type !== "match" && channel?.type !== "survivors" && channel?.type !== "bat" && (
           <button
             className={`server-settings-button pins-toggle ${showPins ? "on" : ""}`}
             onClick={() => setShowPins((v) => !v)}
@@ -403,7 +404,7 @@ export default function TextChatView({ channelId }: Props) {
             📌
           </button>
         )}
-        {(channel?.type === "draw" || channel?.type === "match" || channel?.type === "survivors") && gameFs.button}
+        {(channel?.type === "draw" || channel?.type === "match" || channel?.type === "survivors" || channel?.type === "bat") && gameFs.button}
         <button className="server-settings-button" onClick={() => useSearchStore.getState().setOpen(true)} title={tr("Търси в съобщенията (Ctrl+K)", "Search messages (Ctrl+K)")}>
           🔍
         </button>
@@ -431,6 +432,8 @@ export default function TextChatView({ channelId }: Props) {
         gameFs.wrap(<MatchGameView key={channelId} channelId={channelId} />)
       ) : channel?.type === "survivors" ? (
         gameFs.wrap(<SurvivorsGameView key={channelId} channelId={channelId} />)
+      ) : channel?.type === "bat" ? (
+        gameFs.wrap(<BatGameView key={channelId} channelId={channelId} />)
       ) :channel?.type === "forum" ? (
         <ForumView channelId={channelId} />
       ) : (

@@ -81,7 +81,30 @@ function BlocksIcon() {
   );
 }
 
+function BatIcon() {
+  // the game's own bat: a round fuzzy body, big ears, big shiny eyes, little wings, a moon behind
+  return (
+    <svg className="ch-icon-svg" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="22" cy="9" r="6.5" fill="#ffe9a8" opacity="0.9" />
+      <path d="M9 17 C5 12 1.5 14 1 18 C3 17 4.5 18.5 5 20 C6 18.5 7.6 18.6 9 20 Z" fill="#6b4f9e" stroke="#2a1a45" strokeWidth="0.9" />
+      <path d="M23 17 C27 12 30.5 14 31 18 C29 17 27.5 18.5 27 20 C26 18.5 24.4 18.6 23 20 Z" fill="#6b4f9e" stroke="#2a1a45" strokeWidth="0.9" />
+      <path d="M10.5 12 L9.6 5.5 L14 10 Z M21.5 12 L22.4 5.5 L18 10 Z" fill="#8a6cc4" stroke="#2a1a45" strokeWidth="0.9" strokeLinejoin="round" />
+      <ellipse cx="16" cy="18" rx="8" ry="7.6" fill="#8a6cc4" stroke="#2a1a45" strokeWidth="1" />
+      <ellipse cx="16" cy="21" rx="4.6" ry="3.4" fill="#b9a2e6" />
+      <circle cx="12.8" cy="16.6" r="2.4" fill="#1a1030" />
+      <circle cx="19.2" cy="16.6" r="2.4" fill="#1a1030" />
+      <circle cx="13.6" cy="15.8" r="0.9" fill="#fff" />
+      <circle cx="20" cy="15.8" r="0.9" fill="#fff" />
+      <ellipse cx="10.6" cy="19.6" rx="1.4" ry="0.9" fill="#ff8fb4" opacity="0.8" />
+      <ellipse cx="21.4" cy="19.6" rx="1.4" ry="0.9" fill="#ff8fb4" opacity="0.8" />
+      <path d="M14.6 19.6 Q16 20.8 17.4 19.6" stroke="#1a1030" strokeWidth="0.8" fill="none" strokeLinecap="round" />
+      <path d="M15 20.1 L15.4 21.2 L15.8 20.3 M16.2 20.3 L16.6 21.2 L17 20.1" fill="#fff" />
+    </svg>
+  );
+}
+
 export function ChannelIcon({ type }: { type?: string }) {
+  if (type === "bat") return <BatIcon />;
   if (type === "survivors") return <SurvivorsIcon />;
   if (type === "match") return <MatchIcon />;
   if (type === "blocks") return <BlocksIcon />;

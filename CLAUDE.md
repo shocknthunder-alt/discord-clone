@@ -483,7 +483,22 @@ Owner pronouns unknown: use they/them.
   Stream (2026-12-02): `SfuMediaManager.startEncoderGuard` — media-source frames rise but framesEncoded doesn't for ~4 s = the GPU
   encoder hung (a friend saw 2 s then black) → `forceCpu` + saved setting "cpu" + `refreshScreenVideo`; no frames at all in
   the first 40 s → a hint (`onScreenNotice`).
-- **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`. ⛶ full screen for draw/match/survivors = `useGameFullscreen` (GameFullscreen.tsx) in TextChatView: header button + wrapper `.game-fs-wrap`, 🗗 bottom-left to leave; Шметрис keeps its own.
+- **🦇 Шмирколет** (2026-12-03, channel type="bat", one-button night flyer; owner asked for "like Flappy Bird" — own
+  name, bat, places and look): migration 20261203120000 adds a "шмирколет" channel to every server; scores reuse
+  `MatchScore` mode "bat" (best = gates, bestCombo = fireflies), `server/src/bat.ts` (GET `/text-channels/:id/bat`,
+  POST `.../bat/score`, ceiling score ≤ ms/700 + 3). Client `components/bat/`: `engine.ts` (fixed step 1/120 s, gravity
+  1550, flap −440, hit circle 12.5 < drawing, gap 198→136, swaying gates from 12, fireflies, places by score
+  `biomeOf`: 0 Нощното село <15, 1 Мъртвата гора <35, 2 Пирин <60, 3 Звездното небе <90, then take turns; friends'
+  bests = name tags on those gates (`setMarkers`); dev `debugSkip`), `render.ts` (canvas paths only: sky + moon /
+  aurora / milky way, 3 cached parallax layers + ground per place (`LW` 1500, tiles drawn 1 px wider), gates per place
+  (chimney + beam with lantern / dead trunk + roots + mushrooms / ice + icicles / rune stones), the cute bat `drawBat`
+  (fuzzy body, ears, big shiny eyes, blush, fangs, beating wings, × eyes + dizzy stars when down), particles, fog,
+  HUD; auto low quality under 45 fps), `audio.ts` (own AudioContext + generated reverb: 4 songs, one per place —
+  music box / kalimba / celesta / pluck arpeggio, pad, flute, bass, brushed drums; layers by score 0 menu → 4; sound
+  effects tuned to the song's scale; muffled after a crash), `BatGameView.tsx` (Space / ↑ / W / Enter / click / tap;
+  P / Esc + blur = pause; result card + top list; prefs `batMusic` / `batMusicVol` / `batSfx`; dev `__bat()`,
+  `__batPress()`, `__batSkip(n)`). e2e `21-bat` (autopilot, pictures of all places in explore/bat-*.png).
+- **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors/bat (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`. ⛶ full screen for draw/match/survivors = `useGameFullscreen` (GameFullscreen.tsx) in TextChatView: header button + wrapper `.game-fs-wrap`, 🗗 bottom-left to leave; Шметрис keeps its own.
 - **Channel icons** (2026-12-02): `components/ChannelIcon.tsx` draws SVG icons for survivors (fur hat + huge mustache), match (cut gem),
   blocks (falling T); other types stay emoji. The "🎮 Игри" title shimmers lilac (`.games-title-text`, like `.owner-name-text`).
   e2e helper `openTextChannel` accepts names without an emoji prefix.
