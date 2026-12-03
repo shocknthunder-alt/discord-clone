@@ -515,7 +515,8 @@ Owner pronouns unknown: use they/them.
   day (75%) or the timeless ones. 🌙 NIGHT EVENTS (`NIGHT_EVENTS`, one per night, two from the 3rd; `nightEvAt`): ✨ wisps
   (`MK.wisp` 20, flee, touch = coins + XP + heal, all 5 = chest), 🌕 wolf night (wolves ring + werewolf elite, FX.daynight 2 =
   howl), 🕯️ Задушница (ghost procession), 🩸 blood moon (`bloodMoonT` 30 s: mobs ×1.25 speed, XP gems ×2, red tint; net `bm`,
-  RView/Hud `blood`). Sky `DayDial.tsx` = `.sv-sky` absolute top right of `.sv-hud-top` (sun/moon arcs, sunset colours, stars).
+  RView/Hud `blood`). Sky `DayDial.tsx` = `.sv-sky` absolute top right of `.sv-hud-top`: a WHEEL (day half + sun, night half + moon + stars) turning
+  `c·360°` round a centre on the horizon, seen through an arched window over hills (owner asked for a slowly turning cycle).
   Old notes: `World.nightNow`, FX.daynight 21 → banner + `survSound.rooster()` (dawn) / `howl()` (dusk) (formant `voice()` synth);
   render: dusk tint + half-res night layer with light holes (players, fires, merchant, shrines, foe shots, decor lights);
   3D `dayK` dims the lights; HUD `DayDial.tsx` (`.sv-clock`). `BOSS_TIME` picks day / night bosses from the queue,

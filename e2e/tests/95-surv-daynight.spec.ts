@@ -23,11 +23,15 @@ test("🌗 ден и нощ: часовник, мрак, петел, нощни 
   const W = <T,>(fn: string) => a.page.evaluate(`(${fn})(window.__survWorld())`) as Promise<T>;
   await W(`(w) => { w.players[0].invulnT = 99999; w.breakT = 0.01; }`);
   const sky = a.page.locator(".sv-sky");
+  await a.page.addStyleTag({ content: ".sv-hint-bubble{display:none!important}" });
   await expect(sky).toContainText("Ден");
   await expect(sky).toContainText("залез след");
   await a.page.waitForTimeout(800);
   await a.page.screenshot({ path: "explore/surv-day.png" });
   // the clock goes by time: just before dusk (t ≈ 110 s) the sun sits low on the right
+  await W(`(w) => { w.t = 50; }`);
+  await a.page.waitForTimeout(400);
+  await sky.screenshot({ path: "explore/surv-sky-noon.png" });
   await W(`(w) => { w.t = 104; }`);
   await a.page.waitForTimeout(500);
   await sky.screenshot({ path: "explore/surv-sky-sunset.png" });
@@ -43,7 +47,8 @@ test("🌗 ден и нощ: часовник, мрак, петел, нощни 
   const t = await W<string>(`(w) => w.nextBossType()`);
   expect(day).not.toContain(t);
   // 🌙 a night event: the wisps run off, touching one catches it
-  await W(`(w) => { w.event = null; w.startEvent("wisps"); }`);
+  // (a real night event may have started meanwhile: clear it first)
+  await W(`(w) => { w.nightEvAt = []; w.marks = w.marks.filter((m) => m.kind !== 20); w.event = null; w.startEvent("wisps"); }`);
   expect(await W<number>(`(w) => w.marks.filter((m) => m.kind === 20).length`)).toBe(5);
   await a.page.waitForTimeout(400);
   await a.page.screenshot({ path: "explore/surv-wisps.png" });
