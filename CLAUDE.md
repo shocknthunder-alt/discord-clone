@@ -544,8 +544,8 @@ Owner pronouns unknown: use they/them.
   whitewash, soot, ivy, tiled hood + smoke; broken stump with splinters, bracket fungi, owl hollow, roots; ice crag with a
   dripping snow overhang + crystals; rune blocks + violet bells). Every piece ends exactly at the hit edge. Ground layer has
   `GRASS_UP` room above the line (the blades used to be cut off) and is drawn AFTER the gates (`drawGround`): 3 rows of
-  filled blades + flowers / mushrooms / star bells. 🎨 SKINS: shared `batSkins.ts` (`BAT_SKINS`: bat, ruby, emerald, sunset,
-  aurora, squirrel 350, dragon 600), wallet per person in AppConfig `bat:<userId>` {ff, total, owned, skin} (server bat.ts,
+  filled blades + flowers / mushrooms / star bells. 🎨 SKINS: shared `batSkins.ts` (`BAT_SKINS`: bat, coal = Кюмюр, emerald = Зелка, sunset = Shiny,
+  aurora = TOoShiny, squirrel = ЧипИдеО 350, dragon = Спаска 600; names by the owner), wallet per person in AppConfig `bat:<userId>` {ff, total, owned, skin} (server bat.ts,
   per-user lock; fireflies of every saved flight are added; GET returns `wallet`, POST `.../bat/skin` {skin} buys + wears);
   pictures in `flyers.ts` (`drawFlyer`, `BatRenderer.skin`); shop overlay in BatGameView (🎨 Скинове in the menu / result).
   e2e `24-bat-skins` (explore/bat-shop.png, bat-skin-*.png).

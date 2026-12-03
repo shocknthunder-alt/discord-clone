@@ -30,9 +30,10 @@ const BAT_COLORS: Record<string, BatColors> = {
     ear: "#8d6fd0", earIn: "#f3a6cf", body: ["#c9b2ff", "#9a7ce0", "#6d50b0"], belly: "rgba(240,228,255,0.75)", bellyLine: "rgba(160,130,210,0.6)",
     wing: ["#7a5bc4", "#4d3590"], line: "#2b1b4d", halo: "200,170,255", feet: "#3a2768", eyeGlow: "140,90,255", hi: "rgba(220,200,255,0.35)",
   },
-  ruby: {
-    ear: "#d8465c", earIn: "#ffc2cc", body: ["#ffb3bd", "#e3475d", "#9c1c35"], belly: "rgba(255,226,230,0.78)", bellyLine: "rgba(200,80,100,0.6)",
-    wing: ["#c92f4b", "#7c1028"], line: "#3d0812", halo: "255,140,160", feet: "#5a0f1e", eyeGlow: "255,70,100", hi: "rgba(255,200,210,0.4)",
+  // Кюмюр: black as coal, ember-orange inside the ears and in the eyes
+  coal: {
+    ear: "#2a2a30", earIn: "#ff7a2a", body: ["#5d5d68", "#2b2b33", "#101014"], belly: "rgba(90,90,104,0.8)", bellyLine: "rgba(255,140,60,0.45)",
+    wing: ["#33333c", "#0d0d11"], line: "#000000", halo: "255,140,70", feet: "#0a0a0d", eyeGlow: "255,120,40", hi: "rgba(255,170,110,0.3)",
   },
   emerald: {
     ear: "#2fae6c", earIn: "#c6ffd9", body: ["#b6ffd2", "#3ccb7f", "#177a49"], belly: "rgba(226,255,236,0.78)", bellyLine: "rgba(60,160,100,0.6)",
