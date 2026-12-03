@@ -40,6 +40,16 @@ test("🗺️ новите карти: Странджа, Родопите, Че�
     await a.page.waitForTimeout(1200);
     expect(await a.page.evaluate(() => (window as unknown as { __survWorld: () => { map: string } }).__survWorld().map)).toBe(map);
     await a.page.screenshot({ path: `explore/surv-map-${map}.png` });
+    // the same map at night
+    await a.page.evaluate(() => {
+      const w = (window as unknown as { __survWorld: () => any }).__survWorld();
+      w.players[0].invulnT = 9999;
+      w.wave = 5;
+      w.waveT = 12;
+      w.breakT = 0;
+    });
+    await a.page.waitForTimeout(1500);
+    await a.page.screenshot({ path: `explore/surv-map-${map}-night.png` });
     await a.page.evaluate((g) => {
       const w = (window as unknown as { __survWorld: () => any }).__survWorld();
       const p = w.players[0];

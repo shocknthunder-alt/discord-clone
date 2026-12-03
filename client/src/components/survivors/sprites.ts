@@ -3821,6 +3821,40 @@ function otherGround(map: SurvMapId): HTMLCanvasElement {
     c.lineTo(x + (rnd() - 0.5) * (map === "gora" ? 6 : 3), y - h);
     c.stroke();
   }
+  if (map === "strandzha") {
+    // oak leaves and acorns on the forest floor, moss
+    for (let i = 0; i < 160; i++) {
+      c.save();
+      c.translate(rnd() * N, rnd() * N);
+      c.rotate(rnd() * Math.PI);
+      c.fillStyle = ["#7a4a1e", "#9a5a22", "#5a3a1a", "#8a6a2a", "#6a7a2a"][Math.floor(rnd() * 5)]!;
+      c.globalAlpha = 0.8;
+      c.beginPath();
+      c.ellipse(0, 0, 4, 2, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+    c.globalAlpha = 1;
+    for (let i = 0; i < 14; i++) {
+      const x = rnd() * N;
+      const y = rnd() * N;
+      const r = 12 + rnd() * 20;
+      wrap(() => ell(c, x, y, r, r * 0.6, "rgba(70,100,40,0.35)"));
+    }
+  }
+  if (map === "more") {
+    // little tide pools that catch the sky
+    for (let i = 0; i < 7; i++) {
+      const x = rnd() * N;
+      const y = rnd() * N;
+      const rx = 18 + rnd() * 30;
+      wrap(() => {
+        ell(c, x, y, rx + 3, rx * 0.45 + 2, "rgba(120,100,70,0.35)");
+        ell(c, x, y, rx, rx * 0.45, "rgba(90,150,180,0.75)");
+        ell(c, x - rx * 0.3, y - rx * 0.12, rx * 0.4, rx * 0.12, "rgba(230,245,255,0.45)");
+      });
+    }
+  }
   if (map === "gora") {
     // fallen leaves
     for (let i = 0; i < 120; i++) {

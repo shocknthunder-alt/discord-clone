@@ -517,6 +517,163 @@ export class Renderer {
 
   private layer: HTMLCanvasElement | null = null;
   private nightLayer: HTMLCanvasElement | null = null;
+  /** x, y, r of glowing scenery in view (filled while the scenery is drawn) */
+  private decorLights: number[] = [];
+
+  /** 🌫️ (2026-12-03) each new map's own air: embers + smoke, drips + dust, foam + wind + gulls (screen space,
+   *  anchored to the world by hashed cells so it doesn't swim when you walk) */
+  private ambient(c: CanvasRenderingContext2D, map: SurvMapId, x0: number, y0: number, x1: number, y1: number, z: number, dk: number) {
+    if (map !== "strandzha" && map !== "rodopi" && map !== "more") return;
+    const t = this.clock;
+    const low = this.lowFx;
+    const cells = (size: number, fn: (cx: number, cy: number, h: number) => void) => {
+      for (let gx = Math.floor(x0 / size) - 1; gx <= Math.floor(x1 / size) + 1; gx++)
+        for (let gy = Math.floor(y0 / size) - 1; gy <= Math.floor(y1 / size) + 1; gy++) {
+          let h = (gx * 92837111) ^ (gy * 689287499);
+          h = (h ^ (h >>> 13)) * 1274126177;
+          h = (h ^ (h >>> 16)) >>> 0;
+          fn(gx * size, gy * size, h);
+        }
+    };
+    const S = (x: number, y: number) => [(x - x0) * z, (y - y0) * z] as const;
+    c.save();
+    if (map === "strandzha") {
+      // rising embers
+      c.globalCompositeOperation = "lighter";
+      cells(150, (cx, cy, h) => {
+        for (let k = 0; k < (low ? 1 : 2); k++) {
+          const hh = (h >>> (k * 7)) & 1023;
+          const T = 3.5 + (hh % 30) / 10;
+          const ph = (t / T + hh / 1023) % 1;
+          const wx = cx + (hh % 150) + Math.sin(t * 1.4 + hh) * 10;
+          const wy = cy + 150 - ph * 280;
+          const [sx, sy] = S(wx, wy);
+          const a = Math.sin(ph * Math.PI) * (0.55 + 0.35 * dk);
+          const r = (1.2 + (hh % 3) * 0.5) * z;
+          c.fillStyle = `rgba(255,140,40,${a * 0.25})`;
+          c.beginPath();
+          c.arc(sx, sy, r * 3.2, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = hh % 2 ? `rgba(255,200,90,${a})` : `rgba(255,120,40,${a})`;
+          c.beginPath();
+          c.arc(sx, sy, r, 0, Math.PI * 2);
+          c.fill();
+        }
+      });
+      c.globalCompositeOperation = "source-over";
+      // low smoke drifting through the oaks
+      if (!low)
+        cells(460, (cx, cy, h) => {
+          const wx = cx + (h % 460) + ((t * 14 + (h % 300)) % 460) - 230;
+          const wy = cy + ((h >>> 9) % 460);
+          const [sx, sy] = S(wx, wy);
+          const g = c.createRadialGradient(sx, sy, 0, sx, sy, 170 * z);
+          g.addColorStop(0, "rgba(150,140,130,0.13)");
+          g.addColorStop(1, "rgba(150,140,130,0)");
+          c.fillStyle = g;
+          c.fillRect(sx - 170 * z, sy - 170 * z, 340 * z, 340 * z);
+        });
+      const v = c.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.35, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
+      v.addColorStop(0, "rgba(60,20,0,0)");
+      v.addColorStop(1, "rgba(60,20,0,0.35)");
+      c.fillStyle = v;
+      c.fillRect(0, 0, this.w, this.h);
+    } else if (map === "rodopi") {
+      // water dripping from the cave roof: a falling streak, then a splash ring
+      cells(240, (cx, cy, h) => {
+        const T = 2.2 + (h % 20) / 10;
+        const ph = (t / T + (h % 1000) / 1000) % 1;
+        const wx = cx + (h % 240);
+        const wy = cy + ((h >>> 8) % 240);
+        const [sx, sy] = S(wx, wy);
+        if (ph < 0.55) {
+          const k = ph / 0.55;
+          const fy = sy - (1 - k) * 90 * z;
+          c.strokeStyle = `rgba(160,200,255,${0.25 + 0.5 * k})`;
+          c.lineWidth = 1.5 * z;
+          c.beginPath();
+          c.moveTo(sx, fy - 8 * z);
+          c.lineTo(sx, fy);
+          c.stroke();
+        } else if (ph < 0.8) {
+          const k = (ph - 0.55) / 0.25;
+          c.strokeStyle = `rgba(160,200,255,${0.6 * (1 - k)})`;
+          c.lineWidth = 1.2 * z;
+          c.beginPath();
+          c.ellipse(sx, sy, (4 + k * 16) * z, (2 + k * 6) * z, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+      });
+      // dust motes in the lamp light
+      if (!low) {
+        c.globalCompositeOperation = "lighter";
+        cells(130, (cx, cy, h) => {
+          const wx = cx + (h % 130) + Math.sin(t * 0.4 + h) * 20;
+          const wy = cy + ((h >>> 7) % 130) + Math.cos(t * 0.33 + h) * 16;
+          const [sx, sy] = S(wx, wy);
+          c.fillStyle = `rgba(200,210,255,${0.12 + 0.1 * Math.sin(t * 2 + h)})`;
+          c.fillRect(sx, sy, 1.6 * z, 1.6 * z);
+        });
+        c.globalCompositeOperation = "source-over";
+      }
+    } else {
+      // foam washing over the wet sand
+      cells(320, (cx, cy, h) => {
+        const T = 5 + (h % 30) / 10;
+        const ph = (t / T + (h % 1000) / 1000) % 1;
+        const wx = cx + (h % 320) + ph * 60;
+        const wy = cy + ((h >>> 9) % 320);
+        const [sx, sy] = S(wx, wy);
+        const a = Math.sin(ph * Math.PI) * 0.4;
+        const w = (50 + (h % 40)) * z;
+        c.strokeStyle = `rgba(255,255,250,${a})`;
+        c.lineWidth = 2.2 * z;
+        c.beginPath();
+        c.moveTo(sx - w, sy);
+        c.bezierCurveTo(sx - w * 0.4, sy - 10 * z, sx + w * 0.4, sy + 8 * z, sx + w, sy - 2 * z);
+        c.stroke();
+        c.fillStyle = `rgba(120,170,200,${a * 0.25})`;
+        c.beginPath();
+        c.ellipse(sx, sy + 6 * z, w, 9 * z, 0, 0, Math.PI * 2);
+        c.fill();
+      });
+      // the wind carrying sand
+      if (!low)
+        cells(200, (cx, cy, h) => {
+          const ph = (t * 0.6 + (h % 1000) / 1000) % 1;
+          const wx = cx + ph * 400 - 100;
+          const wy = cy + ((h >>> 6) % 200);
+          const [sx, sy] = S(wx, wy);
+          c.strokeStyle = `rgba(255,240,210,${0.18 * Math.sin(ph * Math.PI)})`;
+          c.lineWidth = 1 * z;
+          c.beginPath();
+          c.moveTo(sx, sy);
+          c.lineTo(sx + 26 * z, sy - 2 * z);
+          c.stroke();
+        });
+      // gulls in the sky (by day)
+      if (dk < 0.5)
+        for (let i = 0; i < 3; i++) {
+          const sp = 40 + i * 12;
+          const gx = ((t * sp + i * 500) % (this.w + 200)) - 100;
+          const gy = 60 + i * 50 + Math.sin(t * 0.8 + i) * 14;
+          const fl = Math.sin(t * 7 + i * 2) * 5;
+          c.strokeStyle = `rgba(250,250,255,${0.8 * (1 - dk * 2)})`;
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(gx - 10, gy - fl);
+          c.quadraticCurveTo(gx - 5, gy - 6, gx, gy);
+          c.quadraticCurveTo(gx + 5, gy - 6, gx + 10, gy - fl);
+          c.stroke();
+        }
+      const v = c.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.4, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
+      v.addColorStop(0, "rgba(20,60,90,0)");
+      v.addColorStop(1, "rgba(20,60,90,0.28)");
+      c.fillStyle = v;
+      c.fillRect(0, 0, this.w, this.h);
+    }
+    c.restore();
+  }
 
   draw(v: RView, o: DrawOpts, dt: number) {
     const main = this.c;
@@ -571,17 +728,22 @@ export class Renderer {
 
     // scenery from a hash of the 220-px cell
     const DC = 220;
+    this.decorLights.length = 0;
     if (!T) for (let gx = Math.floor((x0 - 60) / DC); gx <= Math.floor((x1 + 60) / DC); gx++) {
       for (let gy = Math.floor((y0 - 80) / DC); gy <= Math.floor((y1 + 80) / DC); gy++) {
         let h = (gx * 73856093) ^ (gy * 19349663);
         h = (h ^ (h >>> 13)) * 1274126177;
         h = (h ^ (h >>> 16)) >>> 0;
-        if (h % 100 > 26) continue;
+        // the new maps are fuller (and their things come in little groups: a second one next to the first)
+        const own0 = DECOR_BY_MAP[map];
+        if (h % 100 > (own0 ? 42 : 26)) continue;
         const kind = (h >>> 8) % 9;
         // (2026-12-03) the new maps have their own scenery
         const own = DECOR_BY_MAP[map];
         const k = own ? own[kind]! : kind >= 6 ? 5 : kind; // flowers more often
         const sp = decorSprite(k);
+        // (2026-12-03) glowing scenery lights up the dark (ember pits, crystals, mushrooms)
+        if (k === 11 || k === 21 || k === 22) this.decorLights.push(gx * DC + ((h >>> 4) % 160) + 30, gy * DC + ((h >>> 12) % 160) + 30, k === 11 ? 230 : 170);
         const dx = gx * DC + ((h >>> 4) % 160) + 30;
         const dy = gy * DC + ((h >>> 12) % 160) + 30;
         c.drawImage(sp, dx - sp.width / 4, dy - sp.height / 4, sp.width / 2, sp.height / 2);
@@ -1893,7 +2055,10 @@ export class Renderer {
     }
 
     // 🌗 the time of day: warm light at dawn / dusk, then the dark with a lantern's circle round every hero
-    const dk = o.day?.k ?? 0;
+    // (the Rhodope caves are always half dark)
+    const map2 = o.map ?? "polyana";
+    const dk = Math.max(o.day?.k ?? 0, map2 === "rodopi" ? 0.55 : 0);
+    this.ambient(c, map2, x0, y0, x1, y1, z, dk);
     if (o.day && o.day.dusk > 0.01) {
       c.fillStyle = `rgba(255,120,40,${0.13 * o.day.dusk})`;
       c.fillRect(0, 0, this.w, this.h);
@@ -1932,6 +2097,8 @@ export class Renderer {
         else if (m.kind === MK.shrine || m.kind === MK.portal) hole(m.x, m.y, 20, 200, 0.7);
       }
       for (const q of v.projs) if (FOE.has(q.kind) && q.kind !== PK.poison) hole(q.x, q.y, 0, 40, 0.6);
+      const L = this.decorLights;
+      for (let i = 0; i + 2 < L.length; i += 3) hole(L[i]!, L[i + 1]!, 10, L[i + 2]!, 0.85);
       nc.globalCompositeOperation = "source-over";
       c.drawImage(N, 0, 0, this.w, this.h);
       // the moon's cold light on top

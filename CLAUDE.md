@@ -493,7 +493,18 @@ Owner pronouns unknown: use they/them.
   pauldron for shoulders); `SLOT_ICON` emojis unused there. Full screen fps: Renderer caps the backing canvas at a pixel budget
   (auto 1080p, high 1440p, low 720p; 3D layer 1080p). Boss warnings (`tele`) ×0.85 (min 0.5 s), boss shots ×1.12 faster, ⚖️ bet boss ×2 damage too, sweep ult turns 0.75 rad/s
   (was 0.42). 🌱 SEASON 2: migration 20261203180000 clears `extra` items / gear / dust for everyone (one-time menu note,
-  localStorage `survSeason2`).
+  localStorage `survSeason2`). Migration 20261203200000 also clears `extra` diffs / missions (note `survSeason2b`).
+  🗺️ Season-2 maps (order polyana → strandzha → gora → rodopi → blato → more → planina): Странджа (oak wood, embers, giant
+  Огнен змей `ognenzmey`), Родопските пещери (always ≥ 0.55 dark, glowing crystals, giant Пещерният крал `peshtenkral`),
+  Черноморието (sand, foam, gulls, giant Морският цар `morskicar`); decor kinds 10–13 / 20–23 / 30–33 (`DECOR_BY_MAP`),
+  `ambient()` in render.ts = per-map particles + vignette, decor 11/21/22 are light sources at night.
+  🌗 DAY / NIGHT: `DAY_WAVES` 6 (3 day + 3 night), `dayCycle(wave, waveT)` {c, night, k darkness, dusk}, `isNightWave`,
+  `World.nightNow`, FX.daynight 21 → banner + `survSound.rooster()` (dawn) / `howl()` (dusk) (formant `voice()` synth);
+  render: dusk tint + half-res night layer with light holes (players, fires, merchant, shrines, foe shots, decor lights);
+  3D `dayK` dims the lights; HUD `DayDial.tsx` (`.sv-clock`). `BOSS_TIME` picks day / night bosses from the queue,
+  `NIGHT_MOBS` join night waves, night coins +1 at 15%. Four new bosses (appended last): Полудницата `poludnitsa` + Горянинът
+  `goryanin` (day), Нощницата `noshtnitsa` + Песоглавецът `pesoglavets` (night), own pictures / AI / spells / ults / relics.
+  Tests 94 (SURV_MAPS=1 pictures) + 95 (SURV_DN=1). Note: `invulnT` > 0 makes the hero blink → some screenshots miss him.
 - **🦇 Шмирколет** (2026-12-03, channel type="bat", one-button night flyer; owner asked for "like Flappy Bird" — own
   name, bat, places and look): migration 20261203120000 adds a "шмирколет" channel to every server; scores reuse
   `MatchScore` mode "bat" (best = gates, bestCombo = fireflies), `server/src/bat.ts` (GET `/text-channels/:id/bat`,
