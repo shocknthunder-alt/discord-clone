@@ -196,6 +196,9 @@ export default function ChannelList({ onSelectText, onSelectVoice }: Props) {
   const selfWatching = useWatchStore((s) => s.watching.has(SELF_STREAM_KEY));
   const localScreenStream = useVoiceStore((s) => s.localScreenStream);
   const selfSpeaking = useSpeakingDetection(localStream, !isMuted);
+  // my own ping to the voice server, next to my name like everyone else's
+  const selfRtt = useVoiceStore((s) => s.localRttMs);
+  const selfQuality = useVoiceStore((s) => s.connectionQuality);
   const { joinVoiceChannel, leaveVoiceChannel } = useVoiceChannel();
   const { setView, setActiveConversation, upsertConversation } = useDmStore();
   const currentUserId = useAuthStore((s) => s.user?.id);
@@ -532,6 +535,8 @@ export default function ChannelList({ onSelectText, onSelectVoice }: Props) {
                           {voiceStatusIcons(isMuted, isDeafened) && (
                             <span className="voice-status-icons"> {voiceStatusIcons(isMuted, isDeafened)}</span>
                           )}
+                          {" "}
+                          <PeerConnectionBadge quality={selfQuality} rttMs={selfRtt} size={10} />
                           {isScreenSharing && localScreenStream && (
                             <button
                               className={`participant-watch ${selfWatching ? "watching" : ""}`}
