@@ -224,7 +224,7 @@ const ZONES = new Set<number>([PK.poison, PK.tornado, PK.mustache]);
 const ARENA_R = 760;
 const INTERRUPT = 0.06;
 const BOSS_HIT_CAP = 0.35;
-const SPELL_GAP = 1.3; // (2026-12-03, owner: cast a little faster) was 1.5
+const SPELL_GAP = 1.5;
 const TIME_RAGE = 90;
 /** a hit from any boss (its name is in the source) */
 const BOSS_SRC = new RegExp(
@@ -1360,6 +1360,7 @@ export class World {
         if (bet > 1) {
           this.bossBet--;
           b.bet = true;
+          b.dmg *= 2; // (2026-12-03, owner) double damage too, not only hp
         }
         this.waveBosses.push(b);
         this.boss = b;
@@ -3081,7 +3082,10 @@ export class World {
     }
   }
 
-  private enemyShot(e: { x: number; y: number; type?: EnemyId }, dx: number, dy: number, speed: number, kind: number, dmg: number, life = 5) {
+  private enemyShot(e: { x: number; y: number; type?: EnemyId; boss?: boolean; bet?: boolean }, dx: number, dy: number, speed: number, kind: number, dmg: number, life = 5) {
+    // (2026-12-03, owner) boss shots fly 12% faster; a ⚖️ bet boss hits twice as hard
+    if (e.boss) speed *= 1.12;
+    if (e.bet) dmg *= 2;
     this.projs.push({
       src: e.type ? `${ENEMIES[e.type].name} — снаряд` : undefined,
       id: this.nextId++,
@@ -3115,7 +3119,8 @@ export class World {
 
   /** a warning time: shorter on higher difficulties, never under 0.6 s */
   private tele(t: number) {
-    return Math.max(0.6, t * (1 - 0.03 * this.diff));
+    // (2026-12-03, owner) warnings 15% shorter than before (and still shorter with the difficulty)
+    return Math.max(0.5, 0.85 * t * (1 - 0.03 * this.diff));
   }
 
   /** 🦶 a jump towards the target (at most maxD), the landing circle shows where */
@@ -3790,8 +3795,7 @@ export class World {
       return false;
     }
     // the first bosses cast less often (you learn them first)
-    // (2026-12-03) ×0.85: a little faster, not too much
-    e.exT = 0.85 * ((e.rage ? 4 : 6.5) + rand(0, 1.5) + (this.wave <= 10 ? 2.5 : 0)) * (D >= 7 ? 0.5 : 1) * (D >= 10 ? 0.7 : 1) * (e.fightT > TIME_RAGE ? 0.6 : 1);
+    e.exT = ((e.rage ? 4 : 6.5) + rand(0, 1.5) + (this.wave <= 10 ? 2.5 : 0)) * (D >= 7 ? 0.5 : 1) * (D >= 10 ? 0.7 : 1) * (e.fightT > TIME_RAGE ? 0.6 : 1);
     const spells = BOSS_SPELLS[e.type] ?? [];
     const coop = this.alive.length >= 2 && e.phase >= 2 && !e.coop && Math.random() < 0.3;
     const move: BossMove = coop ? pickOne(["mark", "share"] as BossMove[]) : pickOne(e.moves);
@@ -5725,7 +5729,7 @@ export class World {
       say("−25% живот, всички оръжия +1 ниво");
     } else if (id === "bossbet") {
       this.bossBet = 1;
-      say("следващият бос — двоен живот, но пуска митичен предмет за всички");
+      say("следващият бос — двоен живот и двойни щети, но пуска митичен предмет за всички");
     } else if (id === "trade") {
       const ids = Object.keys(p.passives) as PassiveId[];
       const gone = pickOne(ids);

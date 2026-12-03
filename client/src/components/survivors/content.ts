@@ -1301,7 +1301,7 @@ export const META_TEXT: Record<SurvMetaKey, { name: string; icon: string; per: s
 /** ⚖️ crossroads deals: what you pay, what you get */
 export const DEAL_TEXT: Record<"blood" | "bossbet" | "trade" | "glass" | "greed" | "haste", { icon: string; name: string; price: string; gain: string }> = {
   blood: { icon: "🩸", name: "Кървава клетва", price: "−25% максимален живот до края", gain: "всички твои оръжия +1 ниво сега" },
-  bossbet: { icon: "🎲", name: "Залог", price: "следващият бос е с двоен живот", gain: "като падне — митичен предмет за ВСИЧКИ" },
+  bossbet: { icon: "🎲", name: "Залог", price: "следващият бос е с двоен живот и двойни щети", gain: "като падне — митичен предмет за ВСИЧКИ" },
   trade: { icon: "🔀", name: "Размяна", price: "губиш едно случайно пасивно умение", gain: "случайно твое оръжие става еволюирано веднага" },
   glass: { icon: "🔪", name: "Стъклено острие", price: "ударите по теб са с 40% по-силни", gain: "+40% щети" },
   greed: { icon: "💰", name: "Сребърници", price: "враговете +15% живот до края", gain: "злато веднага (150 + 30 на вълна)" },

@@ -491,7 +491,7 @@ Owner pronouns unknown: use they/them.
   STACK: `survMythicValue` caps each item (`SURV_MYTHIC_CAP`) inside survGearStats, then they add up (2 × 2 s freeze = 4 s).
   Forge: "Плащаш с: ✨ Прах | 🪙 Злато" toggle (localStorage `survForgePay`). Empty slot pictures = `SlotIcon.tsx` (engraved SVGs,
   pauldron for shoulders); `SLOT_ICON` emojis unused there. Full screen fps: Renderer caps the backing canvas at a pixel budget
-  (auto 1080p, high 1440p, low 720p; 3D layer 1080p). Bosses cast ×0.85 more often (`SPELL_GAP` 1.3), sweep ult turns 0.75 rad/s
+  (auto 1080p, high 1440p, low 720p; 3D layer 1080p). Boss warnings (`tele`) ×0.85 (min 0.5 s), boss shots ×1.12 faster, ⚖️ bet boss ×2 damage too, sweep ult turns 0.75 rad/s
   (was 0.42). 🌱 SEASON 2: migration 20261203180000 clears `extra` items / gear / dust for everyone (one-time menu note,
   localStorage `survSeason2`).
 - **🦇 Шмирколет** (2026-12-03, channel type="bat", one-button night flyer; owner asked for "like Flappy Bird" — own
