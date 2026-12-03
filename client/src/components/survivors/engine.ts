@@ -1408,8 +1408,9 @@ export class World {
         const late = w > 6 ? 1 + 0.04 * Math.pow(w - 6, 1.6) : 1;
         // (2026-12-03, owner: the first bosses, met with no items yet, were far too tanky) −30% until wave 6, back to full by wave 12
         const early = w <= 6 ? 0.7 : Math.min(1, 0.7 + 0.05 * (w - 6));
-        // (2026-12-03, owner) and the first 3 bosses of a game −15% on top
-        const first = this.bossesMet++ < 3 ? 0.85 : 1;
+        // (2026-12-03, owner) and the first 3 bosses of a game −15% on top, the very first one −10% more
+        const met = this.bossesMet++;
+        const first = met === 0 ? 0.85 * 0.9 : met < 3 ? 0.85 : 1;
         const bet = this.bossBet > 0 && k === 0 ? 2 : 1;
         const b = this.spawn(type, x, y, { boss: true, hp: hp * this.bossHpX() * late * early * first * bet });
         if (bet > 1) {
@@ -1649,7 +1650,8 @@ export class World {
     this.waveLeft = 0;
     this.boss = null;
     // 🛒 every 5th wave Дядо Добри drives his cart up to the party; the shop opens when he stops
-    if (this.wave % MERCHANT_EVERY === 0 && !this.mission) {
+    // (2026-12-03, owner: in missions too — they play missions most)
+    if (this.wave % MERCHANT_EVERY === 0) {
       this.breakT += 6;
       const ps = this.alive.length ? this.alive : this.players;
       const cx = ps.reduce((s, p) => s + p.x, 0) / Math.max(1, ps.length);

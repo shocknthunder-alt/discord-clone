@@ -1,7 +1,7 @@
 import { bell, noise, sfxGraph, tone } from "../blocks/sounds";
 
 /** a voice with a pitch contour [ms, Hz][] and a loudness contour [ms, 0..1][] through formant filters */
-function voice(pitch: [number, number][], loud: [number, number][], o: { vol: number; type: OscillatorType; formants: [number, number, number][]; vib?: number; vibHz?: number; rasp?: number; at?: number }) {
+function voice(pitch: [number, number][], loud: [number, number][], o: { vol: number; type: OscillatorType; formants: [number, number, number][]; vib?: number; vibHz?: number; rasp?: number; at?: number; rough?: number; roughHz?: number; drive?: number }) {
   const g0 = sfxGraph();
   if (!g0) return;
   const { ctx: a, bus } = g0;
@@ -25,7 +25,35 @@ function voice(pitch: [number, number][], loud: [number, number][], o: { vol: nu
   for (const [ms, v] of loud) amp.gain.linearRampToValueAtTime(Math.max(0.0001, v * o.vol), t0 + ms / 1000);
   const mix = a.createGain();
   mix.gain.value = 1;
-  amp.connect(mix);
+  // rough = a fast tremolo (the rattle of a bird's or animal's throat), drive = a bit of clipping for a harsh edge
+  let out: AudioNode = amp;
+  if (o.rough) {
+    const am = a.createGain();
+    am.gain.value = 1 - o.rough / 2;
+    const lfo = a.createOscillator();
+    lfo.type = "square";
+    lfo.frequency.value = o.roughHz ?? 60;
+    const lg = a.createGain();
+    lg.gain.value = o.rough / 2;
+    lfo.connect(lg).connect(am.gain);
+    lfo.start(t0);
+    lfo.stop(t0 + end + 0.05);
+    out.connect(am);
+    out = am;
+  }
+  if (o.drive) {
+    const ws = a.createWaveShaper();
+    const n = 512;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1)) * 2 - 1;
+      curve[i] = Math.tanh(x * (1 + o.drive * 6)) / Math.tanh(1 + o.drive * 6);
+    }
+    ws.curve = curve;
+    out.connect(ws);
+    out = ws;
+  }
+  out.connect(mix);
   // formants: parallel band-passes give the throat its colour
   for (const [f, q, gain] of o.formants) {
     const bp = a.createBiquadFilter();
@@ -171,11 +199,27 @@ export const survSound = {
   /** 🐓 dawn: кукуригу! (ку-ку-ри-гууу, the last syllable long and wavering) */
   rooster() {
     if (!vol) return;
-    voice(
-      [[0, 560], [90, 640], [150, 600], [180, 600], [280, 720], [330, 690], [370, 820], [500, 1040], [560, 1120], [900, 1080], [1250, 960], [1500, 720]],
-      [[0, 0], [25, 0.8], [110, 0.6], [150, 0.05], [195, 0.85], [300, 0.6], [345, 0.08], [390, 0.9], [500, 0.75], [540, 0.3], [580, 1], [1050, 0.85], [1380, 0.55], [1520, 0]],
-      { vol: 0.22 * vol, type: "sawtooth", formants: [[950, 4, 1.4], [2300, 6, 0.9], [3600, 8, 0.4]], vib: 28, vibHz: 9, rasp: 0.06 },
-    );
+    // (2026-12-03, owner: "doesn't sound like a rooster") ку – ку – ри – гуууу: three short clipped calls climbing,
+    // then the long screechy crow that holds and falls at the end; a square wave through bright, nasal formants,
+    // a fast throat rattle and some clipping. A second rooster answers from far away.
+    const crow = (at: number, k: number, gain: number) =>
+      voice(
+        [
+          [0, 620 * k], [110, 700 * k],
+          [150, 700 * k], [170, 760 * k], [290, 820 * k],
+          [320, 860 * k], [350, 980 * k], [450, 1060 * k],
+          [480, 1180 * k], [560, 1320 * k], [900, 1300 * k], [1150, 1220 * k], [1380, 1000 * k], [1520, 820 * k],
+        ],
+        [
+          [0, 0], [18, 0.75], [100, 0.6], [125, 0.02],
+          [170, 0.02], [188, 0.85], [275, 0.65], [300, 0.02],
+          [330, 0.02], [348, 0.9], [440, 0.7], [462, 0.05],
+          [485, 0.05], [520, 1], [950, 0.95], [1250, 0.75], [1450, 0.4], [1540, 0],
+        ],
+        { vol: gain * vol, type: "square", formants: [[1300, 3, 1.3], [2500, 4, 1.1], [3700, 6, 0.6]], vib: 22, vibHz: 7, rasp: 0.12, rough: 0.7, roughHz: 48, drive: 0.5, at },
+      );
+    crow(0, 1, 0.16);
+    crow(1900, 0.93, 0.05);
   },
   /** 🐺 dusk: a wolf howls far away (a second one answers) */
   howl() {

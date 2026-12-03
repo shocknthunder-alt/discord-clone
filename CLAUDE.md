@@ -507,7 +507,8 @@ Owner pronouns unknown: use they/them.
   backup in AppConfig `survSeasonBak:<N>:<userId>`); `extraOf` always writes `season`; a run without `season` = no loot
   (old unsaved runs in localStorage). Menu note `survSeason4`. Bump SURV_SEASON for the next season. e2e 96.
   Wave bosses −30% hp until wave 6, back to full by wave 12 (`early`); the first 3 bosses of a game −15% more (`bossesMet`).
-  Missions: boss waves only from `MISSION_BOSS_FROM` 4 (`isBossWaveIn(w, mission)`, also the HUD).
+  Missions: boss waves only from `MISSION_BOSS_FROM` 4 (`isBossWaveIn(w, mission)`, also the HUD); the very first boss ×0.9 more;
+  Дядо Добри comes in missions too. Rooster = 4 clipped syllables + long crow (`voice` rough/drive options).
   🌗 DAY / NIGHT by the CLOCK (2026-12-03, was by waves): `DAY_SECONDS` 240 (120 day + 120 night, starts early morning),
   `dayCycle(t)` {c, night, k darkness, dusk, left s}, `World.nightNow` (checked before the break return),
   night mobs join at dusk (`nightMix`, removed at dawn); `nextBossType` picks at RANDOM among the queued bosses of this time of
