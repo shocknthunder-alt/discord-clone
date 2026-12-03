@@ -1693,8 +1693,23 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     );
   };
 
+  const [seasonSeen, setSeasonSeen] = useState(() => localStorage.getItem("survSeason2") === "1");
   const menu = (
     <div className="sv-menu">
+      {!seasonSeen && (
+        <div className="sv-season">
+          <b>🌱 Сезон 2</b>
+          <span>Предметите започват отначало: торбата, екипировката и прахът са изчистени при всички. Златото, героите, рунове, любимците, талантите и трудностите остават.</span>
+          <button
+            onClick={() => {
+              localStorage.setItem("survSeason2", "1");
+              setSeasonSeen(true);
+            }}
+          >
+            Ясно
+          </button>
+        </div>
+      )}
       <div className="sv-title">
         <h2>
           <span className="sv-emoji">🧟</span> <span className="sv-name">Шмиркленд</span>

@@ -224,7 +224,7 @@ const ZONES = new Set<number>([PK.poison, PK.tornado, PK.mustache]);
 const ARENA_R = 760;
 const INTERRUPT = 0.06;
 const BOSS_HIT_CAP = 0.35;
-const SPELL_GAP = 1.5;
+const SPELL_GAP = 1.3; // (2026-12-03, owner: cast a little faster) was 1.5
 const TIME_RAGE = 90;
 /** a hit from any boss (its name is in the source) */
 const BOSS_SRC = new RegExp(
@@ -3446,7 +3446,8 @@ export class World {
         const radii: number[] = [];
         if (marko) for (let r = 125; r <= 690; r += 113) radii.push(r);
         else for (let r = 90; r <= 690; r += 50) radii.push(r);
-        const w = (Math.random() < 0.5 ? -1 : 1) * 0.42;
+        // (2026-12-03, owner: far too slow) 0.42 → 0.75 rad/s
+        const w = (Math.random() < 0.5 ? -1 : 1) * 0.75;
         for (let k = 0; k < arms; k++) {
           const gap = marko ? 1 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * (radii.length - 5));
           radii.forEach((R, i) => {
@@ -3789,7 +3790,8 @@ export class World {
       return false;
     }
     // the first bosses cast less often (you learn them first)
-    e.exT = ((e.rage ? 4 : 6.5) + rand(0, 1.5) + (this.wave <= 10 ? 2.5 : 0)) * (D >= 7 ? 0.5 : 1) * (D >= 10 ? 0.7 : 1) * (e.fightT > TIME_RAGE ? 0.6 : 1);
+    // (2026-12-03) ×0.85: a little faster, not too much
+    e.exT = 0.85 * ((e.rage ? 4 : 6.5) + rand(0, 1.5) + (this.wave <= 10 ? 2.5 : 0)) * (D >= 7 ? 0.5 : 1) * (D >= 10 ? 0.7 : 1) * (e.fightT > TIME_RAGE ? 0.6 : 1);
     const spells = BOSS_SPELLS[e.type] ?? [];
     const coop = this.alive.length >= 2 && e.phase >= 2 && !e.coop && Math.random() < 0.3;
     const move: BossMove = coop ? pickOne(["mark", "share"] as BossMove[]) : pickOne(e.moves);

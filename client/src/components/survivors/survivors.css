@@ -2975,3 +2975,25 @@
   width: 28px;
   height: 28px;
 }
+
+.sv-season {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  border: 1px solid rgba(120, 220, 120, 0.45);
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(40, 90, 40, 0.5), rgba(20, 30, 20, 0.6));
+}
+.sv-season b {
+  color: #9cff9c;
+  font-size: 16px;
+}
+.sv-season span {
+  flex: 1;
+  min-width: 240px;
+  font-size: 13px;
+}

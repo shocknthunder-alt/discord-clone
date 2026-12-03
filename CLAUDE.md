@@ -411,7 +411,7 @@ Owner pronouns unknown: use they/them.
   boss poison puddles (PK.poison) warn `POISON_ARM` 1 s first (q.a 0..1 = arming, drawn as a bright ring) — Блатната майка's
   could not be dodged; HUD loadout tooltips list evolutions (passives) and combos (weapons) with ✔, and stay hoverable over
   the level-up cards (`.sv-hud-top.over-cards`). 🥨 New boss **Крали Марко** (`kralimarko`, BOSS_EASY, appended LAST in ENEMIES
-  because ENEMY_IDS indexes go over the network; 2D picture: fur hat, vest, sash, huge mustache, huge bulge in the trousers, mace;
+  because ENEMY_IDS indexes go over the network; 2D picture: fur hat, vest, sash, huge mustache, mace (the trouser pouch was removed 2026-12-03);
   3D = upright picture): own AI throws maces (PK.rock fan) + charges; spells mustache (new BossMove: 2 halves `PK.mustache` 35
   orbit him via `Proj.follow`, ZONES, no harm for `MUSTACHE_WIND` 0.7 s, rage = 3 halves), leap, quake, barrage, dash3; relic
   "Мустакът на Крали Марко". Pictures: `SURV_MARKO=1 npm test -- tests/92`.
@@ -483,6 +483,17 @@ Owner pronouns unknown: use they/them.
   Stream (2026-12-02): `SfuMediaManager.startEncoderGuard` — media-source frames rise but framesEncoded doesn't for ~4 s = the GPU
   encoder hung (a friend saw 2 s then black) → `forceCpu` + saved setting "cpu" + `refreshScreenVideo`; no frames at all in
   the first 40 s → a hint (`onScreenNotice`).
+  2026-12-03 (owner): 🛒 MERCHANT = Дядо Добри every 5th wave (`MERCHANT_EVERY`): `MK.merchant` 19 mark (a = direction, p = 1 stopped,
+  own fields tx / st 0 drive in → 1 shop open → 2 drive off), drawn by `merchant.ts` (horse + cart + grandpa, canvas paths); the shop
+  opens when he stops. His cards = 4 `WARE_IDS` (`WARE_TEXT`, `applyWare`, `Player.wares` / `wineW`): bundle (rare+ item kept after the
+  game), mythbox (legendary, 20% mythic), wine (+40% dmg 3 waves), horseshoe, beads (veilN +4), recipe (evolve a lvl-8 weapon without
+  its passive), dice, honey, rakia (skill cd), cross (tBoss +40) + 🔄 `restock`; old cards kept as `oldShopOffers`. ✧ Mythic powers
+  STACK: `survMythicValue` caps each item (`SURV_MYTHIC_CAP`) inside survGearStats, then they add up (2 × 2 s freeze = 4 s).
+  Forge: "Плащаш с: ✨ Прах | 🪙 Злато" toggle (localStorage `survForgePay`). Empty slot pictures = `SlotIcon.tsx` (engraved SVGs,
+  pauldron for shoulders); `SLOT_ICON` emojis unused there. Full screen fps: Renderer caps the backing canvas at a pixel budget
+  (auto 1080p, high 1440p, low 720p; 3D layer 1080p). Bosses cast ×0.85 more often (`SPELL_GAP` 1.3), sweep ult turns 0.75 rad/s
+  (was 0.42). 🌱 SEASON 2: migration 20261203180000 clears `extra` items / gear / dust for everyone (one-time menu note,
+  localStorage `survSeason2`).
 - **🦇 Шмирколет** (2026-12-03, channel type="bat", one-button night flyer; owner asked for "like Flappy Bird" — own
   name, bat, places and look): migration 20261203120000 adds a "шмирколет" channel to every server; scores reuse
   `MatchScore` mode "bat" (best = gates, bestCombo = fireflies), `server/src/bat.ts` (GET `/text-channels/:id/bat`,
