@@ -31,7 +31,16 @@ export default function LoginPage() {
   const t = useT();
   const [mode, setMode] = useState<Mode>("login");
 
-  const [login, setLogin] = useState("");
+  const [login, setLogin] = useState(() => localStorage.getItem("lastLogin") ?? "");
+  // why you were logged out (not when you pressed Изход yourself), shown once on the login page
+  const [why] = useState(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem("lastLogout") ?? "null") as { t: number; reason: string } | null;
+      return v && Date.now() - v.t < 3 * 24 * 3600_000 ? v : null;
+    } catch {
+      return null;
+    }
+  });
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -191,10 +200,15 @@ export default function LoginPage() {
       <LanguageSwitch />
       <form className="auth-card" onSubmit={handleLogin}>
         <h1>{t("Добре дошъл обратно!", "Welcome back!")}</h1>
+        {why && (
+          <p className="auth-why" title={why.reason}>
+            {t("Сесията ти беше прекъсната", "Your session was ended")} ({new Date(why.t).toLocaleString()}): <code>{why.reason}</code>
+          </p>
+        )}
         <label htmlFor="email">{t("Имейл или потребителско име", "E-mail or username")}</label>
         <input id="email" autoComplete="username" value={login} onChange={(e) => setLogin(e.target.value)} required />
         <label htmlFor="password">{t("Парола", "Password")}</label>
-        <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <PasswordInput id="password" autoComplete="current-password" autoFocus={!!login} value={password} onChange={(e) => setPassword(e.target.value)} required />
         <label className="checkbox-label">
           <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
           {t("Запомни ме", "Remember me")}

@@ -6,7 +6,8 @@ interface AuthState {
   token: string | null;
   setAuth: (user: UserDTO, token: string, remember?: boolean) => void;
   setUser: (user: UserDTO) => void;
-  logout: () => void;
+  /** `reason` is kept (localStorage lastLogout) so the login page can say why you were logged out; none = you chose to */
+  logout: (reason?: string) => void;
 }
 
 // "Remember me" unchecked keeps the session in sessionStorage (cleared when the tab/browser
@@ -47,6 +48,13 @@ export const useAuthStore = create<AuthState>((set) => ({
     store.setItem("user", JSON.stringify(user));
     other.removeItem("token");
     other.removeItem("user");
+    // the login page fills in the last name used (passwords are never kept)
+    try {
+      localStorage.setItem("lastLogin", user.email || user.username);
+      localStorage.removeItem("lastLogout");
+    } catch {
+      /* storage blocked */
+    }
     currentToken = token;
     set({ user, token });
   },
@@ -54,7 +62,14 @@ export const useAuthStore = create<AuthState>((set) => ({
     (localStorage.getItem("token") ? localStorage : sessionStorage).setItem("user", JSON.stringify(user));
     set({ user });
   },
-  logout: () => {
+  logout: (reason) => {
+    try {
+      if (reason) localStorage.setItem("lastLogout", JSON.stringify({ t: Date.now(), reason }));
+      else localStorage.removeItem("lastLogout");
+    } catch {
+      /* storage blocked */
+    }
+    if (reason) console.warn("[auth] logged out:", reason);
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     sessionStorage.removeItem("token");

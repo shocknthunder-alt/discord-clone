@@ -12,7 +12,7 @@ import {
   updateMe,
 } from "../controllers/auth.controller.js";
 import { handoffPut, handoffTake, oauthConfigHandler, oauthLink, oauthLogin } from "../controllers/oauth.controller.js";
-import { requireAuth } from "../middleware/auth.js";
+import { refreshSession, requireAuth } from "../middleware/auth.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 
 export const authRouter = Router();
@@ -20,6 +20,7 @@ export const authRouter = Router();
 authRouter.post("/register", register);
 authRouter.post("/login", login);
 authRouter.get("/me", requireAuth, me);
+authRouter.post("/refresh", rateLimit(30, 10 * 60_000), refreshSession);
 authRouter.patch("/me", requireAuth, updateMe);
 authRouter.post("/me/password", requireAuth, changeMyPassword);
 authRouter.post("/me/email", requireAuth, changeMyEmail);

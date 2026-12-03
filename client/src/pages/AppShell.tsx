@@ -2,6 +2,7 @@ import { SocketEvents, hasMention, type MentionPayload, type UserActivity, type 
 import { useEffect, useRef, useState } from "react";
 import { fetchChannels } from "../api/channels.api";
 import { fetchMe } from "../api/auth.api";
+import { keepLoginFresh } from "../api/http";
 import { fetchCustomEmojis, fetchServers } from "../api/servers.api";
 import ChannelList from "../components/ChannelList";
 import AfkWatcher from "../components/AfkWatcher";
@@ -104,6 +105,15 @@ export default function AppShell() {
       .catch(() => {});
   }, [token]);
 
+  // 🔑 renew the login every 3 hours while the app is open: someone who only sits in a voice channel makes almost no
+  // requests, so the sliding renewal never ran and the 7-day login ran out mid-call (2026-12-03)
+  useEffect(() => {
+    if (!token) return;
+    void keepLoginFresh();
+    const id = window.setInterval(() => void keepLoginFresh(), 3 * 3600_000);
+    return () => window.clearInterval(id);
+  }, [token]);
+
   useEventReminders();
   // The text channel on screen (socket handlers read it to skip mentions you're looking at).
   const viewingRef = useRef<string | null>(null);
@@ -158,7 +168,10 @@ export default function AppShell() {
       fetchMe()
         .then(() => retry()) // the login is fine: the server just had a moment
         .catch((e: { response?: { status?: number } }) => {
-          if (e?.response?.status === 404) useAuthStore.getState().logout(); // the account is gone
+          // the account is gone — only the server's own answer counts (a 404 page from the host while the server
+          // restarts after a deploy must not log anyone out, 2026-12-03)
+          const data = (e as { response?: { data?: { error?: string } } })?.response?.data;
+          if (e?.response?.status === 404 && data?.error === "User not found") useAuthStore.getState().logout("account not found (socket)");
           else if (useAuthStore.getState().token) retry(); // 401 already logged out; other errors: try again
         });
     });

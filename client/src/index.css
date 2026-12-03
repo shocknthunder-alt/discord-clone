@@ -3896,3 +3896,19 @@ input[type="range"] {
   vertical-align: -0.36em;
   flex: none;
 }
+
+/* why the last session ended (2026-12-03) — so a surprise logout can be reported */
+.auth-why {
+  margin: -6px 0 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 170, 60, 0.1);
+  border: 1px solid rgba(255, 170, 60, 0.35);
+  color: #ffcf8a;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.auth-why code {
+  font-size: 11px;
+  word-break: break-all;
+}

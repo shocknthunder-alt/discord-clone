@@ -581,6 +581,11 @@ Owner pronouns unknown: use they/them.
   app runs `startShareWatchdog` (SfuMediaManager `screenShareAlive`: producer/track/send transport; 3 misses ≈ 9 s → stop +
   notice), a viewer's Watch checks `hasScreenFrom(userId)` after 5 s and drops the LIVE locally, and the server re-broadcasts
   occupants on share start/stop (channel-list badge for people outside the voice room).
+- Surprise logouts (2026-12-03): every 401 "Invalid or expired token" first tries POST `/api/auth/refresh` (server accepts our own
+  token up to 30 days past expiry, `verifyTokenForRefresh`) and retries the request; only a refused renewal logs out. AppShell
+  renews every 3 h (`keepLoginFresh`), a socket refusal logs out only on the server's own `User not found` 404 JSON. `logout(reason)`
+  keeps localStorage `lastLogout` → the login page shows why (`.auth-why`); `lastLogin` pre-fills the name. Server logs `[auth] 401 …`.
+  e2e 23-auth-refresh.
 - Socket rooms (`server:`, `channel:`, `dm:`, voice) are per connection: anything that joins a room must join again on
   `socket.on("connect")` (reconnects after Wi-Fi drops / Render restarts / sleep). Missing this froze voice lists and chat (fixed 2026-11-23, e2e 13-reconnect).
 - SFU link drops (fixed 2026-12-02, e2e 20-sfu-reconnect): the media server forgets a peer the moment its socket
