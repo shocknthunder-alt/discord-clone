@@ -2299,6 +2299,225 @@ const ENEMY_DRAW0: Record<Exclude<EnemyId, "altar" | "velikan" | "gorskicar" | "
       for (let i = -2; i <= 2; i++) line(c, [6 + i * 4, -56, 6 + i * 6, -64 - Math.abs(i) * -2], "#2b2418", 2);
     },
   },
+  // ☀️🌳🌑🐕 (2026-12-03) day and night bosses
+  poludnitsa: {
+    // ☀️ Полудницата: a tall woman in white who walks the fields at noon — a sun halo, a wreath of wheat and poppies,
+    // long pale hair, a flowing dress that never touches the ground, a big sickle
+    w: 124,
+    h: 140,
+    draw: (c, f) => {
+      // the sun behind her head
+      const g = c.createRadialGradient(0, -44, 4, 0, -44, 40);
+      g.addColorStop(0, "rgba(255,236,150,0.95)");
+      g.addColorStop(0.5, "rgba(255,200,80,0.45)");
+      g.addColorStop(1, "rgba(255,180,60,0)");
+      c.fillStyle = g;
+      c.fillRect(-44, -88, 88, 88);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + f * 0.05;
+        line(c, [Math.cos(a) * 24, -44 + Math.sin(a) * 24, Math.cos(a) * 34, -44 + Math.sin(a) * 34], "rgba(255,214,90,0.8)", 2);
+      }
+      // the flowing white dress, a wavy hem above the ground
+      const w = f * 3;
+      poly(c, [-14, -14, 14, -14, 26, 30, 34 + w, 56, 18, 52, 6 - w, 58, -8, 52, -22 + w, 58, -34, 52, -24, 28], "#f6f2e6", OUT, 2);
+      poly(c, [-14, -14, -2, -14, -10, 50, -22 + w, 58, -34, 52, -24, 28], "rgba(180,170,150,0.28)");
+      // the red woven belt + embroidery on the hem
+      rr(c, -15, 2, 30, 6, 2, "#c4282b", OUT, 1.2);
+      for (let x = -26; x <= 26; x += 9) poly(c, [x - 3, 46, x, 42, x + 3, 46, x, 50], "#c4282b");
+      // long pale hair down her back
+      poly(c, [-14, -50, 14, -50, 18, -6, 10, 10, -10, 10, -18, -6], "#f2e2a8", OUT, 1.6);
+      // arms: the right one holds the sickle up
+      line(c, [-14, -10, -26, 14], "#f6f2e6", 7);
+      ell(c, -27, 16, 4.5, 4.5, "#f0d8c4", OUT, 1);
+      line(c, [14, -10, 30, -18], "#f6f2e6", 7);
+      ell(c, 31, -19, 4.5, 4.5, "#f0d8c4", OUT, 1);
+      line(c, [30, -12, 36, -40], "#7a5230", 3.5);
+      c.beginPath();
+      c.arc(22, -42, 15, -0.2, Math.PI * 0.95, true);
+      c.strokeStyle = "#2a2a2e";
+      c.lineWidth = 5.5;
+      c.stroke();
+      c.strokeStyle = "#d8dce2";
+      c.lineWidth = 3.5;
+      c.stroke();
+      c.strokeStyle = "rgba(255,255,255,0.9)";
+      c.lineWidth = 1;
+      c.stroke();
+      // a pale face with empty, burning eyes
+      ell(c, 0, -40, 11, 13, "#f4e2d2", OUT, 1.6);
+      ell(c, -4.5, -42, 2.4, 1.6, "#ffd34d");
+      ell(c, 4.5, -42, 2.4, 1.6, "#ffd34d");
+      line(c, [-3, -32, 3, -32], "#b07070", 1.2);
+      // the wreath: wheat ears and red poppies
+      for (let i = -5; i <= 5; i++) {
+        const x = i * 2.6;
+        poly(c, [x - 1.6, -50, x, -60 - Math.abs(i % 2) * 3, x + 1.6, -50], "#e8c25a", "#8a6a20", 0.6);
+      }
+      for (const x of [-10, 0, 10]) {
+        ell(c, x, -52, 3.4, 3, "#e0282e", OUT, 0.8);
+        ell(c, x, -52, 1, 1, "#1a1010");
+      }
+    },
+  },
+  goryanin: {
+    // 🌳 Горянинът: a forest giant of bark and moss — stump legs, mushrooms on the shoulders, a crown of leaves and
+    // branches, glowing yellow eyes deep in the wood, a whole log for a club
+    w: 136,
+    h: 146,
+    draw: (c, f) => {
+      // stump legs with roots
+      for (const [x, k] of [[-16, f], [16, -f]] as [number, number][]) {
+        rr(c, x - 10, 30 + k * 2, 20, 28, 5, "#4a3420", OUT, 1.8);
+        line(c, [x - 10, 56 + k * 2, x - 18, 62], "#3a2818", 3);
+        line(c, [x + 10, 56 + k * 2, x + 18, 62], "#3a2818", 3);
+      }
+      // the log club, held low
+      c.save();
+      c.translate(44, 18);
+      c.rotate(-0.5 + f * 0.05);
+      rr(c, -9, -52, 18, 70, 7, "#6a4a2a", OUT, 2);
+      for (let y = -46; y < 14; y += 10) line(c, [-7, y, 7, y + 3], "rgba(40,24,12,0.5)", 1.3);
+      ell(c, 0, -52, 9, 4, "#c8a070", OUT, 1.2);
+      ell(c, 0, -52, 5, 2, "#8a6a40");
+      ell(c, -6, -20, 5, 3, "#4a7a2e");
+      c.restore();
+      // the huge body of bark
+      ell(c, 0, 4, 40, 36, "#5a3e24", OUT, 2.4);
+      for (let i = -3; i <= 3; i++) {
+        c.beginPath();
+        c.moveTo(i * 10, -28);
+        c.bezierCurveTo(i * 12 + 4, -6, i * 9 - 4, 14, i * 11, 36);
+        c.strokeStyle = "rgba(30,18,8,0.55)";
+        c.lineWidth = 1.6;
+        c.stroke();
+      }
+      // moss patches
+      for (const [x, y, r] of [[-22, -14, 11], [18, 18, 13], [-10, 26, 8], [26, -10, 7]] as [number, number, number][]) {
+        ell(c, x, y, r, r * 0.7, "#4e7a2e", "rgba(20,40,10,0.6)", 1);
+        ell(c, x - r * 0.3, y - r * 0.2, r * 0.4, r * 0.25, "#6a9a3e");
+      }
+      // arms like branches
+      line(c, [-34, -12, -50, 18], "#5a3e24", 12);
+      line(c, [-50, 18, -58, 26], "#4a3420", 4);
+      line(c, [-50, 18, -46, 30], "#4a3420", 4);
+      line(c, [34, -10, 44, 16], "#5a3e24", 12);
+      // mushrooms on the shoulders
+      for (const [x, y] of [[-26, -30], [30, -28]] as [number, number][]) {
+        rr(c, x - 2, y - 2, 4, 8, 1, "#efe4cc", OUT, 0.8);
+        ell(c, x, y - 3, 8, 5, "#c4282b", OUT, 1.2);
+        for (const dx of [-4, 1, 4]) ell(c, x + dx, y - 4, 1.2, 1, "#f4efe4");
+      }
+      // the head: a stump with deep eyes and a crown of leaves and twigs
+      ell(c, 0, -40, 22, 18, "#4a3420", OUT, 2);
+      line(c, [-12, -58, -18, -76], "#4a3420", 3);
+      line(c, [8, -58, 14, -80], "#4a3420", 3);
+      line(c, [14, -72, 22, -78], "#4a3420", 2);
+      for (const [x, y, r] of [[-20, -62, 11], [0, -66, 13], [18, -60, 11], [-8, -74, 8], [12, -76, 8]] as [number, number, number][]) ell(c, x, y, r, r * 0.75, "#3e6a2a", OUT, 1.4);
+      ell(c, -4, -70, 6, 3, "#5a8a3a");
+      ell(c, -8, -40, 5, 3.5, "#1a1008");
+      ell(c, 8, -40, 5, 3.5, "#1a1008");
+      ell(c, -8, -40, 2.6, 2, "#ffe25a");
+      ell(c, 8, -40, 2.6, 2, "#ffe25a");
+      c.beginPath();
+      c.moveTo(-9, -29);
+      c.quadraticCurveTo(0, -24, 9, -29);
+      c.strokeStyle = "#1a1008";
+      c.lineWidth = 2.4;
+      c.stroke();
+    },
+  },
+  noshtnitsa: {
+    // 🌑 Нощницата: a shadow that sits on sleepers' chests — a tattered cloak fading into smoke, long thin arms with
+    // claws reaching out, a pale face with empty white eyes, black hair floating round it
+    w: 130,
+    h: 140,
+    draw: (c, f) => {
+      // smoky aura
+      const g = c.createRadialGradient(0, 0, 10, 0, 0, 62);
+      g.addColorStop(0, "rgba(60,20,90,0.45)");
+      g.addColorStop(1, "rgba(30,10,50,0)");
+      c.fillStyle = g;
+      c.fillRect(-64, -68, 128, 136);
+      // floating black hair behind
+      for (let i = -4; i <= 4; i++) {
+        c.beginPath();
+        c.moveTo(i * 3, -52);
+        c.bezierCurveTo(i * 9, -40 + f * 2, i * 12 - 4, -18, i * 14 + Math.sin(i + f) * 4, 4);
+        c.strokeStyle = "#0a0810";
+        c.lineWidth = 4;
+        c.stroke();
+      }
+      // the tattered cloak, ending in wisps instead of feet
+      const w = f * 3;
+      poly(c, [-16, -30, 16, -30, 30, 10, 26 + w, 40, 16, 34, 10 - w, 56, 0, 38, -10 + w, 58, -16, 34, -28 - w, 42, -30, 10], "#1c1226", OUT, 2);
+      poly(c, [-16, -30, -2, -30, -6, 40, -10 + w, 58, -16, 34, -28 - w, 42, -30, 10], "rgba(120,80,170,0.18)");
+      for (const [x, y] of [[18, 44], [-22, 48], [4, 60]] as [number, number][]) ell(c, x + w, y, 6, 3, "rgba(60,30,90,0.45)");
+      // long thin arms reaching forward, claws
+      for (const s of [-1, 1]) {
+        const reach = 6 + f * 3;
+        line(c, [s * 14, -22, s * (34 + reach), -6, s * (44 + reach), -16], "#2a1c36", 4.5);
+        for (let k = -1; k <= 1; k++) line(c, [s * (44 + reach), -16, s * (54 + reach), -20 + k * 5], "#e8e0f0", 1.6);
+      }
+      // the pale face
+      ell(c, 0, -40, 11, 14, "#d8d0e0", OUT, 1.6);
+      ell(c, -4.5, -42, 3, 4, "#0a0810");
+      ell(c, 4.5, -42, 3, 4, "#0a0810");
+      ell(c, -4.5, -42, 1.4, 1.6, "#f4f4ff");
+      ell(c, 4.5, -42, 1.4, 1.6, "#f4f4ff");
+      ell(c, 0, -31, 3.2, 2.6, "#0a0810");
+      // hair over the forehead
+      poly(c, [-12, -46, -8, -56, 0, -58, 8, -56, 12, -46, 4, -50, 0, -46, -4, -50], "#0a0810");
+    },
+  },
+  pesoglavets: {
+    // 🐕 Песоглавецът: a one-eyed giant with a dog's head — pointed ears, a long snout with fangs, ONE big red eye in
+    // the forehead, a hairy chest, a fur loincloth, a bone club
+    w: 132,
+    h: 140,
+    draw: (c, f) => {
+      // legs with fur
+      for (const [x, k] of [[-14, f], [14, -f]] as [number, number][]) {
+        rr(c, x - 9, 26 + k * 2, 18, 30, 6, "#7a5a40", OUT, 1.8);
+        ell(c, x, 56 + k * 2, 11, 5, "#3a2418", OUT, 1.4);
+      }
+      // the fur loincloth
+      poly(c, [-26, 14, 26, 14, 22, 36, 10, 30, 0, 38, -10, 30, -22, 36], "#6a4a2a", OUT, 1.8);
+      for (let x = -20; x <= 20; x += 6) line(c, [x, 18, x + 2, 32], "rgba(30,18,8,0.5)", 1);
+      // the big muscular body
+      ell(c, 0, -6, 34, 26, "#a07a5a", OUT, 2.2);
+      ell(c, -12, -12, 10, 8, "rgba(255,230,200,0.18)");
+      ell(c, 12, -12, 10, 8, "rgba(255,230,200,0.18)");
+      for (let i = 0; i < 9; i++) line(c, [-10 + i * 2.5, -16, -9 + i * 2.5, -8], "rgba(70,40,20,0.6)", 1);
+      // arms; the bone club in the right one
+      ell(c, -36, -2, 10, 18, "#a07a5a", OUT, 1.8);
+      ell(c, 36, -2, 10, 18, "#a07a5a", OUT, 1.8);
+      ell(c, -38, 16, 7, 6, "#7a5a40", OUT, 1.2);
+      ell(c, 38, 16, 7, 6, "#7a5a40", OUT, 1.2);
+      line(c, [40, 18, 54, -36 + f * 2], "#efe4cc", 6);
+      ell(c, 55, -40 + f * 2, 7, 6, "#efe4cc", OUT, 1.4);
+      ell(c, 39, 20, 5, 4, "#efe4cc", OUT, 1.2);
+      // the dog's head: ears, a long snout, fangs
+      poly(c, [-18, -44, -24, -72, -8, -52], "#7a5a40", OUT, 1.6);
+      poly(c, [18, -44, 24, -72, 8, -52], "#7a5a40", OUT, 1.6);
+      poly(c, [-20, -48, -20, -70, -12, -52], "#c88a7a");
+      ell(c, 0, -44, 20, 17, "#8a6a4a", OUT, 2);
+      poly(c, [-10, -38, 10, -38, 8, -20, 0, -16, -8, -20], "#8a6a4a", OUT, 1.6);
+      ell(c, 0, -21, 5, 3.5, "#1a1010");
+      line(c, [-6, -22, 6, -22], "#1a1010", 1);
+      poly(c, [-5, -20, -3.5, -13, -2, -20], "#f4f0e4", OUT, 0.6);
+      poly(c, [2, -20, 3.5, -13, 5, -20], "#f4f0e4", OUT, 0.6);
+      // ONE big eye in the forehead, glowing red
+      const eg = c.createRadialGradient(0, -48, 1, 0, -48, 14);
+      eg.addColorStop(0, "rgba(255,80,40,0.8)");
+      eg.addColorStop(1, "rgba(255,40,20,0)");
+      c.fillStyle = eg;
+      c.fillRect(-14, -62, 28, 28);
+      ell(c, 0, -48, 7.5, 6, "#f4ece0", OUT, 1.4);
+      ell(c, 0, -48, 4, 4, "#e0281e");
+      ell(c, 0, -48, 1.6, 3, "#1a0808");
+      line(c, [-9, -56, 9, -56], "#3a2418", 2.4);
+    },
+  },
   kralimarko: {
     // 🥨 Крали Марко: fur hat, white shirt + vest, a red sash, wide trousers, a mace and a HUGE mustache
     w: 124,

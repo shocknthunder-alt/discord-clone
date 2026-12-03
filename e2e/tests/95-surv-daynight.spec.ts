@@ -45,3 +45,34 @@ test("🌗 ден и нощ: часовник, мрак, петел, нощни 
   expectNoCrashes(a.page);
   await closeAll(a.context);
 });
+
+/** ☀️🌳🌑🐕 pictures of the four new bosses (2D). SURV_DN=1 npm test -- tests/95 -g снимки */
+test("снимки на новите босове", async ({ browser }) => {
+  test.skip(!process.env.SURV_DN, "pictures only");
+  test.setTimeout(120_000);
+  const u = await register("dnb");
+  const server = await serverWith(u);
+  await api(u.token, "POST", `/servers/${server.id}/text-channels`, { name: "шмиркленд", type: "survivors" });
+  const a = await openAs(browser, u);
+  await a.page.setViewportSize({ width: 1400, height: 860 });
+  await a.page.addInitScript(() => {
+    localStorage.setItem("survGfx2", "2d");
+    localStorage.setItem("survHintSettings", "1");
+    localStorage.setItem("survSeason2b", "1");
+  });
+  await openServer(a.page, server.name);
+  await openTextChannel(a.page, "шмиркленд");
+  await a.page.getByRole("button", { name: /Играй сам/ }).click();
+  await expect(a.page.locator(".sv-canvas")).toBeVisible();
+  const W = <T,>(fn: string) => a.page.evaluate(`(${fn})(window.__survWorld())`) as Promise<T>;
+  await W(`(w) => { w.players[0].invulnT = 99999; w.breakT = 999; }`);
+  const ids = ["poludnitsa", "goryanin", "noshtnitsa", "pesoglavets"];
+  await W(`(w) => { const p = w.players[0]; ${JSON.stringify(ids)}.forEach((id, i) => { const e = w.spawn(id, p.x - 330 + i * 220, p.y - 60, { boss: true, hp: 1e7 }); e.speed = 0; }); }`);
+  await a.page.waitForTimeout(1200);
+  await a.page.locator(".sv-canvas").screenshot({ path: "explore/surv-newbosses.png" });
+  await W(`(w) => { for (const e of w.enemies) if (e.boss) e.speed = 60; w.breakT = 0; w.waveT = 0; }`);
+  await a.page.waitForTimeout(4000);
+  await a.page.locator(".sv-canvas").screenshot({ path: "explore/surv-newbosses-fight.png" });
+  expectNoCrashes(a.page);
+  await closeAll(a.context);
+});

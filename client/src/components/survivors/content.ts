@@ -476,7 +476,11 @@ export type EnemyId =
   | "ledenvelikan"
   | "ognenzmey"
   | "peshtenkral"
-  | "morskicar";
+  | "morskicar"
+  | "poludnitsa"
+  | "goryanin"
+  | "noshtnitsa"
+  | "pesoglavets";
 
 export interface EnemyDef {
   id: EnemyId;
@@ -545,6 +549,11 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   ognenzmey: { id: "ognenzmey", name: "Огненият змей", hp: 18500, speed: 56, dmg: 35, r: 58, xp: 320, from: 999, boss: true, ranged: true },
   peshtenkral: { id: "peshtenkral", name: "Пещерният трол", hp: 23500, speed: 48, dmg: 38, r: 58, xp: 380, from: 999, boss: true, ranged: true },
   morskicar: { id: "morskicar", name: "Морската хала", hp: 29000, speed: 56, dmg: 38, r: 58, xp: 420, from: 999, boss: true, ranged: true },
+  // ☀️🌳🌑🐕 (2026-12-03) two day bosses + two night bosses, appended LAST (network indexes)
+  poludnitsa: { id: "poludnitsa", name: "Полудницата", hp: 3600, speed: 78, dmg: 24, r: 34, xp: 130, from: 999, boss: true, ranged: true },
+  goryanin: { id: "goryanin", name: "Горянинът", hp: 6000, speed: 50, dmg: 30, r: 48, xp: 180, from: 999, boss: true, ranged: true },
+  noshtnitsa: { id: "noshtnitsa", name: "Нощницата", hp: 3400, speed: 84, dmg: 22, r: 32, xp: 130, from: 999, boss: true, ranged: true },
+  pesoglavets: { id: "pesoglavets", name: "Песоглавецът", hp: 6200, speed: 62, dmg: 32, r: 46, xp: 180, from: 999, boss: true },
 };
 
 export const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
@@ -567,12 +576,16 @@ export const BOSS_TIME: Partial<Record<EnemyId, "day" | "night">> = {
   bearking: "day",
   kralimarko: "day",
   babakriva: "day",
+  poludnitsa: "day",
+  goryanin: "day",
+  noshtnitsa: "night",
+  pesoglavets: "night",
 };
 /** the creatures that join the waves at night */
 export const NIGHT_MOBS: EnemyId[] = ["bat", "ghost", "vampire", "werewolf", "skeleton"];
 /** the easier ones come first (shuffled among themselves), then the rest — no boss twice until all were seen */
-export const BOSS_EASY: EnemyId[] = ["karak", "mora", "lamia", "kukerchief", "kralimarko", "babakriva"];
-export const BOSS_HARD: EnemyId[] = ["wolfking", "chuma", "zmey", "hala", "vampking", "ispolin", "samqueen", "swampking", "ghostking", "bearking", "mimic", "torbalan"];
+export const BOSS_EASY: EnemyId[] = ["karak", "mora", "lamia", "kukerchief", "kralimarko", "babakriva", "poludnitsa", "noshtnitsa"];
+export const BOSS_HARD: EnemyId[] = ["wolfking", "chuma", "zmey", "hala", "vampking", "ispolin", "samqueen", "swampking", "ghostking", "bearking", "mimic", "torbalan", "goryanin", "pesoglavets"];
 export const BOSS_ORDER: EnemyId[] = [...BOSS_EASY, ...BOSS_HARD];
 
 /** 💀 spells the bosses cast on top of their own attacks */
@@ -668,6 +681,10 @@ export const BOSS_ULT: Partial<Record<EnemyId, { k: BossUltKind; name: string }>
   ognenzmey: { k: "bullethell", name: "🔥 Огнен дъжд" },
   peshtenkral: { k: "dark", name: "🕯️ Мракът на пещерата" },
   morskicar: { k: "safe", name: "🌊 Приливът" },
+  poludnitsa: { k: "sweep", name: "☀️ Слънцето в зенита" },
+  goryanin: { k: "stampede", name: "🌳 Гората тръгва" },
+  noshtnitsa: { k: "dark", name: "🌑 Безлунна нощ" },
+  pesoglavets: { k: "bullethell", name: "🐺 Големият лов" },
   mimic: { k: "decoy", name: "📦 Кой е истинският?" },
   velikan: { k: "rockfall", name: "⛰️ Свлачище" },
   gorskicar: { k: "stampede", name: "🦌 Горският бяг" },
@@ -700,6 +717,10 @@ export const BOSS_SUMMON: Partial<Record<EnemyId, EnemyId>> = {
   ognenzmey: "firespirit",
   peshtenkral: "spider",
   morskicar: "blatnik",
+  poludnitsa: "raven",
+  goryanin: "bear",
+  noshtnitsa: "ghost",
+  pesoglavets: "wolf",
 };
 export const BOSS_CLONE: Partial<Record<EnemyId, EnemyId>> = {
   mora: "witch",
@@ -927,6 +948,10 @@ export const BOSS_SPELLS: Partial<Record<EnemyId, [BossMove, string][]>> = {
   ledenvelikan: [["firering", "❄️ Леден обръч"], ["meteors", "🧊 Ледени късове"], ["wall", "🌨️ Виелица"], ["root", "🧊 Замръзване"], ["quake", "🧊 Ледена лавина"]],
   ognenzmey: [["firering", "🔥 Огнен обръч"], ["meteors", "☄️ Горящи камъни"], ["dash3", "🐉 Огнен устрем"], ["summon", "🔥 Децата на огъня"], ["barrage", "🔥 Огнени кълба"]],
   peshtenkral: [["quake", "🪨 Срутване"], ["meteors", "🦇 Сталактити"], ["pull", "🌀 Подземен вихър"], ["root", "🕸️ Паяжини"], ["leap", "🪨 Скок от скалата"]],
+  poludnitsa: [["firering", "☀️ Пладнешки обръч"], ["dash3", "🌾 Сърпът жъне"], ["root", "🥵 Мараня"], ["spiral", "🌾 Вихър от класове"], ["meteors", "☀️ Слънчеви лъчи"]],
+  goryanin: [["wall", "🌲 Стена от тръни"], ["root", "🌿 Корени"], ["barrage", "🪵 Дънери"], ["summon", "🐗 Горските твари"], ["quake", "🌳 Тропотът на гората"]],
+  noshtnitsa: [["blink", "🌑 Зад гърба ти"], ["drain", "🩸 Изсмукване"], ["clones", "👤 Сенки"], ["pull", "🌑 Задушаване"], ["nova", "🌑 Мрачен взрив"]],
+  pesoglavets: [["summon", "🐺 Глутницата"], ["leap", "🐕 Скокът"], ["dash3", "🐕 Гонитба"], ["barrage", "🦴 Кости"], ["quake", "👁️ Окото гори"]],
   morskicar: [["spiral", "🌀 Водовъртеж"], ["wall", "🌊 Вълна"], ["pull", "🌊 Отлив"], ["blink", "💨 Морски вятър"], ["trail", "🫧 Морска пяна"]],
 };
 
@@ -1221,7 +1246,11 @@ export type RelicId =
   | "bearking"
   | "kralimarko"
   | "babakriva"
-  | "torbalan";
+  | "torbalan"
+  | "poludnitsa"
+  | "goryanin"
+  | "noshtnitsa"
+  | "pesoglavets";
 export const RELICS: Record<RelicId, { name: string; icon: string; desc: string }> = {
   karak: { name: "Рогът на Караконджула", icon: "🔥", desc: "претъркулването завършва с огнен взрив" },
   mora: { name: "Огледалото на Мора", icon: "🪞", desc: "1 от 5 удара по теб се отразява (не те наранява)" },
@@ -1240,6 +1269,11 @@ export const RELICS: Record<RelicId, { name: string; icon: string; desc: string 
   kralimarko: { name: "Мустакът на Крали Марко", icon: "🥨", desc: "+15% сила, +15% живот, +1 броня" },
   babakriva: { name: "Метлата на Баба Кукуруз", icon: "🧹", desc: "+15% бързина, претъркулването се зарежда 30% по-бързо" },
   torbalan: { name: "Чувалът на Торбалана", icon: "🎒", desc: "+50% обхват за вдигане, +15% живот, +10% злато" },
+  // (2026-12-03) appended LAST (network indexes)
+  poludnitsa: { name: "Сърпът на Полудницата", icon: "🌾", desc: "+15% сила, ⚡ оръжията стрелят 8% по-често" },
+  goryanin: { name: "Мъхът на Горянина", icon: "🌿", desc: "+25% живот, +1 живот в секунда" },
+  noshtnitsa: { name: "Воалът на Нощницата", icon: "🌑", desc: "+20% късмет, +10% шанс за критичен удар" },
+  pesoglavets: { name: "Окото на Песоглавеца", icon: "👁️", desc: "+12% сила, +30% обхват за вдигане, +5% бързина" },
 };
 export const RELIC_IDS = Object.keys(RELICS) as RelicId[];
 export const isRelic = (id: string): id is RelicId => id in RELICS;

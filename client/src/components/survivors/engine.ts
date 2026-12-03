@@ -1116,6 +1116,10 @@ export class World {
     if (rl("ghostking")) s.amount += 1;
     if (rl("bearking")) (s.maxHp *= 1.4), (s.armor += 2);
     if (rl("babakriva")) s.speed += 0.15;
+    if (rl("poludnitsa")) (s.might += 0.15), (s.cooldown += 0.08);
+    if (rl("goryanin")) (s.maxHp *= 1.25), (s.regen += 1);
+    if (rl("noshtnitsa")) (s.luck += 0.2), (s.crit += 0.1);
+    if (rl("pesoglavets")) (s.might += 0.12), (s.magnet += 0.3), (s.speed += 0.05);
     if (rl("torbalan")) (s.magnet += 0.5), (s.maxHp *= 1.15), (s.greed += 0.1);
     // 🛒 Дядо Добри's wares
     if ((p.wineW ?? 0) > this.wave) s.might += 0.4;
@@ -4355,6 +4359,77 @@ export class World {
         }
         return;
       }
+      case "poludnitsa":
+        // ☀️ Полудницата: glides after you, swings her sickle in an arc of blades, rings of sun fire
+        walk(1);
+        if (e.ai2 <= 0) {
+          e.ai2 = e.rage ? 2.2 : 3.2;
+          fan(e.rage ? 9 : 7, 0.16, 280, PK.ebolt, 13);
+          if (Math.random() < 0.3) this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - e.r - 20), pickOne(["🌾 Кой жъне по пладне?!", "☀️ Пече, а?", "🌾 Ще те ожъна!"]), "#ffe27a"]);
+        }
+        if (e.ai <= 0) {
+          e.ai = 4.5;
+          ring(12, 200, PK.eball, 12, this.t);
+        }
+        if (e.rage && charge(5, 620)) return;
+        return;
+      case "goryanin":
+        // 🌳 Горянинът: slow; rolls logs at you (a fan of big rocks), stamps, sends boars and bears
+        walk(0.75);
+        if (e.ai2 <= 0) {
+          e.ai2 = e.rage ? 3 : 4.2;
+          fan(e.rage ? 5 : 3, 0.24, 200, PK.rock, 18);
+          this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - e.r - 20), "🪵 Дървооо!", "#9ad07a"]);
+        }
+        if (e.ai <= 0) {
+          e.ai = 6;
+          this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y + 20), 200, 5]);
+          for (const pl of this.alive) if (dist2(pl.x, pl.y, e.x, e.y) < 200 * 200) this.hurtPlayer(pl, e.dmg * 0.8, `${this.nameOf(e)} — тропот`);
+          if (Math.random() < 0.5) for (let i = 0; i < 2; i++) this.spawn("bear", e.x + rand(-100, 100), e.y + rand(-100, 100));
+        }
+        return;
+      case "noshtnitsa":
+        // 🌑 Нощницата: fast, throws shadow bolts, every few seconds vanishes and comes out right next to you
+        walk(1.05);
+        if (e.ai2 <= 0) {
+          e.ai2 = e.rage ? 1.8 : 2.6;
+          fan(5, 0.18, 250, PK.batshot, 11);
+        }
+        if (e.ai <= 0) {
+          e.ai = e.rage ? 4 : 5.5;
+          // telegraphed: a dark circle where she will be, 0.8 s
+          const a = Math.random() * Math.PI * 2;
+          const x = tgt.x + Math.cos(a) * 150;
+          const y = tgt.y + Math.sin(a) * 150;
+          this.marks.push({ kind: MK.nova, x, y, r: 110, p: 0, t: 0.8, a: 0.8 });
+          e.tx = x;
+          e.ty = y;
+          e.vy = 0.8;
+        }
+        if (e.vy > 0) {
+          e.vy -= dt;
+          if (e.vy <= 0) {
+            e.x = e.tx;
+            e.y = e.ty;
+            this.fx.push([FX.boom, Math.round(e.x), Math.round(e.y), 110, 7]);
+            for (const pl of this.alive) if (dist2(pl.x, pl.y, e.x, e.y) < 110 * 110) this.hurtPlayer(pl, e.dmg, `${this.nameOf(e)} — изскача от мрака`);
+          }
+        }
+        return;
+      case "pesoglavets":
+        // 🐕 Песоглавецът: howls for wolves, charges, throws bones
+        if (e.ai2 <= 0) {
+          e.ai2 = e.rage ? 6 : 8;
+          this.fx.push([FX.text, Math.round(e.x), Math.round(e.y - e.r - 20), "🐕 АУУУУУ!", "#ff8a6a"]);
+          for (let i = 0; i < 3 + this.pf; i++) this.spawn("wolf", e.x + rand(-120, 120), e.y + rand(-120, 120));
+        }
+        if (e.ai <= 0) {
+          e.ai = 3.4;
+          fan(e.rage ? 5 : 3, 0.2, 260, PK.rock, 14);
+        }
+        if (charge(e.rage ? 3.5 : 4.5, 600)) return;
+        walk();
+        return;
       case "kralimarko":
         // 🥨 Крали Марко: throws his mace (боздуган) at you, every now and then a hero's charge
         if (e.ai2 <= 0) {
