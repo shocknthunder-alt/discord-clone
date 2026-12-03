@@ -137,9 +137,30 @@ export default function AppShell() {
   useEffect(() => {
     if (!token) return;
     const socket = connectSocket(getAuthToken() ?? token);
-    // The login expired while the app was closed/asleep: back to the login page.
+    // The socket was refused. Only a login the server really rejects sends you to the login page — checked
+    // with a normal request first (its 401 logs out by itself, see api/http.ts). Older servers answered
+    // "Invalid or expired token" for a database hiccup too, which logged people out again and again.
+    // A refused socket does not retry by itself, so try again a bit later.
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     socket.on("connect_error", (err: Error) => {
-      if (err.message === "Invalid or expired token" || err.message === "User not found") useAuthStore.getState().logout();
+      if (socket.active) return; // a network error: socket.io retries on its own
+      const authProblem = err.message === "Invalid or expired token" || err.message === "User not found";
+      const retry = () => {
+        if (retryTimer) clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => {
+          const fresh = getAuthToken();
+          if (!fresh) return;
+          socket.auth = { token: fresh };
+          socket.connect();
+        }, 3000 + Math.random() * 2000);
+      };
+      if (!authProblem) return retry();
+      fetchMe()
+        .then(() => retry()) // the login is fine: the server just had a moment
+        .catch((e: { response?: { status?: number } }) => {
+          if (e?.response?.status === 404) useAuthStore.getState().logout(); // the account is gone
+          else if (useAuthStore.getState().token) retry(); // 401 already logged out; other errors: try again
+        });
     });
 
     registerRemoteControl(socket);
