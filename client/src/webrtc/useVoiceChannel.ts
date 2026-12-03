@@ -31,7 +31,7 @@ import {
 } from "./devicePrefs";
 import { startMicProcessing, type MicProcessingHandle } from "./micProcessing";
 import { SfuMediaManager } from "./SfuMediaManager";
-import { playSelfJoinSound, playVoiceJoinSound } from "../utils/voiceSounds";
+import { playSelfJoinSound, playStreamStartSound, playVoiceJoinSound, playVoiceLeaveSound } from "../utils/voiceSounds";
 import { unlockMusicAudio } from "../music/musicPlayerEngine";
 import { SELF_STREAM_KEY, useWatchStore } from "../store/watchStore";
 
@@ -66,6 +66,8 @@ let lastScreenShareLabel: string | null = null;
 /** Who just dropped out of the roster (userId → when, and what we were showing of them). */
 const recentlyLeft = new Map<string, { at: number; watching: boolean; bigCam: boolean }>();
 let reconnectHandler: (() => void) | null = null;
+/** Who is streaming (by userId), so a re-sent "started" (their connection blipped) doesn't ding again. */
+const streamingUsers = new Set<string>();
 
 /** The server's roster replaces ours (after a reconnect): drop who's gone, add/refresh the rest. */
 function applyPeerSnapshot(peers: VoicePeerInfo[]) {
@@ -75,6 +77,7 @@ function applyPeerSnapshot(peers: VoicePeerInfo[]) {
     if (!ids.has(socketId)) store.removePeer(socketId);
   }
   for (const peer of peers) {
+    if (peer.isScreenSharing && peer.userId) streamingUsers.add(peer.userId);
     store.upsertPeer({
       socketId: peer.socketId,
       userId: peer.userId,
@@ -503,7 +506,9 @@ export function useVoiceChannel() {
     const rosterReady = new Promise<void>((resolve) => {
       socket.once(SocketEvents.VoicePeers, ({ peers }: { peers: VoicePeerInfo[] }) => {
         rosterLoaded = true;
+        streamingUsers.clear();
         for (const peer of peers) {
+          if (peer.isScreenSharing && peer.userId) streamingUsers.add(peer.userId); // already live: no ding
           useVoiceStore.getState().upsertPeer({
             socketId: peer.socketId,
             userId: peer.userId,
@@ -596,6 +601,21 @@ export function useVoiceChannel() {
       }
       closePopout(socketId);
       useVoiceStore.getState().removePeer(socketId);
+      // A connection blip shows up as left + joined again: only ding if they're really gone.
+      const leftUserId = peer?.userId;
+      if (leftUserId) {
+        const back = () => {
+          const st = useVoiceStore.getState();
+          return st.activeVoiceChannelId !== voiceChannelId || Array.from(st.peers.values()).some((p) => p.userId === leftUserId);
+        };
+        setTimeout(() => {
+          if (!back()) playVoiceLeaveSound();
+        }, 1200);
+        // Back within the reconnect window with the same share = not a new stream (no ding).
+        setTimeout(() => {
+          if (!back()) streamingUsers.delete(leftUserId);
+        }, 90_000);
+      }
     });
 
     socket.on(SocketEvents.VoicePing, ({ socketId, rttMs }: { socketId: string; rttMs: number | null }) => {
@@ -629,8 +649,13 @@ export function useVoiceChannel() {
         // Only for people already in the roster: the server sends this to the whole room, the streamer
         // included — upserting our OWN socket id made a nameless "?" person with LIVE (seen in the
         // streamer's in-game overlay, so in the stream). The roster carries isScreenSharing anyway.
-        if (!useVoiceStore.getState().peers.has(socketId)) return;
+        const sharer = useVoiceStore.getState().peers.get(socketId);
+        if (!sharer) return;
         useVoiceStore.getState().upsertPeer({ socketId, screenShareLabel: label, isScreenSharing: true });
+        if (sharer.userId && !streamingUsers.has(sharer.userId)) {
+          streamingUsers.add(sharer.userId);
+          playStreamStartSound();
+        }
       },
     );
 
@@ -643,7 +668,13 @@ export function useVoiceChannel() {
 
     socket.on(SocketEvents.ScreenShareStopped, ({ socketId }: { socketId: string }) => {
       useVoiceStore.getState().setRemoteStreamStats(socketId, null);
-      if (!useVoiceStore.getState().peers.has(socketId)) return; // our own share (see ScreenShareStarted)
+      const stopped = useVoiceStore.getState().peers.get(socketId);
+      if (!stopped) return; // our own share (see ScreenShareStarted)
+      if (stopped.userId) streamingUsers.delete(stopped.userId);
+      // Forget the watch now — the voice panel used to do it, but only while it was on screen: a share
+      // that ended while you were in a text channel stayed "watched", and its next share then had no
+      // Watch button in the middle (only the LIVE badge in the channel list worked).
+      if (useWatchStore.getState().watching.has(socketId)) stopWatchingStream(socketId);
       useVoiceStore.getState().upsertPeer({
         socketId,
         screenStream: null,
@@ -809,6 +840,7 @@ export function useVoiceChannel() {
     if (socket && reconnectHandler) socket.off("connect", reconnectHandler);
     reconnectHandler = null;
     lastScreenShareLabel = null;
+    streamingUsers.clear();
 
     // Every teardown step is isolated: one failing must never leave the user stuck in the call.
     const safely = (step: () => void) => {

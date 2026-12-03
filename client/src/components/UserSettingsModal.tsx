@@ -1,3 +1,4 @@
+import { previewSound } from "../utils/voiceSounds";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import HotkeySettings from "../hotkeys/HotkeySettings";
 import { describeCode, mouseCode } from "../hotkeys/hotkeys";
@@ -253,6 +254,8 @@ interface Draft {
   desktopNotifications: boolean;
   unreadMarkers: boolean;
   joinSound: boolean;
+  leaveSound: boolean;
+  streamSound: boolean;
   themeId: string;
   reduceMotion: boolean;
   soundboardEnabled: boolean;
@@ -311,6 +314,8 @@ function readCurrent(): Draft {
     desktopNotifications: p.desktopNotifications,
     unreadMarkers: p.unreadMarkers,
     joinSound: p.joinSound,
+    leaveSound: p.leaveSound,
+    streamSound: p.streamSound,
     themeId: getStoredThemeId(),
     reduceMotion: p.reduceMotion,
     soundboardEnabled: p.soundboardEnabled,
@@ -505,6 +510,8 @@ export default function UserSettingsModal({ onClose }: Props) {
         desktopNotifications: d.desktopNotifications,
         unreadMarkers: d.unreadMarkers,
         joinSound: d.joinSound,
+        leaveSound: d.leaveSound,
+        streamSound: d.streamSound,
         reduceMotion: d.reduceMotion,
         soundboardEnabled: d.soundboardEnabled,
         soundboardVolume: d.soundboardVolume,
@@ -1095,6 +1102,24 @@ export default function UserSettingsModal({ onClose }: Props) {
                   hint={t("Кратък звук, когато някой влезе при теб.", "A short sound when someone joins you.")}
                   checked={draft.joinSound}
                   onChange={(on) => edit({ joinSound: on })}
+                />
+                <Toggle
+                  label={t("Звук при излизане от гласов канал", "Voice channel leave sound")}
+                  hint={t("Кратък звук, когато някой излезе от твоя канал.", "A short sound when someone leaves your channel.")}
+                  checked={draft.leaveSound}
+                  onChange={(on) => {
+                    edit({ leaveSound: on });
+                    if (on) previewSound("leave");
+                  }}
+                />
+                <Toggle
+                  label={t("Звук при пуснат стрийм", "Sound when a stream starts")}
+                  hint={t("Когато някой в твоя канал пусне стрийм.", "When someone in your channel starts streaming.")}
+                  checked={draft.streamSound}
+                  onChange={(on) => {
+                    edit({ streamSound: on });
+                    if (on) previewSound("stream");
+                  }}
                 />
                 <Toggle
                   label={t("Звук, когато ти влезеш в гласов канал", "Sound when you join a voice channel")}

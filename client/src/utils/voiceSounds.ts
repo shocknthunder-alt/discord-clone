@@ -19,6 +19,23 @@ export function playVoiceJoinSound() {
   play("/sounds/voice-join.mp3");
 }
 
+/** Someone else left my voice channel. */
+export function playVoiceLeaveSound() {
+  if (!getAppPrefs().leaveSound) return;
+  play("/sounds/voice-leave.mp3", 0.15);
+}
+
+/** Someone in my voice channel started a stream. */
+export function playStreamStartSound() {
+  if (!getAppPrefs().streamSound) return;
+  play("/sounds/stream-start.mp3", 0.15);
+}
+
+/** Settings preview, regardless of the toggle's saved state. */
+export function previewSound(which: "leave" | "stream") {
+  play(which === "leave" ? "/sounds/voice-leave.mp3" : "/sounds/stream-start.mp3", 0.15);
+}
+
 /** I joined a voice channel ("Trr"). */
 export function playSelfJoinSound() {
   if (!getAppPrefs().selfJoinSound) return;

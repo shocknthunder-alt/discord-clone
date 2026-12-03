@@ -133,7 +133,7 @@ function PeerTile({
           <div className="screen-share-label">
             <LiveIcon size={12} /> {tr("Стриймва", "Sharing")} {shareLabel(peer.screenShareLabel)}
           </div>
-          {!watchingThis && (
+          {(!watchingThis || !peer.screenStream) && (
             <button
               className="screen-share-badge"
               onPointerDown={(e) => e.stopPropagation()}

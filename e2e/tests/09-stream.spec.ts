@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { closeAll, expectNoCrashes, openAs, openServer, register, screenshotsOnFailure, serverWith } from "./helpers";
+import { closeAll, expectNoCrashes, openAs, openServer, openTextChannel, register, screenshotsOnFailure, serverWith } from "./helpers";
 
 screenshotsOnFailure();
 
@@ -68,6 +68,50 @@ async function goLive(page: Page) {
 
 test.describe("📺 Стрийм на екрана", () => {
   test.setTimeout(120_000);
+
+  test("звук при пуснат стрийм; спрял и пуснат пак, докато зрителят е в текстов канал → в средата пак има „Гледай стрийма“; звук при излизане", async ({ browser }) => {
+    const { a, b } = await live(browser);
+    // Every sound the page plays (new Audio(url).play()).
+    await b.page.evaluate(() => {
+      const played: string[] = [];
+      (window as unknown as { __played: string[] }).__played = played;
+      const orig = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        if (this.src) played.push(this.src);
+        return orig.call(this);
+      };
+    });
+    const played = () => b.page.evaluate(() => (window as unknown as { __played: string[] }).__played.join(" "));
+    const count = async (name: string) => (await played()).split(name).length - 1;
+
+    await goLive(a.page);
+    await expect.poll(() => count("stream-start.mp3"), { message: "звук за пуснат стрийм" }).toBe(1);
+
+    // Bob watches, then goes to a text channel; Ana stops and starts again meanwhile.
+    await b.page.locator(".participant-watch").click();
+    await expect(b.page.locator("video.screen-share-video")).toBeVisible({ timeout: 20_000 });
+    await openTextChannel(b.page, "general");
+    await a.page.getByTitle("Спри стрийма").click();
+    await expect(b.page.locator(".participant-watch")).toHaveCount(0, { timeout: 15_000 });
+    await b.page.waitForTimeout(5000); // longer than the media manager's 4 s "still watching" grace
+    await goLive(a.page);
+    await expect(b.page.locator(".participant-watch")).toHaveText(/Гледай/, { timeout: 15_000 });
+    await expect.poll(() => count("stream-start.mp3"), { message: "звук и за втория стрийм" }).toBe(2);
+
+    // Back to the voice channel: the big Watch button is there and works.
+    await b.page.locator(".channel-item", { has: b.page.locator(".channel-item-name", { hasText: /(^|\s)General$/ }) }).click();
+    const big = b.page.locator(".screen-share-badge");
+    await expect(big).toBeVisible({ timeout: 10_000 });
+    await big.click();
+    await expect.poll(() => videoRate(b.page), { timeout: 25_000 }).toBeGreaterThan(20_000);
+
+    // Ana leaves the channel → Bob hears the leave sound.
+    await a.page.getByTitle("Излез от канала").click();
+    await expect.poll(() => count("voice-leave.mp3"), { timeout: 10_000, message: "звук при излизане" }).toBe(1);
+    expectNoCrashes(a.page);
+    expectNoCrashes(b.page);
+    await closeAll(a.context, b.context);
+  });
 
   test("не се тегли, докато не цъкнеш „Гледай“; гледане; спри да гледаш; стриймърът спира", async ({ browser }) => {
     const { a, b } = await live(browser, "anastasiaLong"); // дълго име — не бива да избута LIVE извън списъка

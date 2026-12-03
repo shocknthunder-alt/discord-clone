@@ -15,6 +15,10 @@ export interface AppPrefs {
   desktopNotifications: boolean;
   /** Sound when someone joins your voice channel. */
   joinSound: boolean;
+  /** Sound when someone leaves your voice channel. */
+  leaveSound: boolean;
+  /** Sound when someone in your voice channel starts a stream. */
+  streamSound: boolean;
   /** Turn off animations and the live fire effect. */
   reduceMotion: boolean;
   /** Mark text channels that have messages you haven't seen. */
@@ -59,6 +63,8 @@ const DEFAULTS: AppPrefs = {
   showSeconds: false,
   desktopNotifications: false,
   joinSound: true,
+  leaveSound: true,
+  streamSound: true,
   reduceMotion: false,
   unreadMarkers: true,
   soundboardEnabled: true,
