@@ -17,6 +17,15 @@ const FLAP_VY = -440;
 const MAX_FALL = 640;
 const CEILING = 16;
 
+/** 🛡️ (2026-12-04) every this many fireflies in one flight = a shield that takes one hit (one at a time) */
+export const SHIELD_EVERY = 20;
+/** ✨ the golden firefly: worth this many, and slows the world for GOLD_SLOW_S seconds */
+export const GOLD_VALUE = 10;
+export const GOLD_SLOW_S = 5;
+const GOLD_SLOW_K = 0.6;
+/** after the shield pops you fly through things for a moment */
+const SAFE_S = 1.1;
+
 /** Where we are: 0 село, 1 Мъртвата гора, 2 Пирин, 3 Звездното небе (then they take turns). */
 export function biomeOf(score: number): number {
   if (score < 15) return 0;
@@ -49,12 +58,16 @@ export interface Firefly {
   phase: number;
   taken: boolean;
   takenT: number;
+  /** ✨ golden: sits close to the edge of a gate's gap (follows a swaying gate) */
+  gold?: { gate: Gate; off: number };
 }
 
 export type BatEvent =
   | { type: "flap" }
   | { type: "point"; score: number }
-  | { type: "firefly"; x: number; y: number; count: number }
+  | { type: "firefly"; x: number; y: number; count: number; gold?: boolean }
+  | { type: "shield" }
+  | { type: "shieldPop" }
   | { type: "hit"; ground: boolean }
   | { type: "land" }
   | { type: "biome"; biome: number }
@@ -94,6 +107,17 @@ export class BatGame {
   best: number;
   recordShown = false;
   frozen = false; // after a pause: everything waits for the next wing beat
+  /** 🛡️ holding a shield right now */
+  shield = false;
+  shieldsGot = 0;
+  /** fireflies needed for the next shield */
+  nextShieldAt = SHIELD_EVERY;
+  /** seconds left flying through things after the shield popped */
+  safeT = 0;
+  /** ✨ seconds of slow motion left (golden firefly) */
+  slowT = 0;
+  golds = 0;
+  private lastGold = -99;
   gates: Gate[] = [];
   flies: Firefly[] = [];
   events: BatEvent[] = [];
@@ -170,6 +194,12 @@ export class BatGame {
       marker: this.markers.get(s + 1),
     };
     this.gates.push(g);
+    // ✨ a golden firefly now and then (about one in 10 gates, never two close together), near the edge of the gap
+    if (s >= 5 && s - this.lastGold >= 6 && r() < 0.13) {
+      this.lastGold = s;
+      const side = r() < 0.5 ? -1 : 1;
+      this.flies.push({ x: g.x + GATE_W / 2, y: y, phase: r() * 6, taken: false, takenT: 0, gold: { gate: g, off: side * (gap / 2 - 24) } });
+    }
     const spacing = Math.max(226, 300 - s * 2) + r() * 44;
     // fireflies: a gentle arc to the next gap, or one in this gap
     if (s > 0 && r() < 0.5) {
@@ -184,7 +214,17 @@ export class BatGame {
     this.nextIndex++;
   }
 
+  /** where a firefly is now (golden ones follow their gate) */
+  flyY(f: Firefly, t = this.t) {
+    return f.gold ? this.gapCenter(f.gold.gate, t) + f.gold.off + Math.sin(t * 4 + f.phase) * 3 : f.y + Math.sin(t * 3 + f.phase) * 6;
+  }
+
   step(dt = STEP) {
+    // ✨ slow motion: the whole world (and the bird) moves slower
+    if (this.state === "play" && !this.frozen && this.slowT > 0) {
+      this.slowT = Math.max(0, this.slowT - dt);
+      dt *= GOLD_SLOW_K;
+    }
     this.px = this.x;
     this.py = this.y;
     this.ptilt = this.tilt;
@@ -248,31 +288,56 @@ export class BatGame {
           this.events.push({ type: "record", score: this.score });
         }
       }
+      if (this.safeT > 0) continue;
       if (this.x + BAT_R < g.x || this.x - BAT_R > g.x + GATE_W) continue;
       const c = this.gapCenter(g);
       const top = c - g.gap / 2;
       const bot = c + g.gap / 2;
       if (hitRect(this.x, this.y, BAT_R, g.x, -100, GATE_W, top + 100) || hitRect(this.x, this.y, BAT_R, g.x, bot, GATE_W, GROUND - bot)) {
+        if (this.shield) {
+          this.popShield();
+          continue;
+        }
         this.die(false);
         return;
       }
     }
+    if (this.safeT > 0) this.safeT = Math.max(0, this.safeT - dt);
     for (const f of this.flies) {
       if (f.taken) {
         f.takenT += dt;
         continue;
       }
-      const fy = f.y + Math.sin(this.t * 3 + f.phase) * 6;
-      if ((f.x - this.x) ** 2 + (fy - this.y) ** 2 < (BAT_R + 16) ** 2) {
+      const fy = this.flyY(f);
+      if ((f.x - this.x) ** 2 + (fy - this.y) ** 2 < (BAT_R + (f.gold ? 14 : 16)) ** 2) {
         f.taken = true;
-        this.fireflies++;
-        this.events.push({ type: "firefly", x: f.x, y: fy, count: this.fireflies });
+        this.fireflies += f.gold ? GOLD_VALUE : 1;
+        if (f.gold) {
+          this.golds++;
+          this.slowT = GOLD_SLOW_S;
+        }
+        this.events.push({ type: "firefly", x: f.x, y: fy, count: this.fireflies, gold: !!f.gold });
+        // 🛡️ every SHIELD_EVERY fireflies: a shield (they don't stack; one missed while holding one is just gone)
+        while (this.fireflies >= this.nextShieldAt) {
+          this.nextShieldAt += SHIELD_EVERY;
+          if (!this.shield) {
+            this.shield = true;
+            this.shieldsGot++;
+            this.events.push({ type: "shield" });
+          }
+        }
       }
     }
     if (this.y + BAT_R >= GROUND) {
       this.y = GROUND - BAT_R;
-      this.die(true);
-      return;
+      if (this.shield || this.safeT > 0) {
+        if (this.shield) this.popShield();
+        this.vy = FLAP_VY * 1.05; // bounced off the ground
+        this.flapT = 0;
+      } else {
+        this.die(true);
+        return;
+      }
     }
 
     // forget what is far behind
@@ -288,6 +353,13 @@ export class BatGame {
     this.flies = [];
     this.nextGateX = this.x + 300;
     while (this.nextGateX < this.x + 1400) this.spawnGate();
+  }
+
+  private popShield() {
+    this.shield = false;
+    this.safeT = SAFE_S;
+    this.vy = Math.min(this.vy, FLAP_VY * 0.55);
+    this.events.push({ type: "shieldPop" });
   }
 
   private die(ground: boolean) {

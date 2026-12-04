@@ -231,7 +231,8 @@
   color: #fff1a8;
   text-shadow: 0 0 10px rgba(255, 230, 120, 0.6);
 }
-.bat-shop-btn {
+.bat-shop-btn,
+.bat-help-btn {
   cursor: pointer;
   padding: 6px 14px;
   border-radius: 999px;
@@ -240,7 +241,8 @@
   color: #fff6dc;
   font-weight: 700;
 }
-.bat-shop-btn:hover {
+.bat-shop-btn:hover,
+.bat-help-btn:hover {
   filter: brightness(1.2);
 }
 .bat-earned {
@@ -341,4 +343,52 @@
 .bat-shop-err {
   margin-top: 8px;
   color: #ff9a9a;
+}
+
+/* ❓ legend (2026-12-04) */
+.bat-help.bat-card {
+  width: 600px;
+}
+.bat-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  text-align: left;
+}
+.bat-leg {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(200, 175, 255, 0.18);
+}
+.bat-leg b {
+  display: block;
+  color: #fff6dc;
+}
+.bat-leg small {
+  display: block;
+  color: #d9d0f0;
+  line-height: 1.35;
+}
+.bat-leg-ico {
+  flex: 0 0 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.25);
+}
+.bat-leg-ico.ff {
+  color: #fff6c8;
+  text-shadow: 0 0 10px rgba(255, 236, 140, 0.9);
+}
+.bat-leg-ico.gold {
+  color: #ffd25a;
+  font-size: 24px;
+  text-shadow: 0 0 12px rgba(255, 200, 70, 1), 0 0 22px rgba(255, 200, 70, 0.7);
 }

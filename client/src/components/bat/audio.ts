@@ -611,6 +611,71 @@ class BatAudio {
     }
   }
 
+  /** ✨ the golden firefly: a bright run up the scale + a low "whoom" as time slows */
+  gold() {
+    const ctx = this.ac();
+    if (!ctx || !this.sfxOn) return;
+    const t = ctx.currentTime;
+    const sc = SONGS[this.song]!.scale;
+    sc.forEach((n, k) => {
+      const f = hz(n) * 2;
+      const g = this.envGain(t + k * 0.04, 0.045, 0.002, 0, 0.7);
+      this.osc("sine", f, t + k * 0.04, t + k * 0.04 + 0.8, g);
+      this.sfxOut(g, 0.7);
+    });
+    const g = this.envGain(t, 0.12, 0.02, 0.1, 0.9);
+    const o = this.osc("sine", 220, t, t + 1.1, g);
+    o.frequency.exponentialRampToValueAtTime(70, t + 0.9);
+    this.sfxOut(g, 0.3);
+  }
+
+  /** 🛡️ a shield appears: a glassy rising shimmer */
+  shieldUp() {
+    const ctx = this.ac();
+    if (!ctx || !this.sfxOn) return;
+    const t = ctx.currentTime;
+    const sc = SONGS[this.song]!.scale;
+    [0, 2, 4, 7].forEach((i, k) => {
+      const f = hz(sc[i]!);
+      const g = this.envGain(t + k * 0.06, 0.05, 0.004, 0.05, 0.6);
+      this.osc("triangle", f, t + k * 0.06, t + k * 0.06 + 0.7, g);
+      this.osc("sine", f * 2.01, t + k * 0.06, t + k * 0.06 + 0.7, g);
+      this.sfxOut(g, 0.6);
+    });
+  }
+
+  /** 🛡️ the shield takes the hit: a bubble pop + glass */
+  shieldPop() {
+    const ctx = this.ac();
+    if (!ctx || !this.sfxOn) return;
+    const t = ctx.currentTime;
+    const g = this.envGain(t, 0.2, 0.002, 0, 0.12);
+    const o = this.osc("sine", 900, t, t + 0.15, g);
+    o.frequency.exponentialRampToValueAtTime(180, t + 0.1);
+    this.sfxOut(g, 0.2);
+    this.noiseHitSfx(t, 0.12, 0.25, 6000);
+    for (let k = 0; k < 5; k++) {
+      const tt = t + 0.02 + k * 0.03;
+      const gg = this.envGain(tt, 0.025, 0.001, 0, 0.3);
+      this.osc("sine", 2400 + Math.random() * 2400, tt, tt + 0.35, gg);
+      this.sfxOut(gg, 0.5);
+    }
+  }
+
+  private noiseHitSfx(t: number, peak: number, decay: number, freq: number) {
+    const ctx = this.ctx!;
+    const n = ctx.createBufferSource();
+    n.buffer = this.noise;
+    const f = ctx.createBiquadFilter();
+    f.type = "highpass";
+    f.frequency.value = freq;
+    const g = this.envGain(t, peak, 0.002, 0, decay);
+    n.connect(f).connect(g);
+    n.start(t, Math.random() * 0.5);
+    n.stop(t + decay + 0.05);
+    this.sfxOut(g, 0.3);
+  }
+
   hit() {
     const ctx = this.ac();
     if (!ctx || !this.sfxOn) return;

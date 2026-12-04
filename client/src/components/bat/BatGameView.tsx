@@ -4,7 +4,7 @@ import { tr, useLang } from "../../i18n";
 import { useAuthStore } from "../../store/authStore";
 import { BAT_SKINS, type BatSkinId, type BatWalletDTO } from "@discord-clone/shared";
 import { drawFlyer } from "./flyers";
-import { BIOME_NAMES, BIOME_NAMES_EN, BatGame, STEP, biomeOf } from "./engine";
+import { BIOME_NAMES, BIOME_NAMES_EN, BatGame, GOLD_SLOW_S, GOLD_VALUE, SHIELD_EVERY, STEP, biomeOf } from "./engine";
 import { BatRenderer } from "./render";
 import { batAudio } from "./audio";
 import "./bat.css";
@@ -74,6 +74,7 @@ export function BatGameView({ channelId }: { channelId: string }) {
   const [sfx, setSfx] = useState(() => readBool(LS_SFX, true));
   const [wallet, setWallet] = useState<BatWalletDTO | null>(null);
   const [shop, setShop] = useState(false);
+  const [help, setHelp] = useState(false);
   const [buying, setBuying] = useState<BatSkinId | null>(null);
   const [shopErr, setShopErr] = useState("");
   const skin: BatSkinId = wallet?.skin ?? "rooster";
@@ -94,7 +95,7 @@ export function BatGameView({ channelId }: { channelId: string }) {
   );
 
   const shopRef = useRef(false);
-  shopRef.current = shop;
+  shopRef.current = shop || help;
   const skinRef = useRef<BatSkinId>("rooster");
   skinRef.current = skin;
   const setPhase = useCallback((p: Phase) => {
@@ -193,7 +194,10 @@ export function BatGameView({ channelId }: { channelId: string }) {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (shopRef.current) {
-        if (e.code === "Escape") setShop(false);
+        if (e.code === "Escape") {
+          setShop(false);
+          setHelp(false);
+        }
         return;
       }
       if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Enter") {
@@ -266,7 +270,11 @@ export function BatGameView({ channelId }: { channelId: string }) {
         r.fx(ev, game, en);
         if (ev.type === "flap") batAudio.flap();
         else if (ev.type === "point") batAudio.point(ev.score);
-        else if (ev.type === "firefly") batAudio.firefly();
+        else if (ev.type === "firefly") {
+          if (ev.gold) batAudio.gold();
+          else batAudio.firefly();
+        } else if (ev.type === "shield") batAudio.shieldUp();
+        else if (ev.type === "shieldPop") batAudio.shieldPop();
         else if (ev.type === "hit") {
           batAudio.hit();
           batAudio.setMuffled(true);
@@ -306,6 +314,7 @@ export function BatGameView({ channelId }: { channelId: string }) {
       };
       w.__batPress = () => press();
       w.__batSkip = (n: number) => gameRef.current.debugSkip(n);
+      w.__batGame = () => gameRef.current;
     }
     return () => {
       cancelAnimationFrame(raf);
@@ -315,13 +324,20 @@ export function BatGameView({ channelId }: { channelId: string }) {
   }, [en, press, setPhase, submit]);
 
   const top = lists?.top ?? [];
-  const shopButton = wallet && (
+  const shopButton = (
     <div className="bat-wallet" onPointerDown={(e) => e.stopPropagation()}>
-      <span className="bat-wallet-ff" title={tr("Светулки за харчене (събираш ги в полет)", "Fireflies to spend (you catch them in flight)")}>
-        ✦ {wallet.fireflies}
-      </span>
-      <button className="bat-shop-btn" onClick={() => setShop(true)}>
-        🎨 {tr("Скинове", "Skins")}
+      {wallet && (
+        <>
+          <span className="bat-wallet-ff" title={tr("Светулки за харчене (събираш ги в полет)", "Fireflies to spend (you catch them in flight)")}>
+            ✦ {wallet.fireflies}
+          </span>
+          <button className="bat-shop-btn" onClick={() => setShop(true)}>
+            🎨 {tr("Скинове", "Skins")}
+          </button>
+        </>
+      )}
+      <button className="bat-help-btn" onClick={() => setHelp(true)} title={tr("Какво значи всичко", "What everything means")}>
+        ❓ {tr("Как се играе", "How to play")}
       </button>
     </div>
   );
@@ -408,6 +424,79 @@ export function BatGameView({ channelId }: { channelId: string }) {
               {shopButton}
               {top.length > 0 && <TopList rows={top.slice(0, 5)} meId={me?.id} en={en} />}
               <div className="bat-cta">{tr("Space / клик — лети пак", "Space / click — fly again")}</div>
+            </div>
+          </div>
+        )}
+        {help && (phase === "menu" || phase === "over") && (
+          <div className="bat-overlay bat-shop-wrap" onPointerDown={(e) => e.stopPropagation()}>
+            <div className="bat-card bat-shop bat-help">
+              <div className="bat-shop-head">
+                <div className="bat-title small">❓ {tr("Как се играе", "How to play")}</div>
+                <button className="bat-shop-x" onClick={() => setHelp(false)} title={tr("Затвори", "Close")}>
+                  ✕
+                </button>
+              </div>
+              <div className="bat-legend">
+                <div className="bat-leg">
+                  <span className="bat-leg-ico">⌨️</span>
+                  <div>
+                    <b>{tr("Махане", "Flap")}</b>
+                    <small>{tr("Space, ↑, W, Enter, клик или докосване. P / Esc — пауза.", "Space, ↑, W, Enter, click or tap. P / Esc — pause.")}</small>
+                  </div>
+                </div>
+                <div className="bat-leg">
+                  <span className="bat-leg-ico ff">✦</span>
+                  <div>
+                    <b>{tr("Светулка", "Firefly")}</b>
+                    <small>{tr("+1 в торбичката. С тях купуваш скинове.", "+1 to your pouch. They buy skins.")}</small>
+                  </div>
+                </div>
+                <div className="bat-leg">
+                  <span className="bat-leg-ico gold">✦</span>
+                  <div>
+                    <b>{tr("Златна светулка", "Golden firefly")}</b>
+                    <small>
+                      {tr(
+                        `Рядка (около веднъж на 10 препятствия) и винаги до ръба на препятствието — рискът си струва: +${GOLD_VALUE} светулки и ${GOLD_SLOW_S} секунди забавен кадър ⏳.`,
+                        `Rare (about once in 10 gates), always near the edge of a gate — worth the risk: +${GOLD_VALUE} fireflies and ${GOLD_SLOW_S} seconds of slow motion ⏳.`,
+                      )}
+                    </small>
+                  </div>
+                </div>
+                <div className="bat-leg">
+                  <span className="bat-leg-ico">🛡️</span>
+                  <div>
+                    <b>{tr("Щит", "Shield")}</b>
+                    <small>
+                      {tr(
+                        `На всеки ${SHIELD_EVERY} светулки в един полет получаваш щит — мехур, който поема един удар (в препятствие или в земята). После за миг прелиташ през всичко. Щитовете не се трупат: само един наведнъж. Лентата горе вляво показва колко остават.`,
+                        `Every ${SHIELD_EVERY} fireflies in one flight give you a shield — a bubble that takes one hit (a gate or the ground). Then for a moment you fly through anything. Shields don't stack: one at a time. The bar top left shows how many to go.`,
+                      )}
+                    </small>
+                  </div>
+                </div>
+                <div className="bat-leg">
+                  <span className="bat-leg-ico">🗺️</span>
+                  <div>
+                    <b>{tr("Места", "Places")}</b>
+                    <small>{tr("Нощното село → Мъртвата гора (15) → Коледен Пирин (35) → Звездното небе (60), после се редуват. Всяко има своя музика.", "The night village → the dead forest (15) → Christmas in Pirin (35) → the starry sky (60), then they take turns. Each has its own music.")}</small>
+                  </div>
+                </div>
+                <div className="bat-leg">
+                  <span className="bat-leg-ico">🏷️</span>
+                  <div>
+                    <b>{tr("Имена по препятствията", "Names on the gates")}</b>
+                    <small>{tr("Там са паднали приятелите ти в най-добрия си полет — прескочи ги!", "Where your friends' best flights ended — beat them!")}</small>
+                  </div>
+                </div>
+                <div className="bat-leg">
+                  <span className="bat-leg-ico">🎨</span>
+                  <div>
+                    <b>{tr("Скинове", "Skins")}</b>
+                    <small>{tr("Петльо е основният. Прилепчето е безплатно, другите се купуват със светулки.", "Petlyo is the default. The bat is free, the others cost fireflies.")}</small>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         )}

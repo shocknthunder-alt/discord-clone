@@ -2,7 +2,7 @@ import type { BatSkinId } from "@discord-clone/shared";
 import { drawFlyer } from "./flyers";
 import { botForest, botIce, botStone, botVillage } from "./gateBottoms";
 import { topForest, topIce, topStone, topVillage } from "./gateTops";
-import { BAT_R, BIOME_NAMES, BIOME_NAMES_EN, GATE_W, GROUND, H, biomeOf, rng, type BatGame, type Gate } from "./engine";
+import { BAT_R, GOLD_SLOW_S, SHIELD_EVERY, BIOME_NAMES, BIOME_NAMES_EN, GATE_W, GROUND, H, biomeOf, rng, type BatGame, type Gate } from "./engine";
 
 /**
  * 🦇 Шмирколет — everything you see, drawn with canvas paths (no picture files): a night sky with a moon,
@@ -849,6 +849,31 @@ export class BatRenderer {
       }
     } else if (ev.type === "point") {
       this.scorePop = 1;
+    } else if (ev.type === "firefly" && ev.gold) {
+      // ✨ the golden one: a big golden burst, "+10" and the world slows down
+      for (const [mx, sz] of [
+        [0.5, 8],
+        [0.8, 14],
+      ] as const)
+        this.particles.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0, max: mx, size: sz, color: "rgba(255,210,90,", kind: "ring" });
+      for (let i = 0; i < 26; i++) {
+        const a = Math.random() * TAU;
+        const v = 80 + Math.random() * 160;
+        this.particles.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 0.9, size: 1.8 + Math.random() * 2, color: "rgba(255,215,90,", kind: "spark" });
+      }
+      this.particles.push({ x: ev.x, y: ev.y - 16, vx: 0, vy: -36, life: 0, max: 1.1, size: 20, color: "rgba(255,220,110,", kind: "text", text: "+10 ✦" });
+      this.banner = { text: en ? "Slow motion!" : "Забавен кадър!", sub: "", t: 0, gold: true };
+    } else if (ev.type === "shield") {
+      this.particles.push({ x: bx, y: game.y, vx: 0, vy: 0, life: 0, max: 0.6, size: 16, color: "rgba(140,220,255,", kind: "ring" });
+      this.particles.push({ x: bx, y: game.y - 34, vx: 0, vy: -30, life: 0, max: 1.1, size: 17, color: "rgba(170,230,255,", kind: "text", text: en ? "🛡️ Shield!" : "🛡️ Щит!" });
+    } else if (ev.type === "shieldPop") {
+      this.shake = 6;
+      this.flash = 0.5;
+      for (let i = 0; i < 22; i++) {
+        const a = Math.random() * TAU;
+        this.particles.push({ x: bx + Math.cos(a) * 26, y: game.y + Math.sin(a) * 26, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, life: 0, max: 0.6, size: 2 + Math.random() * 2, color: "rgba(160,225,255,", kind: "spark" });
+      }
+      this.particles.push({ x: bx, y: game.y, vx: 0, vy: 0, life: 0, max: 0.5, size: 22, color: "rgba(160,225,255,", kind: "ring" });
     } else if (ev.type === "firefly") {
       this.particles.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0, max: 0.45, size: 6, color: "rgba(255,245,160,", kind: "ring" });
       for (let i = 0; i < 10; i++) {
@@ -922,7 +947,11 @@ export class BatRenderer {
     for (const f of game.flies) {
       if (f.x < camX - 40 || f.x > camX + vw + 40) continue;
       if (f.taken) continue;
-      const fy = f.y + Math.sin(t * 3 + f.phase) * 6;
+      const fy = game.flyY(f, t);
+      if (f.gold) {
+        goldFly(c, f.x, fy, now, f.phase);
+        continue;
+      }
       const pulse = 0.75 + Math.sin(now * 6 + f.phase) * 0.25;
       glowDot(c, f.x, fy, 18 * pulse, "255,236,140", 0.55);
       c.fillStyle = "#fffbe0";
@@ -965,7 +994,12 @@ export class BatRenderer {
 
     // the bat
     const tilt = game.ptilt + (game.tilt - game.ptilt) * alpha;
+    // after the shield popped: blink while flying through things
+    const blinking = game.safeT > 0 && Math.floor(now * 14) % 2 === 0;
+    if (blinking) c.globalAlpha = 0.45;
     drawFlyer(c, batX, batY, tilt, game.flapT, now, game.state === "dead", game.spin, 1, this.skin);
+    c.globalAlpha = 1;
+    if (game.shield && game.state === "play") shieldBubble(c, batX, batY, now);
     if (game.state === "dead" && game.landed) dizzyStars(c, batX, batY - 30, now);
 
     // particles (world)
@@ -974,6 +1008,17 @@ export class BatRenderer {
 
     // foreground fog + ambient (screen space in world units)
     this.drawAmbient(c, vw, dt, now, camX);
+
+    // ✨ slow motion: a warm golden edge round the screen while it lasts
+    if (game.slowT > 0 && game.state === "play") {
+      c.setTransform(s, 0, 0, s, 0, 0);
+      const k = Math.min(1, game.slowT / 0.6);
+      const vg = c.createRadialGradient(vw / 2, H / 2, H * 0.35, vw / 2, H / 2, Math.max(vw, H) * 0.75);
+      vg.addColorStop(0, "rgba(255,200,90,0)");
+      vg.addColorStop(1, `rgba(255,190,70,${0.28 * k})`);
+      c.fillStyle = vg;
+      c.fillRect(0, 0, vw, H);
+    }
 
     // HUD
     c.setTransform(s, 0, 0, s, 0, 0);
@@ -1255,15 +1300,61 @@ export class BatRenderer {
     c.strokeText(String(game.fireflies), 44, 31);
     c.fillStyle = "#fff6c8";
     c.fillText(String(game.fireflies), 44, 31);
+    let hy = 60;
     if (game.best > 0) {
       c.font = `700 14px system-ui, "Segoe UI", sans-serif`;
       c.textAlign = "left";
       c.lineWidth = 4;
       c.strokeStyle = "rgba(20,10,40,0.6)";
       const label = `🏆 ${Math.max(game.best, game.score)}`;
-      c.strokeText(label, 18, 60);
+      c.strokeText(label, 18, hy);
       c.fillStyle = "rgba(255,240,200,0.85)";
-      c.fillText(label, 18, 60);
+      c.fillText(label, 18, hy);
+      hy += 26;
+    }
+    // 🛡️ the shield: held, or how far to the next one
+    {
+      const held = game.shield;
+      const have = SHIELD_EVERY - (game.nextShieldAt - game.fireflies);
+      const k = held ? 1 : Math.max(0, Math.min(1, have / SHIELD_EVERY));
+      c.save();
+      c.translate(28, hy);
+      shieldIcon(c, 9, held ? 1 : 0.45);
+      c.restore();
+      const bw = 64;
+      c.fillStyle = "rgba(20,10,40,0.55)";
+      c.beginPath();
+      c.roundRect(44, hy - 4, bw, 8, 4);
+      c.fill();
+      c.fillStyle = held ? "#8fe3ff" : "rgba(140,220,255,0.75)";
+      c.beginPath();
+      c.roundRect(44, hy - 4, Math.max(4, bw * k), 8, 4);
+      c.fill();
+      c.font = `700 12px system-ui, "Segoe UI", sans-serif`;
+      c.lineWidth = 3;
+      c.strokeStyle = "rgba(20,10,40,0.6)";
+      const lb = held ? (en ? "ready" : "готов") : `${Math.max(0, have)}/${SHIELD_EVERY}`;
+      c.strokeText(lb, 114, hy + 1);
+      c.fillStyle = "#d8f3ff";
+      c.fillText(lb, 114, hy + 1);
+      hy += 24;
+    }
+    // ⏳ slow motion left
+    if (game.slowT > 0) {
+      const k = game.slowT / GOLD_SLOW_S;
+      c.font = `800 13px system-ui, "Segoe UI", sans-serif`;
+      c.lineWidth = 3;
+      c.strokeStyle = "rgba(20,10,40,0.6)";
+      c.strokeText("⏳", 20, hy + 1);
+      c.fillText("⏳", 20, hy + 1);
+      c.fillStyle = "rgba(20,10,40,0.55)";
+      c.beginPath();
+      c.roundRect(44, hy - 4, 64, 8, 4);
+      c.fill();
+      c.fillStyle = "#ffd56b";
+      c.beginPath();
+      c.roundRect(44, hy - 4, Math.max(4, 64 * k), 8, 4);
+      c.fill();
     }
   }
 
@@ -1303,6 +1394,104 @@ export class BatRenderer {
 
 function easeInOut(k: number) {
   return k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+}
+
+/** ✨ the golden firefly: bigger, a slow golden halo, a ring of sparkles round it */
+function goldFly(c: CanvasRenderingContext2D, x: number, y: number, now: number, ph: number) {
+  const pulse = 0.8 + Math.sin(now * 5 + ph) * 0.2;
+  glowDot(c, x, y, 44 * pulse, "255,170,30", 0.6);
+  glowDot(c, x, y, 16, "255,215,80", 0.95);
+  // slow golden rays
+  c.save();
+  c.translate(x, y);
+  c.rotate(now * 0.8);
+  c.fillStyle = "rgba(255,200,60,0.35)";
+  for (let i = 0; i < 4; i++) {
+    c.rotate(Math.PI / 4);
+    c.beginPath();
+    c.moveTo(-1.5, 0);
+    c.lineTo(0, -30 * pulse);
+    c.lineTo(1.5, 0);
+    c.lineTo(0, 30 * pulse);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
+  c.fillStyle = "#ffd24a";
+  c.strokeStyle = "#a86a00";
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.arc(x, y, 5.6, 0, TAU);
+  c.fill();
+  c.stroke();
+  c.fillStyle = "#fff6d0";
+  c.beginPath();
+  c.arc(x - 1.6, y - 1.6, 1.8, 0, TAU);
+  c.fill();
+  c.fillStyle = "rgba(255,255,255,0.6)";
+  const w = Math.sin(now * 40 + ph) * 2;
+  c.beginPath();
+  c.ellipse(x - 4.5, y - 4, 4.4, 2 + w * 0.3, -0.5, 0, TAU);
+  c.ellipse(x + 4.5, y - 4, 4.4, 2 - w * 0.3, 0.5, 0, TAU);
+  c.fill();
+  for (let i = 0; i < 6; i++) {
+    const a = now * 1.6 + (i / 6) * TAU;
+    const r = 18 + Math.sin(now * 3 + i) * 2;
+    const tw = 0.5 + Math.sin(now * 7 + i * 2) * 0.5;
+    c.fillStyle = `rgba(255,210,70,${0.5 + tw * 0.5})`;
+    c.fillRect(x + Math.cos(a) * r - 1.5, y + Math.sin(a) * r - 1.5, 3, 3);
+  }
+}
+
+/** 🛡️ a soft glassy bubble round the flyer while a shield is held */
+function shieldBubble(c: CanvasRenderingContext2D, x: number, y: number, now: number) {
+  const r = 34 + Math.sin(now * 3) * 1.5;
+  const g = c.createRadialGradient(x, y, r * 0.55, x, y, r);
+  g.addColorStop(0, "rgba(140,220,255,0)");
+  g.addColorStop(0.8, "rgba(140,220,255,0.16)");
+  g.addColorStop(1, "rgba(170,235,255,0.42)");
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(x, y, r, 0, TAU);
+  c.fill();
+  c.strokeStyle = `rgba(190,240,255,${0.55 + Math.sin(now * 4) * 0.15})`;
+  c.lineWidth = 1.6;
+  c.stroke();
+  // a shine and a slowly turning hexagon pattern hint
+  c.strokeStyle = "rgba(255,255,255,0.55)";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.arc(x, y, r - 5, -2.4, -1.6);
+  c.stroke();
+  c.strokeStyle = "rgba(190,240,255,0.25)";
+  c.lineWidth = 1;
+  for (let i = 0; i < 6; i++) {
+    const a = now * 0.6 + (i / 6) * TAU;
+    c.beginPath();
+    c.arc(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.22, 0, TAU);
+    c.stroke();
+  }
+}
+
+/** a small shield shape for the HUD (centred at 0, 0) */
+function shieldIcon(c: CanvasRenderingContext2D, s: number, a: number) {
+  c.globalAlpha = a;
+  const g = c.createLinearGradient(0, -s, 0, s);
+  g.addColorStop(0, "#bdf0ff");
+  g.addColorStop(1, "#3f8fd0");
+  c.fillStyle = g;
+  c.strokeStyle = "rgba(20,10,40,0.8)";
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.moveTo(0, -s);
+  c.quadraticCurveTo(s * 0.6, -s * 0.7, s, -s * 0.75);
+  c.quadraticCurveTo(s, s * 0.35, 0, s * 1.1);
+  c.quadraticCurveTo(-s, s * 0.35, -s, -s * 0.75);
+  c.quadraticCurveTo(-s * 0.6, -s * 0.7, 0, -s);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.globalAlpha = 1;
 }
 
 function glowDot(c: CanvasRenderingContext2D, x: number, y: number, r: number, rgb: string, a: number) {
