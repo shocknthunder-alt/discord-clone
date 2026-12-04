@@ -20,6 +20,12 @@ interface Song {
   scale: string[];
   swing: number;
   tone: number; // music low-pass
+  /** bars per chord (default 2 → 4 chords; 1 → 8 chords) */
+  chordBars?: 1 | 2;
+  /** the melody instrument (default: the flute) */
+  lead?: Inst;
+  /** sleigh bells instead of the shaker */
+  bells?: boolean;
 }
 
 const SONGS: Song[] = [
@@ -74,29 +80,37 @@ const SONGS: Song[] = [
     tone: 4200,
   },
   {
-    // Пирин: E lydian, a celesta and bells, cold and glittering
-    name: "Сняг",
-    bpm: 92,
+    // Коледен Пирин (2026-12-04, owner: a Christmas tune there): "Jingle Bells" (J. Pierpont, 1857 — public
+    // domain), the chorus; one melody step = a quarter of the tune. Celesta lead, music box, sleigh bells.
+    name: "Коледа",
+    bpm: 100,
+    chordBars: 1,
     chords: [
-      ["E2", "E3", "B3", "F#4", "G#4"],
-      ["E2", "A#3", "C#4", "F#4", "B4"],
-      ["C#2", "C#3", "G#3", "B3", "E4"],
-      ["A1", "A2", "E3", "B3", "C#4"],
+      ["C2", "C3", "E3", "G3", "C4"],
+      ["C2", "C3", "E3", "G3", "C4"],
+      ["F1", "F2", "A2", "C3", "F3"],
+      ["G1", "G2", "B2", "D3", "F3"],
+      ["C2", "C3", "E3", "G3", "C4"],
+      ["C2", "C3", "E3", "G3", "C4"],
+      ["F1", "F2", "A2", "C3", "F3"],
+      ["G1", "G2", "B2", "D3", "F3"],
     ],
     melody: [
-      "B5 - G#5 - F#5 - E5 -",
-      "F#5 - - G#5 B5 - - .",
-      "A#5 - G#5 - F#5 - C#5 -",
-      "F#5 - - - . . . .",
-      "G#5 - E5 - C#5 - E5 -",
-      "B5 - - A5 G#5 - - .",
-      "A5 - B5 - C#6 - B5 -",
-      "A5 - G#5 - E5 - - .",
+      "E5 E5 E5 - E5 E5 E5 -",
+      "E5 G5 C5 D5 E5 - - -",
+      "F5 F5 F5 F5 F5 E5 E5 E5",
+      "E5 D5 D5 E5 D5 - G5 -",
+      "E5 E5 E5 - E5 E5 E5 -",
+      "E5 G5 C5 D5 E5 - - -",
+      "F5 F5 F5 F5 F5 E5 E5 E5",
+      "G5 G5 F5 D5 C5 - - .",
     ],
-    arp: "celesta",
-    scale: ["E5", "F#5", "G#5", "B5", "C#6", "E6", "F#6", "G#6", "B6"],
+    arp: "box",
+    lead: "celesta",
+    bells: true,
+    scale: ["C5", "D5", "E5", "G5", "A5", "C6", "D6", "E6", "G6"],
     swing: 0,
-    tone: 9500,
+    tone: 7500,
   },
   {
     // Звездното небе: F# minor, a soft synth pluck, flute and fuller drums, wistful and wide
@@ -284,13 +298,14 @@ class BatAudio {
   private playStep(s: Song, step: number, t: number, len: number) {
     const bar = Math.floor(step / 16);
     const st = step % 16;
-    const chord = s.chords[Math.floor(bar / 2)]!;
+    const cb = s.chordBars ?? 2;
+    const chord = s.chords[Math.floor(bar / cb)]!;
     const root = hz(chord[0]!);
     const voicing = chord.slice(1).map(hz);
     const L = this.layer;
 
     // pad: a new chord every 2 bars, long and soft
-    if (st === 0 && bar % 2 === 0) for (const f of voicing) this.pad(f, t, len * 32);
+    if (st === 0 && bar % cb === 0) for (const f of voicing) this.pad(f, t, len * 16 * cb);
 
     // arpeggio: 8ths in the menu, 16ths later; up and down the chord across two octaves
     const notes = [...voicing, ...voicing.map((f) => f * 2)];
@@ -309,14 +324,17 @@ class BatAudio {
     }
 
     // drums: shaker 8ths, then a soft kick + brushed snare, an open hat at the top
-    if (L >= 1 && st % 2 === 0) this.shaker(t, st % 4 === 2 ? 1 : 0.55);
+    if (s.bells) {
+      if (L >= 1 && st % 2 === 0) this.sleigh(t, st % 4 === 0 ? 1 : 0.6);
+      else if (L >= 3) this.sleigh(t, 0.35);
+    } else if (L >= 1 && st % 2 === 0) this.shaker(t, st % 4 === 2 ? 1 : 0.55);
     if (L >= 2) {
       if (st === 0 || st === 8 || (st === 11 && bar % 2 === 1)) this.kick(t);
       if (st === 4 || st === 12) this.brush(t);
     }
     if (L >= 4 && st === 14) this.hat(t);
 
-    // melody (8ths): the flute (or a celesta lead in Pirin)
+    // melody (8ths): the flute (or the song's own lead)
     if (L >= 3 && st % 2 === 0) {
       const toks = split(s.melody[bar]!);
       const i = st / 2;
@@ -325,7 +343,7 @@ class BatAudio {
         let n = 1;
         while (toks[i + n] === "-") n++;
         const f = hz(tok);
-        if (this.song === 2) this.inst("celesta", f, t, 1.1);
+        if (s.lead) this.inst(s.lead, f, t, 1.1);
         else this.flute(f, t, len * 2 * n * 0.95);
       }
     }
@@ -500,6 +518,17 @@ class BatAudio {
 
   private shaker(t: number, vel: number) {
     this.noiseHit(t, 0.018 * vel, 0.05, "highpass", 7000, 0.7, 0.15);
+  }
+
+  /** Sleigh bells: a shiver of high noise and a few tiny metal tines. */
+  private sleigh(t: number, vel: number) {
+    this.noiseHit(t, 0.03 * vel, 0.08, "bandpass", 8500, 1.4, 0.2);
+    for (let k = 0; k < 3; k++) {
+      const tt = t + k * 0.012;
+      const g = this.envGain(tt, 0.006 * vel, 0.001, 0, 0.09);
+      this.osc("sine", 5200 + Math.random() * 2600, tt, tt + 0.1, g);
+      this.send(g, 0.25);
+    }
   }
 
   private hat(t: number) {

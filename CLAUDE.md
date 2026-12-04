@@ -549,6 +549,10 @@ Owner pronouns unknown: use they/them.
   per-user lock; fireflies of every saved flight are added; GET returns `wallet`, POST `.../bat/skin` {skin} buys + wears);
   pictures in `flyers.ts` (`drawFlyer`, `BatRenderer.skin`); shop overlay in BatGameView (🎨 Скинове in the menu / result).
   e2e `24-bat-skins` (explore/bat-shop.png, bat-skin-*.png).
+  🎄 **2026-12-04** place 2 is now „Коледен Пирин“ (owner: the ice zone was too bright): dark snowy-night palette, muted
+  snow, cabins with warm windows + firs with lights (`cabin`, `xmasLights`) and snowmen (`snowman`) in render.ts, dark
+  ice gates with a twinkling `garland` (gateTops.ts) + holly / a present at the foot; song „Коледа“ = Jingle Bells chorus
+  (public domain) with `Song.chordBars` 1, `lead` celesta, `bells` (sleigh bells instead of the shaker).
 - **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors/bat (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`. ⛶ full screen for draw/match/survivors = `useGameFullscreen` (GameFullscreen.tsx) in TextChatView: header button + wrapper `.game-fs-wrap`, 🗗 bottom-left to leave; Шметрис keeps its own.
 - **Channel icons** (2026-12-02): `components/ChannelIcon.tsx` draws SVG icons for survivors (fur hat + huge mustache), match (cut gem),
   blocks (falling T); other types stay emoji. The "🎮 Игри" title shimmers lilac (`.games-title-text`, like `.owner-name-text`).

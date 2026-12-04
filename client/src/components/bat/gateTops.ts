@@ -289,23 +289,24 @@ export function topForest(c: CanvasRenderingContext2D, x: number, w: number, top
 export function topIce(c: CanvasRenderingContext2D, x: number, w: number, top: number, seed: number, now: number) {
   const r = rng(seed * 17 + 3);
   const iceBot = top - 16;
-  c.fillStyle = sideShade(c, x, w, ["rgba(60,130,190,0.95)", "rgba(215,244,255,0.97)", "rgba(50,115,175,0.95)"]);
+  // 2026-12-04: deep, calm ice (the old near-white centre was hard on the eyes)
+  c.fillStyle = sideShade(c, x, w, ["rgba(22,44,74,0.97)", "rgba(92,124,160,0.97)", "rgba(20,40,68,0.97)"]);
   raggedPath(c, x, w, iceBot, seed + 9, 4, 24);
   c.fill();
   // a deeper blue core, frozen bubbles and cracks
   const core = c.createLinearGradient(0, SKY, 0, iceBot);
   core.addColorStop(0, "rgba(40,100,170,0)");
-  core.addColorStop(1, "rgba(40,100,170,0.35)");
+  core.addColorStop(1, "rgba(10,25,50,0.35)");
   c.fillStyle = core;
   c.fillRect(x + w * 0.3, SKY, w * 0.35, iceBot - SKY);
-  c.fillStyle = "rgba(255,255,255,0.5)";
+  c.fillStyle = "rgba(200,220,245,0.3)";
   for (let k = 0; k < 7; k++) {
     const by = iceBot - 20 - r() * Math.max(10, iceBot - SKY - 40);
     c.beginPath();
     c.arc(x + 10 + r() * (w - 20), by, 1 + r() * 2, 0, TAU);
     c.fill();
   }
-  c.strokeStyle = "rgba(255,255,255,0.55)";
+  c.strokeStyle = "rgba(190,210,235,0.3)";
   c.lineWidth = 1.3;
   for (let k = 0; k < 3; k++) {
     let cx = x + 10 + r() * (w - 20);
@@ -321,15 +322,15 @@ export function topIce(c: CanvasRenderingContext2D, x: number, w: number, top: n
     c.stroke();
   }
   // a shine down the light side
-  c.fillStyle = "rgba(255,255,255,0.35)";
+  c.fillStyle = "rgba(200,220,245,0.16)";
   c.fillRect(x + w * 0.22, SKY, 3, iceBot - SKY);
   // the bottom: a frosty rim and icicles of different lengths, the longest reaching `top`
-  c.fillStyle = "rgba(235,250,255,0.95)";
+  c.fillStyle = "#8a9bb3";
   c.beginPath();
   c.roundRect(x - 4, iceBot - 6, w + 8, 10, 5);
   c.fill();
   const n = 9;
-  c.fillStyle = "rgba(205,240,255,0.95)";
+  c.fillStyle = "rgba(120,148,182,0.95)";
   for (let k = 0; k < n; k++) {
     const ix = x - 2 + (k / (n - 1)) * (w + 4);
     const len = k % 3 === 1 ? 16 : 6 + r() * 8;
@@ -344,15 +345,61 @@ export function topIce(c: CanvasRenderingContext2D, x: number, w: number, top: n
   // a drip that falls now and then from the longest icicle
   const ph = (now * 0.5 + (seed % 100) / 100) % 1;
   if (ph < 0.25) {
-    c.fillStyle = `rgba(220,245,255,${0.9 - ph * 3})`;
+    c.fillStyle = `rgba(160,185,215,${0.9 - ph * 3})`;
     c.beginPath();
     c.ellipse(x - 2 + (1 / (n - 1)) * (w + 4), top + 4 + ph * 120, 1.4, 2.4, 0, 0, TAU);
     c.fill();
   }
   c.save();
   c.globalCompositeOperation = "lighter";
-  glow(c, x + w / 2, iceBot, 42, "180,235,255", 0.2);
+  glow(c, x + w / 2, iceBot, 42, "255,200,120", 0.06);
   c.restore();
+  // Christmas lights under the frosty rim + a sprig of holly
+  garland(c, x, w, iceBot - 2, 5, seed % 4, now);
+  holly(c, x + w * 0.78, iceBot - 4);
+}
+
+function holly(c: CanvasRenderingContext2D, x: number, y: number) {
+  c.fillStyle = "#2c5e3a";
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    c.ellipse(x + s * 5, y - 1, 6, 2.6, s * 0.4, 0, TAU);
+    c.fill();
+  }
+  c.fillStyle = "#b8343a";
+  c.beginPath();
+  c.arc(x - 1.4, y - 2, 2, 0, TAU);
+  c.arc(x + 1.6, y - 2.6, 2, 0, TAU);
+  c.fill();
+}
+
+
+/** Коледен Пирин: a string of twinkling bulbs draped across a gate (y = where it hangs). */
+export function garland(c: CanvasRenderingContext2D, x: number, w: number, y: number, sag: number, seed: number, now: number) {
+  const cols = ["255,90,90", "255,200,90", "110,220,140", "120,170,255"];
+  c.strokeStyle = "rgba(20,40,30,0.9)";
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.moveTo(x - 3, y);
+  c.quadraticCurveTo(x + w / 2, y + sag * 2, x + w + 3, y);
+  c.stroke();
+  const n = 6;
+  for (let k = 0; k < n; k++) {
+    const t = (k + 0.5) / n;
+    const bx = x - 3 + t * (w + 6);
+    const by = y + 4 * sag * t * (1 - t) * 2 * 0.5 + 2.5;
+    const col = cols[(k + seed) % cols.length]!;
+    const tw = 0.55 + 0.45 * Math.sin(now * 2.2 + k * 1.9 + seed);
+    const g = c.createRadialGradient(bx, by, 0, bx, by, 7);
+    g.addColorStop(0, `rgba(${col},${0.45 * tw})`);
+    g.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = g;
+    c.fillRect(bx - 7, by - 7, 14, 14);
+    c.fillStyle = `rgba(${col},${0.6 + 0.4 * tw})`;
+    c.beginPath();
+    c.ellipse(bx, by, 1.8, 2.6, 0, 0, TAU);
+    c.fill();
+  }
 }
 
 /* ───────────── Звездното небе: chipped rune blocks with a crystal ───────────── */

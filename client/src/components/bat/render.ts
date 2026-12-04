@@ -59,17 +59,18 @@ const PAL: Palette[] = [
     ambient: "spores",
   },
   {
-    sky: ["#030a24", "#0c2a5c", "#2d6a9e", "#b4e0f4"],
-    moon: "#f4fbff",
-    moonGlow: "210,240,255",
-    far: "#7e9cc6",
-    farTop: "#f4f9ff",
-    mid: "#2e4c78",
-    near: "#16304f",
-    groundTop: "#f4faff",
-    ground: "#9fbcd6",
-    fog: "225,242,255",
-    glow: "#bff0ff",
+    // 2026-12-04: Коледен Пирин — the old icy colours were too bright and contrasty; now a deep snowy night
+    sky: ["#04081a", "#0b1733", "#182c4b", "#2e4462"],
+    moon: "#c3cddb",
+    moonGlow: "150,170,200",
+    far: "#33465f",
+    farTop: "#4a5e7a",
+    mid: "#1c2c45",
+    near: "#0f1a2e",
+    groundTop: "#8495ac",
+    ground: "#3a4a60",
+    fog: "120,140,170",
+    glow: "#ffc96e",
     ambient: "snow",
   },
   {
@@ -212,7 +213,7 @@ function makeLayers(b: number, s: number): Layers {
         for (let k = 0; k < 4; k++) c.lineTo(x - 30 + k * 20, y + 40 + (k % 2 ? 12 : 0));
         c.lineTo(x + 40, y + 46);
         c.closePath();
-        c.fillStyle = "rgba(246,251,255,0.92)";
+        c.fillStyle = "rgba(140,158,184,0.55)";
         c.fill();
       }
       c.restore();
@@ -246,9 +247,21 @@ function makeLayers(b: number, s: number): Layers {
         wrapDraw(x, 60, (xx) => deadTree(c, xx, f(xx) + 6, 60 + r() * 70, p.mid, r));
       }
     } else if (b === 2) {
-      for (let i = 0; i < 40; i++) {
+      // a snowy hamlet: log cabins with warm windows, firs, some of them dressed in lights
+      for (let i = 0; i < 6; i++) {
+        const x = 90 + i * 245 + r() * 70;
+        const k = 0.8 + r() * 0.45;
+        wrapDraw(x, 40, (xx) => cabin(c, xx, f(xx) + 6, k, p));
+      }
+      for (let i = 0; i < 34; i++) {
         const x = r() * LW;
-        wrapDraw(x, 16, (xx) => pine(c, xx, f(xx) + 8, 30 + r() * 34, p.mid, true));
+        const h = 30 + r() * 34;
+        const lit = r() < 0.3;
+        const seed = Math.floor(r() * 1e6);
+        wrapDraw(x, 16, (xx) => {
+          pine(c, xx, f(xx) + 8, h, p.mid, true);
+          if (lit) xmasLights(c, xx, f(xx) + 8, h, seed);
+        });
       }
     } else {
       for (let i = 0; i < 4; i++) {
@@ -272,7 +285,13 @@ function makeLayers(b: number, s: number): Layers {
         if (i % 3 === 0) wrapDraw(x, 30, (xx) => haystack(c, xx, f(xx) + 4, p.near));
         else wrapDraw(x, 14, (xx) => poplar(c, xx, f(xx) + 6, 60 + r() * 50, p.near));
       } else if (b === 1) wrapDraw(x, 30, (xx) => deadTree(c, xx, f(xx) + 6, 70 + r() * 60, p.near, r));
-      else if (b === 2) wrapDraw(x, 20, (xx) => pine(c, xx, f(xx) + 8, 46 + r() * 40, p.near, true));
+      else if (b === 2) {
+        if (i % 4 === 1) {
+          const k = 0.8 + r() * 0.4;
+          const seed = Math.floor(r() * 1e6);
+          wrapDraw(x, 30, (xx) => snowman(c, xx, f(xx) + 6, k, seed));
+        } else wrapDraw(x, 20, (xx) => pine(c, xx, f(xx) + 8, 46 + r() * 40, p.near, true));
+      }
       else wrapDraw(x, 10, (xx) => grassTuft(c, xx, f(xx) + 4, p.near, 30));
     }
     if (b === 0) {
@@ -310,7 +329,7 @@ function makeLayers(b: number, s: number): Layers {
       for (let x = -20; x < LW + 20; x += 22) {
         const w = 22 + rr() * 16;
         const h = 6 + rr() * 6;
-        c.fillStyle = "rgba(120,160,200,0.35)";
+        c.fillStyle = "rgba(30,45,70,0.45)";
         c.beginPath();
         c.ellipse(x + 3, y0 + 4, w, h, 0, Math.PI, 0);
         c.fill();
@@ -330,7 +349,7 @@ function makeLayers(b: number, s: number): Layers {
         c.stroke();
       }
       for (let i = 0; i < 120; i++) {
-        c.fillStyle = `rgba(255,255,255,${0.5 + rr() * 0.5})`;
+        c.fillStyle = `rgba(220,232,250,${0.12 + rr() * 0.3})`;
         c.fillRect(rr() * LW, y0 - 6 + rr() * 34, 1.5, 1.5);
       }
     } else {
@@ -468,6 +487,177 @@ function house(c: CanvasRenderingContext2D, x: number, y: number, k: number, p: 
   c.restore();
 }
 
+/** Коледен Пирин: a log cabin with a heavy snow roof, warm windows, a wreath on the door and a smoking chimney. */
+function cabin(c: CanvasRenderingContext2D, x: number, y: number, k: number, p: Palette) {
+  const w = 40 * k;
+  const h = 24 * k;
+  c.fillStyle = "#2a2a3a";
+  c.fillRect(x - w / 2, y - h, w, h + 8);
+  // logs
+  c.strokeStyle = "rgba(0,0,0,0.25)";
+  c.lineWidth = 1;
+  for (let yy = y - h + 5 * k; yy < y + 6; yy += 5 * k) {
+    c.beginPath();
+    c.moveTo(x - w / 2, yy);
+    c.lineTo(x + w / 2, yy);
+    c.stroke();
+  }
+  // chimney + roof
+  c.fillStyle = "#2a2a3a";
+  c.fillRect(x + w * 0.2, y - h - 20 * k, 6 * k, 14 * k);
+  c.fillStyle = p.mid;
+  c.beginPath();
+  c.moveTo(x - w / 2 - 6, y - h);
+  c.lineTo(x, y - h - 20 * k);
+  c.lineTo(x + w / 2 + 6, y - h);
+  c.closePath();
+  c.fill();
+  // a thick snow blanket on the roof, rounded, hanging over the eaves
+  c.fillStyle = "#7d8da4";
+  c.beginPath();
+  c.moveTo(x - w / 2 - 8, y - h + 2);
+  c.quadraticCurveTo(x - w / 4, y - h - 14 * k, x, y - h - 22 * k);
+  c.quadraticCurveTo(x + w / 4, y - h - 14 * k, x + w / 2 + 8, y - h + 2);
+  c.quadraticCurveTo(x + w / 2 + 2, y - h - 4, x + w / 4, y - h - 6 * k);
+  c.quadraticCurveTo(x, y - h - 10 * k, x - w / 4, y - h - 6 * k);
+  c.quadraticCurveTo(x - w / 2 - 2, y - h - 4, x - w / 2 - 8, y - h + 2);
+  c.fill();
+  c.fillStyle = "#6f7f96";
+  c.fillRect(x + w * 0.2 - 1, y - h - 22 * k, 6 * k + 2, 3 * k);
+  // warm windows with a cross
+  c.save();
+  c.shadowColor = p.glow;
+  c.shadowBlur = 10;
+  c.fillStyle = p.glow;
+  c.fillRect(x - w * 0.36, y - h * 0.68, 8 * k, 7 * k);
+  c.fillRect(x + w * 0.14, y - h * 0.68, 8 * k, 7 * k);
+  c.restore();
+  c.fillStyle = "#2a2a3a";
+  c.fillRect(x - w * 0.36 + 3.5 * k, y - h * 0.68, 1, 7 * k);
+  c.fillRect(x + w * 0.14 + 3.5 * k, y - h * 0.68, 1, 7 * k);
+  // door with a wreath
+  c.fillStyle = "#1a1a26";
+  c.fillRect(x - 4 * k, y - 12 * k, 8 * k, 14 * k);
+  c.strokeStyle = "#2f6b3e";
+  c.lineWidth = 2 * k;
+  c.beginPath();
+  c.arc(x, y - 7 * k, 2.6 * k, 0, TAU);
+  c.stroke();
+  c.fillStyle = "#b8343a";
+  c.fillRect(x - 1 * k, y - 5 * k, 2 * k, 2 * k);
+  // smoke
+  c.fillStyle = "rgba(110,125,150,0.18)";
+  for (let s = 0; s < 4; s++) {
+    c.beginPath();
+    c.arc(x + w * 0.2 + 3 * k + s * 5 * k, y - h - 26 * k - s * 9 * k, (3 + s * 1.6) * k, 0, TAU);
+    c.fill();
+  }
+}
+
+/** Little coloured bulbs zig-zagging down a fir (cached into the layer, so they don't blink). */
+function xmasLights(c: CanvasRenderingContext2D, x: number, y: number, h: number, seed: number) {
+  const r = rng(seed);
+  const cols = ["255,90,90", "255,200,90", "110,220,140", "120,170,255"];
+  for (let k = 0; k < 9; k++) {
+    const t = (k + 0.5) / 9;
+    const yy = y - 4 - t * h * 0.95;
+    const half = (h / 3) * (1 - t) * 0.85;
+    const xx = x + (k % 2 ? half : -half) * (0.4 + r() * 0.5);
+    const col = cols[Math.floor(r() * cols.length)]!;
+    const g = c.createRadialGradient(xx, yy, 0, xx, yy, 4);
+    g.addColorStop(0, `rgba(${col},0.75)`);
+    g.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = g;
+    c.fillRect(xx - 4, yy - 4, 8, 8);
+    c.fillStyle = `rgba(${col},0.95)`;
+    c.fillRect(xx - 0.8, yy - 0.8, 1.6, 1.6);
+  }
+  // a star on top
+  c.fillStyle = "rgba(255,214,120,0.9)";
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rad = i % 2 ? 1.4 : 3.4;
+    c.lineTo(x + Math.cos(a) * rad, y - h * 1.0 - 2 + Math.sin(a) * rad);
+  }
+  c.closePath();
+  c.fill();
+}
+
+/** A snowman: muted snow (not bright white), coal eyes and buttons, a carrot nose, a scarf, a hat or a pot. */
+function snowman(c: CanvasRenderingContext2D, x: number, y: number, k: number, seed: number) {
+  const r = rng(seed);
+  const snow = (cx: number, cy: number, rad: number) => {
+    const g = c.createRadialGradient(cx - rad * 0.35, cy - rad * 0.4, rad * 0.1, cx, cy, rad);
+    g.addColorStop(0, "#8f9fb6");
+    g.addColorStop(1, "#56677f");
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(cx, cy, rad, 0, TAU);
+    c.fill();
+  };
+  const r1 = 13 * k;
+  const r2 = 9.5 * k;
+  const r3 = 7 * k;
+  const y1 = y - r1 + 2;
+  const y2 = y1 - r1 - r2 + 5 * k;
+  const y3 = y2 - r2 - r3 + 4 * k;
+  // stick arms
+  c.strokeStyle = "#3b2c22";
+  c.lineWidth = 1.6;
+  c.lineCap = "round";
+  const wave = r() < 0.5 ? -1 : 1;
+  c.beginPath();
+  c.moveTo(x - r2 * 0.8, y2);
+  c.lineTo(x - r2 * 2.1, y2 - 6 * k * wave);
+  c.moveTo(x - r2 * 1.7, y2 - 4 * k * wave);
+  c.lineTo(x - r2 * 2.0, y2 - 9 * k * wave);
+  c.moveTo(x + r2 * 0.8, y2);
+  c.lineTo(x + r2 * 2.1, y2 + 4 * k);
+  c.stroke();
+  snow(x, y1, r1);
+  snow(x, y2, r2);
+  snow(x, y3, r3);
+  // buttons + face
+  c.fillStyle = "#1a1a22";
+  for (let i = 0; i < 3; i++) c.fillRect(x - 1.2, y2 - r2 * 0.5 + i * r2 * 0.45, 2.4, 2.4);
+  c.fillRect(x - r3 * 0.42, y3 - r3 * 0.25, 2, 2);
+  c.fillRect(x + r3 * 0.22, y3 - r3 * 0.25, 2, 2);
+  c.fillStyle = "#d9772e";
+  c.beginPath();
+  c.moveTo(x - 0.5, y3 + 0.5);
+  c.lineTo(x - r3 * 1.2, y3 + 2.4);
+  c.lineTo(x - 0.5, y3 + 2.8);
+  c.closePath();
+  c.fill();
+  // scarf
+  const scarf = r() < 0.5 ? "#a8323a" : "#2f7a4a";
+  c.fillStyle = scarf;
+  c.fillRect(x - r3 * 1.05, y3 + r3 * 0.65, r3 * 2.1, 3.2 * k);
+  c.fillRect(x + r3 * 0.3, y3 + r3 * 0.65, 3.4 * k, 9 * k);
+  // hat: a black top hat or a red knitted cap
+  if (r() < 0.55) {
+    c.fillStyle = "#15151c";
+    c.fillRect(x - r3 * 1.05, y3 - r3 * 0.85, r3 * 2.1, 2.4 * k);
+    c.fillRect(x - r3 * 0.7, y3 - r3 * 0.85 - 9 * k, r3 * 1.4, 9 * k);
+    c.fillStyle = scarf;
+    c.fillRect(x - r3 * 0.7, y3 - r3 * 0.85 - 3 * k, r3 * 1.4, 1.6 * k);
+  } else {
+    c.fillStyle = "#a8323a";
+    c.beginPath();
+    c.moveTo(x - r3 * 0.95, y3 - r3 * 0.55);
+    c.quadraticCurveTo(x, y3 - r3 * 2.1, x + r3 * 1.1, y3 - r3 * 1.6);
+    c.lineTo(x + r3 * 0.95, y3 - r3 * 0.55);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "#8f9fb6";
+    c.beginPath();
+    c.arc(x + r3 * 1.15, y3 - r3 * 1.6, 2.2 * k, 0, TAU);
+    c.fill();
+    c.fillRect(x - r3 * 1.0, y3 - r3 * 0.7, r3 * 2.0, 2.2 * k);
+  }
+}
+
 function roundTree(c: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
   c.fillStyle = color;
   c.fillRect(x - 1.5, y - r, 3, r);
@@ -508,7 +698,7 @@ function pine(c: CanvasRenderingContext2D, x: number, y: number, h: number, colo
     c.closePath();
     c.fill();
     if (snow) {
-      c.fillStyle = "rgba(240,248,255,0.55)";
+      c.fillStyle = "rgba(160,178,204,0.45)";
       c.beginPath();
       c.moveTo(x - w * 0.5, yy - h / 4.4);
       c.lineTo(x, yy - h / 2.2);
@@ -841,7 +1031,7 @@ export class BatRenderer {
         const col = k === 1 ? "160,110,255" : "90,255,190";
         for (let x = -20; x < vw + 20; x += 14) {
           const y = 95 + k * 26 + Math.sin(x * 0.005 + now * 0.35 + k * 1.7) * 34 + Math.sin(x * 0.013 - now * 0.5) * 10;
-          const a = (0.07 + Math.sin(x * 0.01 + now * 0.8 + k) * 0.04) * a0;
+          const a = (0.035 + Math.sin(x * 0.01 + now * 0.8 + k) * 0.02) * a0;
           const gg = c.createLinearGradient(0, y - 60, 0, y + 20);
           gg.addColorStop(0, `rgba(${col},0)`);
           gg.addColorStop(0.75, `rgba(${col},${a})`);
@@ -1008,7 +1198,7 @@ export class BatRenderer {
       if (q.y < -10) q.y = GROUND - 5;
       const x = (((q.x - camX * (0.4 + q.size * 0.6)) % (vw + 40)) + vw + 40) % (vw + 40) - 20;
       if (kind === "snow") {
-        c.fillStyle = `rgba(255,255,255,${(0.5 + q.size * 0.4) * a0})`;
+        c.fillStyle = `rgba(220,230,245,${(0.3 + q.size * 0.3) * a0})`;
         c.beginPath();
         c.arc(x, q.y, 1 + q.size * 1.8, 0, TAU);
         c.fill();

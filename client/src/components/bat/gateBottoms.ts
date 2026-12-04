@@ -7,6 +7,7 @@
  * небе = chipped rune blocks with a crystal capital and violet bells climbing up. Static parts are seeded by the gate.
  */
 import { GROUND, rng } from "./engine";
+import { garland } from "./gateTops";
 
 const TAU = Math.PI * 2;
 const FLOOR = GROUND + 8;
@@ -312,28 +313,29 @@ export function botIce(c: CanvasRenderingContext2D, x: number, w: number, bot: n
   const capH = 16;
   const top = bot + capH - 4;
   const ig = c.createLinearGradient(x, 0, x + w, 0);
-  ig.addColorStop(0, "rgba(55,120,180,0.96)");
-  ig.addColorStop(0.35, "rgba(210,242,255,0.97)");
-  ig.addColorStop(1, "rgba(50,112,172,0.96)");
+  // 2026-12-04: deep, calm ice (the near-white centre was hard on the eyes)
+  ig.addColorStop(0, "rgba(22,44,74,0.97)");
+  ig.addColorStop(0.35, "rgba(92,124,160,0.97)");
+  ig.addColorStop(1, "rgba(20,40,68,0.97)");
   c.fillStyle = ig;
   raggedUp(c, x, w, top, seed + 2, 4, 24);
   c.fill();
   // layered bands of old ice
   for (let y = top + 40; y < FLOOR; y += 34 + r() * 20) {
-    c.strokeStyle = "rgba(30,80,140,0.28)";
+    c.strokeStyle = "rgba(8,20,40,0.35)";
     c.lineWidth = 3;
     c.beginPath();
     c.moveTo(x + 2, y);
     c.quadraticCurveTo(x + w / 2, y + (r() - 0.5) * 12, x + w - 2, y + (r() - 0.5) * 6);
     c.stroke();
   }
-  c.fillStyle = "rgba(255,255,255,0.55)";
+  c.fillStyle = "rgba(200,220,245,0.3)";
   for (let k = 0; k < 10; k++) {
     c.beginPath();
     c.arc(x + 8 + r() * (w - 16), top + 20 + r() * (FLOOR - top - 30), 0.8 + r() * 2.2, 0, TAU);
     c.fill();
   }
-  c.strokeStyle = "rgba(255,255,255,0.6)";
+  c.strokeStyle = "rgba(190,210,235,0.3)";
   c.lineWidth = 1.3;
   for (let k = 0; k < 3; k++) {
     let cx = x + 8 + r() * (w - 16);
@@ -348,10 +350,10 @@ export function botIce(c: CanvasRenderingContext2D, x: number, w: number, bot: n
     }
     c.stroke();
   }
-  c.fillStyle = "rgba(255,255,255,0.35)";
+  c.fillStyle = "rgba(200,220,245,0.16)";
   c.fillRect(x + w * 0.22, top, 3, FLOOR - top);
   // the snow overhang, with drips hanging down the sides
-  c.fillStyle = "#f6fbff";
+  c.fillStyle = "#8a9bb3";
   c.beginPath();
   c.moveTo(x - 7, bot + capH);
   c.quadraticCurveTo(x - 8, bot + 2, x + 10, bot + 1);
@@ -364,15 +366,18 @@ export function botIce(c: CanvasRenderingContext2D, x: number, w: number, bot: n
   }
   c.closePath();
   c.fill();
-  c.fillStyle = "rgba(140,180,220,0.35)";
+  c.fillStyle = "rgba(40,60,90,0.4)";
   c.fillRect(x - 6, bot + capH - 3, w + 12, 3);
   // sparkles in the snow
   for (let k = 0; k < 5; k++) {
     const tw = 0.5 + Math.sin(now * 3 + k * 2 + seed) * 0.5;
-    c.fillStyle = `rgba(255,255,255,${tw})`;
+    c.fillStyle = `rgba(220,232,250,${tw * 0.45})`;
     c.fillRect(x + r() * w, bot + 3 + r() * 8, 1.6, 1.6);
   }
-  // a cluster of crystals at the foot
+  // Christmas: a garland across the column and a wrapped present at its foot
+  garland(c, x, w, bot + capH + 14, 6, (seed + 2) % 4, now);
+  present(c, x + (seed % 2 ? w - 10 : 10), FLOOR - 2, seed);
+  // a cluster of (darker) crystals at the foot
   const cx = x + (r() < 0.5 ? -4 : w + 4);
   for (let k = 0; k < 3; k++) {
     const h = 16 + k * 7 - (k === 2 ? 10 : 0);
@@ -381,8 +386,8 @@ export function botIce(c: CanvasRenderingContext2D, x: number, w: number, bot: n
     c.translate(cx + (k - 1) * 6, FLOOR - 4);
     c.rotate(a);
     const cg = c.createLinearGradient(-4, 0, 4, 0);
-    cg.addColorStop(0, "rgba(150,210,255,0.95)");
-    cg.addColorStop(1, "rgba(240,252,255,0.95)");
+    cg.addColorStop(0, "rgba(60,90,130,0.95)");
+    cg.addColorStop(1, "rgba(120,150,190,0.95)");
     c.fillStyle = cg;
     c.beginPath();
     c.moveTo(-4, 0);
@@ -396,8 +401,26 @@ export function botIce(c: CanvasRenderingContext2D, x: number, w: number, bot: n
   }
   c.save();
   c.globalCompositeOperation = "lighter";
-  glow(c, x + w / 2, bot + 8, 44, "180,235,255", 0.2);
+  glow(c, x + w / 2, bot + 8, 44, "255,200,120", 0.06);
   c.restore();
+}
+
+function present(c: CanvasRenderingContext2D, x: number, y: number, seed: number) {
+  const box = ["#8e2c34", "#2a6a44", "#3a4f8a", "#8a6a2a"][seed % 4]!;
+  const s = 12 + (seed % 3) * 2;
+  c.fillStyle = box;
+  c.fillRect(x - s / 2, y - s, s, s);
+  c.fillStyle = "rgba(0,0,0,0.25)";
+  c.fillRect(x + s / 6, y - s, s / 3, s);
+  c.fillStyle = "#d8b25a";
+  c.fillRect(x - 1.2, y - s, 2.4, s);
+  c.fillRect(x - s / 2, y - s / 2 - 1.2, s, 2.4);
+  c.strokeStyle = "#d8b25a";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.ellipse(x - 3, y - s - 2, 3, 2, -0.5, 0, TAU);
+  c.ellipse(x + 3, y - s - 2, 3, 2, 0.5, 0, TAU);
+  c.stroke();
 }
 
 /* ───────────── Звездното небе: rune blocks ───────────── */

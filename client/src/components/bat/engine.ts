@@ -26,8 +26,8 @@ export function biomeOf(score: number): number {
   return Math.floor((score - 90) / 25) % 4;
 }
 
-export const BIOME_NAMES = ["Нощното село", "Мъртвата гора", "Пирин", "Звездното небе"];
-export const BIOME_NAMES_EN = ["The night village", "The dead forest", "Pirin", "The starry sky"];
+export const BIOME_NAMES = ["Нощното село", "Мъртвата гора", "Коледен Пирин", "Звездното небе"];
+export const BIOME_NAMES_EN = ["The night village", "The dead forest", "Christmas in Pirin", "The starry sky"];
 
 export interface Gate {
   i: number; // 0-based: passing it makes the score i + 1
