@@ -622,6 +622,10 @@ Owner pronouns unknown: use they/them.
 - Don't touch `updatedAt` of music state without folding elapsed time into `positionSeconds` (restart bug).
 - `videoTrack.contentHint = "detail"` forces screencast mode (low fps) — keep "motion" for games/video.
 - Older deployed clients keep talking to the shared server: change it additively.
+- Game music in a background tab (2026-12-04): window timers fire ≤ 1/s there → the 0.15 s note schedulers crackled.
+  `utils/audioTicker.ts` (`startAudioTicker` = a blob-Worker interval, `audioLookahead` = ≥ 1.2 s while hidden) drives
+  `blocks/music.ts` (Шметрис/Шмиксер/Шмиркленд) and `bat/audio.ts` — use it for any new scheduler.
+- Шмиркленд bosses: from wave 4 (`BOSS_FROM`) in endless AND missions (boss rush = every wave).
 - Stale LIVE (2026-11-26): `isScreenSharing` lives in the Render roster and only the streamer clears it. Now the streamer's
   app runs `startShareWatchdog` (SfuMediaManager `screenShareAlive`: producer/track/send transport; 3 misses ≈ 9 s → stop +
   notice), a viewer's Watch checks `hasScreenFrom(userId)` after 5 s and drops the LIVE locally, and the server re-broadcasts

@@ -6,6 +6,8 @@
  * sound effects are tuned to the song's scale, so every point "rings in tune".
  */
 
+import { audioLookahead, startAudioTicker } from "../../utils/audioTicker";
+
 type Inst = "box" | "kalimba" | "celesta" | "pluck";
 
 interface Song {
@@ -158,7 +160,8 @@ class BatAudio {
   private verb!: GainNode; // send → reverb
   private delay!: GainNode; // send → echo
   private noise!: AudioBuffer;
-  private timer: number | null = null;
+  /** stops the scheduler tick (a worker timer: keeps time in a background tab) */
+  private timer: (() => void) | null = null;
   private nextTime = 0;
   private step = 0; // 0..127 (8 bars of 16ths)
   private song = 0;
@@ -259,11 +262,11 @@ class BatAudio {
     this.preload();
     this.nextTime = ctx.currentTime + 0.1;
     this.tone.frequency.setTargetAtTime(SONGS[this.song]!.tone, ctx.currentTime, 0.2);
-    this.timer = window.setInterval(() => this.pump(), 25);
+    this.timer = startAudioTicker(() => this.pump(), 25);
   }
 
   stop() {
-    if (this.timer !== null) window.clearInterval(this.timer);
+    this.timer?.();
     this.timer = null;
   }
 
@@ -279,7 +282,8 @@ class BatAudio {
     if (!ctx) return;
     const now = ctx.currentTime;
     if (this.nextTime < now - 0.3) this.nextTime = now + 0.05;
-    while (this.nextTime < now + 0.15) {
+    const ahead = now + audioLookahead(0.15);
+    while (this.nextTime < ahead) {
       // a new place: change song on the next bar line
       if (this.pendingSong !== null && this.step % 16 === 0) {
         this.song = this.pendingSong;

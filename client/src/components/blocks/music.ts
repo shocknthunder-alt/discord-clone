@@ -1,4 +1,5 @@
 import { audioGraph, setMusicVolume } from "./sounds";
+import { audioLookahead, startAudioTicker } from "../../utils/audioTicker";
 
 // 🎵 Background music for Шметрис — our own tunes, synthesized with WebAudio (no files).
 // Every two levels is a different style with its own instruments, drums, key and tempo:
@@ -1000,7 +1001,8 @@ export class MusicPlayer {
   private loop = 0; // times round the 4 bars
   private song = 0; // with set.rotate
   private nextTime = 0;
-  private timer: number | null = null;
+  /** stops the scheduler tick (a worker timer: keeps time in a background tab) */
+  private timer: (() => void) | null = null;
   private pendingLevel: number | null = null;
   danger = false;
 
@@ -1033,11 +1035,11 @@ export class MusicPlayer {
     if (!g || this.timer !== null) return;
     g.musicTone.frequency.setTargetAtTime(this.style.tone, g.ctx.currentTime, 0.05);
     this.nextTime = g.ctx.currentTime + 0.08;
-    this.timer = window.setInterval(() => this.pump(), 25);
+    this.timer = startAudioTicker(() => this.pump(), 25);
   }
 
   pause() {
-    if (this.timer !== null) window.clearInterval(this.timer);
+    this.timer?.();
     this.timer = null;
   }
 
@@ -1080,7 +1082,8 @@ export class MusicPlayer {
     const now = g.ctx.currentTime;
     // fell far behind (tab was asleep): jump ahead instead of playing everything at once
     if (this.nextTime < now - 0.25) this.nextTime = now + 0.05;
-    while (this.nextTime < now + 0.14) {
+    const ahead = now + audioLookahead(0.14);
+    while (this.nextTime < ahead) {
       if (this.step % 16 === 0 && this.pendingLevel !== null) {
         this.apply(this.pendingLevel);
         this.pendingLevel = null;
