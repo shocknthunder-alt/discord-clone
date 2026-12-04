@@ -116,6 +116,10 @@ export interface DrawOpts {
   map?: SurvMapId;
   /** 🌗 the time of day: k = how dark the night is (0..1), dusk = warm light near dawn / dusk (0..1) */
   day?: { k: number; dusk: number; blood?: boolean };
+  /** 🎯 targets of the running mission / task / event: big arrows at the edge, a bouncing pointer when on screen */
+  goals?: { x: number; y: number; icon: string; col: string; label?: string }[];
+  /** px on the right covered by the goals panel: the edge arrows stay left of it */
+  insetR?: number;
 }
 
 /** World units visible at least (the zoom fits this into the canvas). */
@@ -2151,18 +2155,25 @@ export class Renderer {
       c.fillRect(0, 0, this.w, this.h);
     }
 
+    // where a ray from the screen centre at angle a leaves the box inset by m (and by the goals panel on the right)
+    const insetR = Math.min(this.w * 0.4, o.insetR ?? 0);
+    const edge = (a: number, m: number): [number, number] => {
+      const cx = this.w / 2;
+      const cy = this.h / 2;
+      const dx = Math.cos(a) || 1e-6;
+      const dy = Math.sin(a) || 1e-6;
+      const tx = dx > 0 ? (this.w - m - insetR - cx) / dx : (m - cx) / dx;
+      const ty = dy > 0 ? (this.h - m - cy) / dy : (m - cy) / dy;
+      const t = Math.max(0, Math.min(tx, ty));
+      return [cx + dx * t, cy + dy * t];
+    };
     // arrows to things off screen: chests, the shrine, the boss, teammates
     const arrow = (x: number, y: number, col: string, label: string) => {
       if (onScreen(x, y, -30)) return;
       const sx = (x - x0) * z;
       const sy = (y - y0) * z;
-      const cx = this.w / 2;
-      const cy = this.h / 2;
-      const a = Math.atan2(sy - cy, sx - cx);
-      const m = 28;
-      const t = Math.min(Math.abs((cx - m) / (Math.cos(a) || 1e-6)), Math.abs((cy - m) / (Math.sin(a) || 1e-6)));
-      const ax = cx + Math.cos(a) * t;
-      const ay = cy + Math.sin(a) * t;
+      const a = Math.atan2(sy - this.h / 2, sx - this.w / 2);
+      const [ax, ay] = edge(a, 28);
       c.save();
       c.translate(ax, ay);
       c.rotate(a);
@@ -2181,6 +2192,98 @@ export class Renderer {
       c.textAlign = "center";
       c.fillText(label, ax - Math.cos(a) * 18, ay - Math.sin(a) * 18 + 5);
     };
+    // 🎯 the goals (2026-12-04): bigger, pulsing arrows with the distance; on screen a bouncing pointer + a word
+    const goalAt = new Set<string>();
+    for (const gl of o.goals ?? []) {
+      goalAt.add(`${Math.round(gl.x)},${Math.round(gl.y)}`);
+      const sx = (gl.x - x0) * z;
+      const sy = (gl.y - y0) * z;
+      const pulse = 0.5 + 0.5 * Math.sin(this.clock * 6);
+      if (onScreen(gl.x, gl.y, -30)) {
+        const bob = Math.sin(this.clock * 5) * 5;
+        const ty = sy - 46 * z - 18 + bob;
+        c.save();
+        c.globalAlpha = 0.5 + 0.35 * pulse;
+        c.strokeStyle = gl.col;
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.ellipse(sx, sy + 6 * z, (30 + 8 * pulse) * z, (14 + 4 * pulse) * z, 0, 0, Math.PI * 2);
+        c.stroke();
+        c.globalAlpha = 1;
+        c.beginPath();
+        c.moveTo(sx, ty + 14);
+        c.lineTo(sx - 10, ty);
+        c.lineTo(sx - 4, ty);
+        c.lineTo(sx - 4, ty - 10);
+        c.lineTo(sx + 4, ty - 10);
+        c.lineTo(sx + 4, ty);
+        c.lineTo(sx + 10, ty);
+        c.closePath();
+        c.fillStyle = gl.col;
+        c.fill();
+        c.strokeStyle = "rgba(0,0,0,0.7)";
+        c.lineWidth = 1.5;
+        c.stroke();
+        if (gl.label) {
+          c.font = "bold 13px system-ui, sans-serif";
+          c.textAlign = "center";
+          c.lineWidth = 3.5;
+          c.strokeStyle = "rgba(0,0,0,0.8)";
+          c.strokeText(gl.label, sx, ty - 16);
+          c.fillStyle = "#fff";
+          c.fillText(gl.label, sx, ty - 16);
+        }
+        c.restore();
+        continue;
+      }
+      const cy = this.h / 2;
+      const a = Math.atan2(sy - cy, sx - this.w / 2);
+      const [ax, ay] = edge(a, 40);
+      const s = 1.5 + 0.25 * pulse;
+      c.save();
+      c.translate(ax, ay);
+      c.beginPath();
+      c.arc(0, 0, 21, 0, Math.PI * 2);
+      c.fillStyle = "rgba(0,0,0,0.62)";
+      c.fill();
+      c.strokeStyle = gl.col;
+      c.lineWidth = 2;
+      c.stroke();
+      c.font = "16px system-ui, sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(gl.icon, 0, 1);
+      c.rotate(a);
+      c.translate(27, 0);
+      c.scale(s, s);
+      c.beginPath();
+      c.moveTo(9, 0);
+      c.lineTo(-5, -7);
+      c.lineTo(-2, 0);
+      c.lineTo(-5, 7);
+      c.closePath();
+      c.fillStyle = gl.col;
+      c.shadowColor = gl.col;
+      c.shadowBlur = 10 * pulse;
+      c.fill();
+      c.restore();
+      // the distance, in "metres" like the panel
+      const meters = Math.max(1, Math.round(Math.hypot(gl.x - (x0 + this.w / 2 / z), gl.y - (y0 + this.h / 2 / z)) / 22));
+      c.save();
+      c.font = "bold 11px system-ui, sans-serif";
+      c.textAlign = "center";
+      c.lineWidth = 3;
+      c.strokeStyle = "rgba(0,0,0,0.85)";
+      const ly = ay + (ay > cy ? -30 : 34);
+      c.strokeText(`${meters} м`, ax, ly);
+      c.fillStyle = "#fff";
+      c.fillText(`${meters} м`, ax, ly);
+      c.restore();
+    }
+    const plain = (x: number, y: number, col: string, label: string) => {
+      if (!goalAt.has(`${Math.round(x)},${Math.round(y)}`)) arrow(x, y, col, label);
+    };
+    for (const e of v.enemies) if (e.type === "runchest") plain(e.x, e.y, "#ffd34d", "📦");
     for (const g of v.gems) if (g.k === GK.chest) arrow(g.x, g.y, "#ffd34d", "📦");
     for (const g of v.gems) if (g.k === GK.relic) arrow(g.x, g.y, "#c890ff", "💎");
     for (const g of v.gems) if (g.k >= GK.item && g.k <= GK.item + 4) arrow(g.x, g.y, RARITY[g.k - GK.item]!.color, "🎒");
@@ -2206,14 +2309,14 @@ export class Renderer {
       c.fillText(txt, sx, sy + 0.5);
     }
     c.restore();
-    for (const m of v.marks) if (m.kind === MK.shrine) arrow(m.x, m.y, "#ffe27a", "🕯️");
-    for (const m of v.marks) if (m.kind === MK.wisp) arrow(m.x, m.y, "#9fd8ff", "✨");
+    for (const m of v.marks) if (m.kind === MK.shrine) plain(m.x, m.y, "#ffe27a", "🕯️");
+    for (const m of v.marks) if (m.kind === MK.wisp) plain(m.x, m.y, "#9fd8ff", "✨");
     for (const m of v.marks) if (m.kind === MK.deal) arrow(m.x, m.y, "#ff4d6a", "⚖️");
     for (const m of v.marks) if (m.kind === MK.merchant) arrow(m.x, m.y, "#ffd34d", "🛒");
-    for (const m of v.marks) if (m.kind === MK.fire && m.p < 1) arrow(m.x, m.y, "#ffb02e", "🔥");
-    for (const m of v.marks) if (m.kind === MK.portal) arrow(m.x, m.y, "#c890ff", "🌀");
-    for (const e of v.enemies) if (e.type === "altar") arrow(e.x, e.y, "#ffb02a", "🗿");
-    for (const e of v.enemies) if (ENEMIES[e.type].boss) arrow(e.x, e.y, "#ff4a3a", "💀");
+    for (const m of v.marks) if (m.kind === MK.fire && m.p < 1) plain(m.x, m.y, "#ffb02e", "🔥");
+    for (const m of v.marks) if (m.kind === MK.portal) plain(m.x, m.y, "#c890ff", "🌀");
+    for (const e of v.enemies) if (e.type === "altar") plain(e.x, e.y, "#ffb02a", "🗿");
+    for (const e of v.enemies) if (ENEMIES[e.type].boss) plain(e.x, e.y, "#ff4a3a", "💀");
     for (const p of v.players) if (p.uid !== o.me && !(p as { gone?: boolean }).gone) arrow(p.x, p.y, p.dead ? "#9cff9c" : "#8ac8ff", p.dead ? "🪦" : "🙂");
   }
 }

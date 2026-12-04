@@ -292,7 +292,7 @@ test.describe("🧟 Шмиркленд", () => {
     await expect(a.page.locator(".sv-map.locked")).toHaveCount(6);
     await a.page.locator(".sv-modes button", { hasText: "Мисия" }).click();
     await a.page.getByRole("button", { name: /Играй сам/ }).click();
-    await expect(a.page.locator(".sv-mission")).toContainText("Капища 0/5");
+    await expect(a.page.locator(".sv-q.card-mission")).toContainText("0/5 капища");
     expect(await w(a.page, (x) => x.enemies.filter((e) => e.type === "altar").length)).toBe(5);
 
     // a sanctuary falls → the gods' cards
@@ -314,7 +314,7 @@ test.describe("🧟 Шмиркленд", () => {
     }
     // the portal → the giant
     await expect.poll(() => w(a.page, (x) => x.missionPhase)).toBe(1);
-    await expect(a.page.locator(".sv-mission")).toContainText("портала");
+    await expect(a.page.locator(".sv-q.card-mission")).toContainText("Порталът се отвори");
     await w(a.page, (x) => {
       const m = x.marks.find((k) => k.kind === 7)!;
       x.players[0]!.x = m.x;

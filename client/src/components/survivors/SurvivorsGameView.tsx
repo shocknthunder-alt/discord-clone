@@ -96,6 +96,8 @@ import { DayDial } from "./DayDial";
 import { CONS, FX, MERCHANT_NAME, WARE_TEXT, dayCycle, World, isBossWave, isBossWaveIn, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
 import { SNAP_HZ, decodeSnapshot, encodeSnapshot, lerpView, type GuestInput, type GuestMsg, type HostMsg, type NetPlayer, type Snapshot } from "./net";
 import { Renderer } from "./render";
+import { QuestPanel, type QuestAims } from "./QuestPanel";
+import { questAims, questGoals, type QuestGoal } from "./quests";
 import type { Renderer3D } from "./render3d";
 
 /** does this browser do WebGL2 (the 3D layer is loaded only when it is used: three.js is big) */
@@ -157,7 +159,11 @@ interface Session {
 interface Hud {
   /** 🩸 the blood moon is up */
   blood?: boolean;
-  task: { text: string; progress: number; target: number; state: number } | null;
+  task: { text: string; progress: number; target: number; state: number; kind?: string; type?: string } | null;
+  /** 🎪 the running map event */
+  event: { id: string; t: number } | null;
+  /** 🎯 direction + distance to the nearest target of each goal (for the side panel's compass) */
+  aims: QuestAims;
   theme: string;
   t: number;
   level: number;
@@ -1139,6 +1145,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     let raf = 0;
     let last = performance.now();
     let lastHud = 0;
+    let qwAt = -1e9;
+    let qwPx = 0;
     const inputs = new Map<string, Input>();
 
     const frame = (now: number) => {
@@ -1152,7 +1160,17 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       let view: RView | null = null;
       let camX = 0;
       let camY = 0;
-      let hudSrc: Omit<Hud, "me" | "team"> & { players: NetPlayer[] } | null = null;
+      let goals: QuestGoal[] = [];
+      // the open goals panel covers the right edge: the arrows move in (its width, read at most every 250 ms)
+      const questW = () => {
+        if (now - qwAt > 250) {
+          qwAt = now;
+          const el = wrapRef.current?.querySelector(".sv-quests:not(.min)") as HTMLElement | null;
+          qwPx = el ? el.offsetWidth + 16 : 0;
+        }
+        return qwPx;
+      };
+      let hudSrc: Omit<Hud, "me" | "team" | "aims"> & { players: NetPlayer[] } | null = null;
 
       if (s.world) {
         const w = s.world;
@@ -1242,7 +1260,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           waveLeft: w.waveLeft,
           waveTotal: w.waveTotal,
           streak: w.streak,
-          task: w.task ? { text: w.task.text, progress: Math.floor(w.task.progress), target: w.task.target, state: w.task.state } : null,
+          task: w.task ? { text: w.task.text, progress: Math.floor(w.task.progress), target: w.task.target, state: w.task.state, kind: w.task.kind, type: w.task.type } : null,
+          event: w.event ? { id: w.event.id, t: w.event.t } : null,
           theme: w.theme,
           mission: w.missionView,
           players: w.players.map((p) => ({ ...p, speed: p.st.speed, skillMax: HEROES[p.hero].skill.cd, weapons: p.weapons })) as unknown as NetPlayer[],
@@ -1331,6 +1350,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           waveTotal: c.waveTotal,
           streak: c.streak,
           task: c.task,
+          event: c.event,
           theme: c.theme,
           mission: c.mission,
           players: c.view.players,
@@ -1344,7 +1364,9 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         const me = s.mode === "spec" ? null : myId;
         const dn = dayCycle(hudSrc?.t ?? 0);
         const day = { k: dn.k, dusk: dn.dusk, blood: !!view.blood };
-        r.draw(view, { me, night, numbers: numbersRef.current, fxAlpha: fxAlphaRef.current, camX, camY, three, map: s.map, day }, dt);
+        // 🎯 where the goals are: big arrows at the screen edge + the panel's compass
+        goals = hudSrc ? questGoals(view, { task: hudSrc.task as never, event: hudSrc.event as never, mission: hudSrc.mission }) : [];
+        r.draw(view, { me, night, numbers: numbersRef.current, fxAlpha: fxAlphaRef.current, camX, camY, three, map: s.map, day, goals, insetR: questW() }, dt);
         if (three) g3!.render(view, { me, camX: camX + r.shakeX, camY: camY + r.shakeY, zoom: r.zNow, night, map: s.map, dayK: dn.k }, dt);
       }
 
@@ -1358,6 +1380,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         const mine = players.find((p) => p.uid === myId) ?? null;
         setHud({
           ...hudSrc,
+          aims: questAims(goals, camX, camY),
           me: mine ? { ...mine, skillMax: HEROES[mine.hero].skill.cd } : null,
           team: players.map((p) => ({ uid: p.uid, name: p.name, hero: p.hero, hp: p.hp, maxHp: p.maxHp, dead: p.dead, gone: !!(p as { gone?: boolean }).gone })),
         });
@@ -2927,6 +2950,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             <div style={{ width: `${Math.min(100, (hud.xp / Math.max(1, hud.xpNext)) * 100)}%` }} />
             <span>Ниво {hud.level}</span>
           </div>
+          {/* 🎯 (2026-12-04) the mission, wave task and event live on the side now, with a compass to their targets */}
+          <QuestPanel task={hud.task} event={hud.event} mission={hud.mission} aims={hud.aims ?? {}} fmtTime={fmtTime} />
           <div className={`sv-hud-top ${offers ? "over-cards" : ""}`}>
             <div className="sv-loadout">
               <div className="sv-weapons">
@@ -3017,32 +3042,6 @@ ${PASSIVES[id].desc}
               <span>
                 ⏱ {fmtTime(hud.t)} · 💀 {hud.kills} · 🪙 {hud.gold}
               </span>
-              {hud.mission && (
-                <div className={`sv-mission ph${hud.mission.phase}`}>
-                  {hud.mission.phase === 0 && (
-                    <>
-                      🗿 Капища {hud.mission.total - hud.mission.left}/{hud.mission.total} · ⏳ {fmtTime(hud.mission.tLeft)}
-                    </>
-                  )}
-                  {hud.mission.phase === 1 && <>🌀 Застанете в портала, за да призовете великана! · ⏳ {fmtTime(hud.mission.tLeft)}</>}
-                  {hud.mission.phase === 2 && <>⚔️ Повалете великана!</>}
-                  {hud.mission.phase === 3 && <>🏆 Победа!</>}
-                </div>
-              )}
-              {hud.task && (
-                <div className={`sv-task ${hud.task.state > 0 ? "done" : hud.task.state < 0 ? "failed" : ""}`}>
-                  <span>
-                    🎯 {hud.task.text} {hud.task.state === 0 && `(${hud.task.progress}/${hud.task.target})`}
-                    {hud.task.state > 0 && " ✅"}
-                    {hud.task.state < 0 && " ❌"}
-                  </span>
-                  {hud.task.state === 0 && (
-                    <div>
-                      <div style={{ width: `${Math.min(100, (hud.task.progress / hud.task.target) * 100)}%` }} />
-                    </div>
-                  )}
-                </div>
-              )}
               {hud.streak >= 10 && (
                 <span className={`sv-streak ${hud.streak >= 100 ? "hot" : ""}`} key={Math.floor(hud.streak / 25)}>
                   🔥 Серия ×{hud.streak}

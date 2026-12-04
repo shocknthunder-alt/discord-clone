@@ -52,7 +52,8 @@ export interface Snapshot {
   waveLeft: number;
   waveTotal: number;
   streak: number;
-  task: { text: string; progress: number; target: number; state: number } | null;
+  task: { text: string; progress: number; target: number; state: number; kind?: string; type?: string } | null;
+  event: { id: string; t: number } | null;
   theme: string;
   tasksDone: number;
   bestStreak: number;
@@ -86,7 +87,10 @@ interface Wire {
   bm?: number;
   c: [number, string[]];
   bl: string | null;
-  tk?: [string, number, number, number] | null;
+  /** text progress target state (+ 2026-12-04: kind, enemy type) */
+  tk?: [string, number, number, number, string?, string?] | null;
+  /** 🎪 (2026-12-04, optional) the running map event: id, seconds left */
+  ev?: [string, number];
   th?: string;
   /** tasks done, best streak, kinds of bosses beaten */
   ac?: [number, number, string[]];
@@ -199,7 +203,8 @@ export function encodeSnapshot(w: World, fx: Fx[], withGems: boolean): Wire {
     b: w.boss && !w.boss.dead ? [w.boss.type, Math.max(0, Math.round(w.boss.hp)), Math.round(w.boss.maxHp), w.boss.phase] : null,
     c: [w.choosing ? 1 : 0, w.choosing ? w.players.filter((x) => !x.gone && !w.picked.has(x.uid)).map((x) => x.uid) : []],
     bl: w.blessing?.id ?? null,
-    tk: w.task ? [w.task.text, Math.floor(w.task.progress), w.task.target, w.task.state] : null,
+    tk: w.task ? [w.task.text, Math.floor(w.task.progress), w.task.target, w.task.state, w.task.kind, w.task.type ?? ""] : null,
+    ...(w.event ? { ev: [w.event.id, Math.round(w.event.t)] as [string, number] } : {}),
     th: w.theme,
     ac: [w.tasksDone, Math.max(w.bestStreak, w.streak), [...w.bossTypes]],
     ...(w.mission ? { ms: [w.altarsLeft, w.missionView!.total, w.missionView!.phase, Math.round(w.missionView!.tLeft), w.won ? 1 : 0] as [number, number, number, number, number] } : {}),
@@ -325,7 +330,8 @@ export function decodeSnapshot(raw: unknown, prevGems: RGem[]): Snapshot | null 
     waveLeft: waveLeft ?? 0,
     waveTotal: waveTotal ?? 0,
     streak: streak ?? 0,
-    task: w.tk ? { text: w.tk[0], progress: w.tk[1], target: w.tk[2], state: w.tk[3] } : null,
+    task: w.tk ? { text: w.tk[0], progress: w.tk[1], target: w.tk[2], state: w.tk[3], kind: w.tk[4], type: w.tk[5] || undefined } : null,
+    event: w.ev ? { id: w.ev[0], t: w.ev[1] } : null,
     theme: w.th ?? "",
     tasksDone: w.ac?.[0] ?? 0,
     bestStreak: w.ac?.[1] ?? 0,

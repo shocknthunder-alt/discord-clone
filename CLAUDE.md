@@ -629,6 +629,11 @@ Owner pronouns unknown: use they/them.
   too → `webrtc/gameAudioTap.ts`: game AudioContexts `registerGameAudio(ctx, out)` (blocks/sounds.ts, bat/audio.ts — add new
   game audio graphs there), `mixGameAudio(screenStream)` in toggleScreenShare (desktop native + screen, or browser monitor),
   `stopGameAudioMix()` next to every `stopNativeAppAudio()`.
+- Шмиркленд 🎯 goals panel (2026-12-04): mission / wave task / map event left the top HUD for `QuestPanel.tsx` (right side,
+  `.sv-quests`, fold = localStorage `survQuestsMin`, click a card = hide its text) with a compass + metres to the nearest
+  target; `quests.ts` = texts (`TASK_HOW`, `EVENT_HOW`, `MISSION_HOW`) + `questGoals(view, …)` targets → `DrawOpts.goals`
+  (pulsing edge arrows with metres, bouncing pointer + word when on screen), `insetR` keeps edge arrows left of the panel.
+  Net: `tk` carries kind + enemy type, `ev` = [event id, s left] (optional). The runaway chest has an arrow at last.
 - Шмиркленд bosses: from wave 4 (`BOSS_FROM`) in endless AND missions (boss rush = every wave).
 - Stale LIVE (2026-11-26): `isScreenSharing` lives in the Render roster and only the streamer clears it. Now the streamer's
   app runs `startShareWatchdog` (SfuMediaManager `screenShareAlive`: producer/track/send transport; 3 misses ≈ 9 s → stop +

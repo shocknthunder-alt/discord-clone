@@ -3063,3 +3063,201 @@
     transform-origin: top right;
   }
 }
+
+/* 🎯 (2026-12-04) goals on the side: mission, wave task, event — what to do + a compass to the target */
+.sv-quests {
+  position: absolute;
+  right: 10px;
+  top: 210px;
+  width: 272px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  z-index: 4;
+  pointer-events: auto;
+  font-size: 13px;
+  color: #f4ecd8;
+}
+.sv-quests.min {
+  width: auto;
+  align-items: flex-end;
+}
+.sv-q-head {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 210, 80, 0.45);
+  background: rgba(10, 8, 4, 0.72);
+  color: #ffe6a3;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+.sv-q-head b {
+  background: #ff8a3d;
+  color: #1a0d00;
+  border-radius: 999px;
+  padding: 0 6px;
+  animation: sv-q-ping 1.6s ease-in-out infinite;
+}
+.sv-q-head span {
+  opacity: 0.7;
+  font-size: 10px;
+}
+.sv-q {
+  --qc: #ffd34d;
+  position: relative;
+  background: linear-gradient(180deg, rgba(22, 16, 8, 0.88), rgba(8, 6, 4, 0.84));
+  border: 1px solid color-mix(in srgb, var(--qc) 55%, transparent);
+  border-left: 4px solid var(--qc);
+  border-radius: 10px;
+  padding: 8px 10px 8px 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), 0 0 14px color-mix(in srgb, var(--qc) 18%, transparent);
+  cursor: pointer;
+  animation: sv-q-in 0.35s ease-out;
+}
+.sv-q:hover {
+  border-color: var(--qc);
+}
+.sv-q.card-mission {
+  --qc: #c890ff;
+}
+.sv-q.card-event {
+  --qc: #6fc3ff;
+}
+.sv-q.card-event.ev-bloodmoon {
+  --qc: #ff4d5e;
+}
+.sv-q.card-task.done {
+  --qc: #6fe07a;
+}
+.sv-q.card-task.failed {
+  --qc: #8a8a8a;
+  opacity: 0.8;
+}
+.sv-q-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sv-q-top > i {
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--qc) 60%, transparent));
+}
+.sv-q-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sv-q-title small {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--qc);
+  font-weight: 800;
+}
+.sv-q-title b {
+  font-size: 14px;
+  line-height: 1.2;
+}
+.sv-q-compass {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 46px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  position: relative;
+}
+.sv-q-compass svg {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid color-mix(in srgb, var(--qc) 70%, transparent);
+
+}
+.sv-q-compass path {
+  fill: var(--qc);
+}
+.sv-q-compass.near svg {
+  animation: sv-q-ping 0.8s ease-in-out infinite;
+}
+.sv-q-compass em {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  font-style: normal;
+  font-size: 9px;
+  background: var(--qc);
+  color: #111;
+  border-radius: 999px;
+  padding: 0 4px;
+}
+.sv-q-prog {
+  position: relative;
+  height: 14px;
+  margin-top: 7px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.sv-q-prog > div {
+  height: 100%;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--qc) 70%, #000), var(--qc));
+  transition: width 0.25s;
+}
+.sv-q-prog > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px #000;
+}
+.sv-q-time {
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+.sv-q-how {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #e6dcc4;
+  opacity: 0.92;
+}
+@keyframes sv-q-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes sv-q-ping {
+  50% {
+    transform: scale(1.12);
+  }
+}
+@media (max-width: 760px) {
+  .sv-quests {
+    top: 150px;
+    width: 200px;
+    font-size: 11px;
+  }
+  .sv-q-how {
+    display: none;
+  }
+}
