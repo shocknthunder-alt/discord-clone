@@ -549,6 +549,11 @@ Owner pronouns unknown: use they/them.
   per-user lock; fireflies of every saved flight are added; GET returns `wallet`, POST `.../bat/skin` {skin} buys + wears);
   pictures in `flyers.ts` (`drawFlyer`, `BatRenderer.skin`); shop overlay in BatGameView (🎨 Скинове in the menu / result).
   e2e `24-bat-skins` (explore/bat-shop.png, bat-skin-*.png).
+  🐓 **2026-12-04** the default hero is ПЕТЛЬО (skin id `rooster`, price 0, own goofy rooster — owner showed a movie
+  rooster as the mood, NOT copied: real-rooster colours, sleepy lids, grin beak that opens on a beat, wobbling comb,
+  dangling legs, a feather drifting off; side view via `sideWing(a)`). The bat Шмирко is a free skin everyone owns.
+  Server wallet `v: 2`: older wallets still wearing the old default bat switch to the rooster once. Спаска redrawn as a
+  side-view dragon (snout, horns, back spikes, finger-boned wings, spade tail, sparks from the nostril).
   🎄 **2026-12-04** place 2 is now „Коледен Пирин“ (owner: the ice zone was too bright): dark snowy-night palette, muted
   snow, cabins with warm windows + firs with lights (`cabin`, `xmasLights`) and snowmen (`snowman`) in render.ts, dark
   ice gates with a twinkling `garland` (gateTops.ts) + holly / a present at the foot; song „Коледа“ = Jingle Bells chorus

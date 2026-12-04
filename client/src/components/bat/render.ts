@@ -779,7 +779,7 @@ export class BatRenderer {
   private particles: Particle[] = [];
   private ambient: { x: number; y: number; vx: number; vy: number; ph: number; size: number }[] = [];
   /** ✦ the bought look of the flyer */
-  skin: BatSkinId = "bat";
+  skin: BatSkinId = "rooster";
   private shake = 0;
   private flash = 0;
   private scorePop = 0;

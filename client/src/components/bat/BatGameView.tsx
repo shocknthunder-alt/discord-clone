@@ -76,7 +76,7 @@ export function BatGameView({ channelId }: { channelId: string }) {
   const [shop, setShop] = useState(false);
   const [buying, setBuying] = useState<BatSkinId | null>(null);
   const [shopErr, setShopErr] = useState("");
-  const skin: BatSkinId = wallet?.skin ?? "bat";
+  const skin: BatSkinId = wallet?.skin ?? "rooster";
   useEffect(() => {
     if (rendererRef.current) rendererRef.current.skin = skin;
   }, [skin]);
@@ -95,7 +95,7 @@ export function BatGameView({ channelId }: { channelId: string }) {
 
   const shopRef = useRef(false);
   shopRef.current = shop;
-  const skinRef = useRef<BatSkinId>("bat");
+  const skinRef = useRef<BatSkinId>("rooster");
   skinRef.current = skin;
   const setPhase = useCallback((p: Phase) => {
     phaseRef.current = p;
@@ -367,7 +367,7 @@ export function BatGameView({ channelId }: { channelId: string }) {
           <div className="bat-overlay">
             <div className="bat-card bat-menu">
               <div className="bat-title">{tr("Шмирколет", "Shmircolet")}</div>
-              <div className="bat-sub">{tr("Прилепчето Шмирко лети през нощта — пази го от комините, корените и ледовете.", "Shmirko the little bat flies through the night — keep it clear of the chimneys, the roots and the ice.")}</div>
+              <div className="bat-sub">{tr("Петльо се е научил да лети (горе-долу) — пази го от комините, корените и ледовете.", "Petlyo the rooster has learnt to fly (sort of) — keep him clear of the chimneys, the roots and the ice.")}</div>
               <div className="bat-cta">{tr("Space / клик — размахай крила", "Space / click — flap")}</div>
               {shopButton}
               {best > 0 && (

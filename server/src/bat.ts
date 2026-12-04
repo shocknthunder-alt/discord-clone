@@ -48,6 +48,8 @@ interface Wallet {
   total: number;
   owned: BatSkinId[];
   skin: BatSkinId;
+  /** 2: the rooster era (2026-12-04); older wallets wearing the then-default bat switch to the rooster once */
+  v?: number;
 }
 const walletKey = (userId: string) => `bat:${userId}`;
 async function readWallet(userId: string): Promise<Wallet> {
@@ -60,8 +62,10 @@ async function readWallet(userId: string): Promise<Wallet> {
   }
   const owned = (Array.isArray(w.owned) ? w.owned : []).filter((id): id is BatSkinId => (BAT_SKIN_IDS as string[]).includes(id as string));
   if (!owned.includes("bat")) owned.unshift("bat");
-  const skin = w.skin && owned.includes(w.skin) ? w.skin : "bat";
-  return { ff: Math.max(0, Math.floor(Number(w.ff) || 0)), total: Math.max(0, Math.floor(Number(w.total) || 0)), owned, skin };
+  if (!owned.includes("rooster")) owned.unshift("rooster");
+  let skin: BatSkinId = w.skin && owned.includes(w.skin) ? w.skin : "rooster";
+  if (w.v !== 2 && skin === "bat") skin = "rooster";
+  return { ff: Math.max(0, Math.floor(Number(w.ff) || 0)), total: Math.max(0, Math.floor(Number(w.total) || 0)), owned, skin, v: 2 };
 }
 async function saveWallet(userId: string, w: Wallet) {
   const value = JSON.stringify(w);

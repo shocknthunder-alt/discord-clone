@@ -58,14 +58,15 @@ export function wingAngle(flapT: number, now: number, dead: boolean) {
   return 0.45 + Math.sin(now * 7) * 0.12; // gliding, wings a bit up
 }
 
-export function drawFlyer(c: CanvasRenderingContext2D, x: number, y: number, tilt: number, flapT: number, now: number, dead: boolean, spin: number, scale = 1, skin: BatSkinId = "bat") {
+export function drawFlyer(c: CanvasRenderingContext2D, x: number, y: number, tilt: number, flapT: number, now: number, dead: boolean, spin: number, scale = 1, skin: BatSkinId = "rooster") {
   const squash = Math.max(0, 1 - flapT / 0.14);
   c.save();
   c.translate(x, y);
   c.rotate(dead ? tilt + Math.sin(spin) * 0.3 : tilt * 0.55);
   c.scale(scale * (1 + squash * 0.1), scale * (1 - squash * 0.09));
   const a = wingAngle(flapT, now, dead);
-  if (skin === "squirrel") squirrel(c, a, flapT, now, dead);
+  if (skin === "rooster") rooster(c, a, flapT, now, dead);
+  else if (skin === "squirrel") squirrel(c, a, flapT, now, dead);
   else if (skin === "dragon") dragon(c, a, flapT, now, dead);
   else bat(c, a, now, dead, BAT_COLORS[skin] ?? BAT_COLORS.bat!);
   c.restore();
@@ -464,118 +465,813 @@ function membrane(c: CanvasRenderingContext2D, angle: number, d: number) {
   c.restore();
 }
 
-/* ───────────── the little dragon ───────────── */
+/* ───────────── shared bits for the side-view creatures ───────────── */
 
-const DR: BatColors = {
-  ear: "#3fae5a", earIn: "#f4e2a6", body: ["#b8f59a", "#4fc06a", "#1f7a3e"], belly: "#ffe7a0", bellyLine: "rgba(200,140,40,0.6)",
-  wing: ["#5fd07a", "#c0661f"], line: "#123d1f", halo: "190,255,150", feet: "#174d28", eyeGlow: "255,190,60", hi: "rgba(230,255,200,0.45)",
+/** Wing direction for a creature seen from the side: up-back when lifted, down-back on the downstroke. */
+const sideWing = (a: number) => Math.PI + a * 1.3;
+
+function xEye(c: CanvasRenderingContext2D, x: number, y: number, r: number, ink: string) {
+  c.strokeStyle = ink;
+  c.lineWidth = 1.8;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(x - r, y - r);
+  c.lineTo(x + r, y + r);
+  c.moveTo(x + r, y - r);
+  c.lineTo(x - r, y + r);
+  c.stroke();
+}
+
+/* ───────────── Петльо, the goofy rooster (the default since 2026-12-04) ───────────── */
+
+const RO = {
+  line: "#2a140c",
+  gold: "#f4b63a",
+  orange: "#de6a1e",
+  rust: "#a8401f",
+  rustDark: "#6e2412",
+  chest: ["#33404a", "#1a2228"] as [string, string],
+  tail: "#123230",
+  tailHi: ["#2f8a6c", "#3a5fb0"] as [string, string],
+  red: "#d9282f",
+  redDark: "#9c1720",
+  beak: "#f5c33b",
+  beakDark: "#c98a14",
+  leg: "#d1a246",
+};
+
+function rooster(c: CanvasRenderingContext2D, a: number, flapT: number, now: number, dead: boolean) {
+  halo(c, "255,190,110");
+  const squawk = !dead && flapT < 0.28 ? 1 - flapT / 0.28 : 0;
+  const wob = dead ? 0 : Math.sin(now * 9) * 0.06 + squawk * 0.18;
+
+  // a loose feather drifting off after each beat
+  if (!dead && flapT < 0.7) {
+    const k = flapT / 0.7;
+    c.save();
+    c.translate(-10 - k * 46, 8 + k * 26 + Math.sin(k * 9) * 4);
+    c.rotate(k * 5);
+    c.globalAlpha = 1 - k;
+    c.fillStyle = RO.rust;
+    c.beginPath();
+    c.ellipse(0, 0, 4.5, 1.7, 0, 0, TAU);
+    c.fill();
+    c.strokeStyle = RO.rustDark;
+    c.lineWidth = 0.6;
+    c.beginPath();
+    c.moveTo(-4.5, 0);
+    c.lineTo(4.5, 0);
+    c.stroke();
+    c.restore();
+  }
+
+  // TAIL: long dark sickle feathers, green / blue sheen, swaying
+  const sway = dead ? 0.3 : Math.sin(now * 3.4) * 0.08 + (flapT < 0.25 ? 0.12 : 0);
+  c.save();
+  c.translate(-15, 0);
+  c.rotate(sway);
+  for (let k = 0; k < 5; k++) {
+    const ex = -26 + k * 2.5;
+    const ey = -24 + k * 6;
+    c.lineCap = "round";
+    c.strokeStyle = RO.line;
+    c.lineWidth = 6.2 - k * 0.5;
+    c.beginPath();
+    c.moveTo(0, 2);
+    c.bezierCurveTo(-8, -10 - k * 2, ex - 6, ey - 12, ex, ey);
+    c.stroke();
+    c.strokeStyle = RO.tail;
+    c.lineWidth = 4 - k * 0.4;
+    c.stroke();
+    c.strokeStyle = RO.tailHi[k % 2];
+    c.lineWidth = 1.1;
+    c.beginPath();
+    c.moveTo(-2, -1);
+    c.bezierCurveTo(-8, -11 - k * 2, ex - 5, ey - 10, ex + 0.5, ey - 1);
+    c.stroke();
+  }
+  // rust coverts at the base of the tail
+  c.fillStyle = RO.rust;
+  c.strokeStyle = RO.line;
+  c.lineWidth = 1.2;
+  for (const [x, y, r] of [
+    [-4, -2, 0.6],
+    [-6, 3, 0.2],
+  ] as const) {
+    c.beginPath();
+    c.ellipse(x, y, 8, 3, r, 0, TAU);
+    c.fill();
+    c.stroke();
+  }
+  c.restore();
+
+  // the far wing, darker, behind the body
+  roosterWing(c, a, true);
+
+  // LEGS dangling (kicking back on a beat)
+  const kick = dead ? -0.6 : squawk * 0.5 + Math.sin(now * 6) * 0.06;
+  for (const [lx, d] of [
+    [-5, 0],
+    [1, 1],
+  ] as const) {
+    c.save();
+    c.translate(lx, 13);
+    c.rotate(0.35 + kick + d * 0.15);
+    c.strokeStyle = RO.line;
+    c.lineCap = "round";
+    c.lineWidth = 3.4;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(0, 13);
+    c.stroke();
+    c.strokeStyle = RO.leg;
+    c.lineWidth = 2;
+    c.stroke();
+    // toes
+    c.strokeStyle = RO.leg;
+    c.lineWidth = 1.5;
+    c.beginPath();
+    for (const t of [-0.7, 0, 0.7]) {
+      c.moveTo(0, 13);
+      c.lineTo(Math.sin(t) * 5, 13 + Math.cos(t) * 4);
+    }
+    c.stroke();
+    c.restore();
+  }
+
+  // BODY: a dark chest, a rust back and saddle
+  c.save();
+  c.rotate(-0.12);
+  const bg = c.createLinearGradient(0, -12, 0, 16);
+  bg.addColorStop(0, RO.chest[0]);
+  bg.addColorStop(1, RO.chest[1]);
+  c.fillStyle = bg;
+  c.strokeStyle = RO.line;
+  c.lineWidth = 1.8;
+  c.beginPath();
+  c.ellipse(-3, 4, 16.5, 12.5, 0, 0, TAU);
+  c.fill();
+  c.stroke();
+  c.save();
+  c.clip();
+  const sg = c.createLinearGradient(0, -10, 0, 6);
+  sg.addColorStop(0, RO.orange);
+  sg.addColorStop(1, RO.rust);
+  c.fillStyle = sg;
+  c.beginPath();
+  c.ellipse(-8, -6, 15, 9, -0.1, 0, TAU);
+  c.fill();
+  // feather scallops on the chest
+  c.strokeStyle = "rgba(90,140,150,0.35)";
+  c.lineWidth = 1;
+  for (let i = 0; i < 9; i++) {
+    const fx = 2 + (i % 3) * 4.5 + (Math.floor(i / 3) % 2) * 2;
+    const fy = 3 + Math.floor(i / 3) * 4;
+    c.beginPath();
+    c.arc(fx, fy, 2.6, 0.2, Math.PI - 0.2);
+    c.stroke();
+  }
+  c.restore();
+  c.restore();
+
+  // NECK HACKLES: long golden-orange pointed feathers from the head down over the shoulders
+  c.save();
+  const hg = c.createLinearGradient(0, -22, 0, 4);
+  hg.addColorStop(0, RO.gold);
+  hg.addColorStop(1, RO.orange);
+  c.fillStyle = hg;
+  c.strokeStyle = RO.line;
+  c.lineWidth = 1.5;
+  c.lineJoin = "round";
+  c.beginPath();
+  c.moveTo(16, -18);
+  c.quadraticCurveTo(18, -6, 14, 2);
+  // a jagged lower edge of pointed feathers, right → left
+  const pts: [number, number][] = [
+    [11, 6],
+    [8, 1],
+    [4, 6],
+    [1, 0],
+    [-3, 4],
+    [-5, -2],
+    [-10, 0],
+    [-7, -7],
+  ];
+  for (const [px, py] of pts) c.lineTo(px, py);
+  c.quadraticCurveTo(-2, -16, 6, -21);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.strokeStyle = "rgba(255,230,150,0.6)";
+  c.lineWidth = 0.9;
+  for (let i = 0; i < 5; i++) {
+    c.beginPath();
+    c.moveTo(9 - i * 3.2, -15 + i);
+    c.quadraticCurveTo(8 - i * 3.6, -7 + i, 9 - i * 3.8, 1 + (i % 2) * 3);
+    c.stroke();
+  }
+  c.restore();
+
+  // HEAD
+  const hx = 12;
+  const hy = -16;
+  // the comb: big, serrated, wobbling; the front lobe flops forward
+  c.save();
+  c.translate(hx - 1, hy - 7);
+  c.rotate(dead ? 0.7 : wob);
+  c.fillStyle = RO.red;
+  c.strokeStyle = RO.line;
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(-8, 3);
+  c.quadraticCurveTo(-12, -6, -8, -9);
+  c.quadraticCurveTo(-6, -4, -4, -5);
+  c.quadraticCurveTo(-5, -14, 0, -15);
+  c.quadraticCurveTo(1, -8, 2, -8);
+  c.quadraticCurveTo(3, -16, 8, -14);
+  c.quadraticCurveTo(7, -9, 7, -6);
+  c.quadraticCurveTo(12, -11, 15, -7); // the floppy front lobe
+  c.quadraticCurveTo(17, -2, 13, 1);
+  c.quadraticCurveTo(10, 0, 8, 3);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = "rgba(255,140,140,0.5)";
+  c.beginPath();
+  c.ellipse(-1, -9, 1.6, 3.5, -0.2, 0, TAU);
+  c.ellipse(5, -10, 1.5, 3, 0.2, 0, TAU);
+  c.fill();
+  c.restore();
+
+  // head + the red bare face
+  const headG = c.createRadialGradient(hx - 3, hy - 4, 1, hx, hy, 10);
+  headG.addColorStop(0, "#ffcf6a");
+  headG.addColorStop(1, RO.orange);
+  c.fillStyle = headG;
+  c.strokeStyle = RO.line;
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.ellipse(hx, hy, 9, 8.5, 0, 0, TAU);
+  c.fill();
+  c.stroke();
+  c.fillStyle = RO.red;
+  c.beginPath();
+  c.ellipse(hx + 4.5, hy + 0.5, 5.5, 5.5, 0, 0, TAU);
+  c.fill();
+
+  // the wattle, jiggling
+  const jig = dead ? 0 : Math.sin(now * 11) * 0.8 + squawk * 1.5;
+  c.fillStyle = RO.red;
+  c.strokeStyle = RO.line;
+  c.lineWidth = 1.3;
+  c.beginPath();
+  c.ellipse(hx + 7 + jig * 0.4, hy + 9, 2.8, 4.6, 0.15, 0, TAU);
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  c.ellipse(hx + 10 + jig * 0.6, hy + 8, 2.2, 3.8, -0.15, 0, TAU);
+  c.fill();
+  c.stroke();
+
+  // the BEAK: a big grin, it opens wide on every beat ("КУ-КУ!")
+  const open = dead ? 4 : 1.2 + squawk * 4.5 + Math.max(0, Math.sin(now * 2.3)) * 0.6;
+  const bx = hx + 7;
+  const by = hy + 1;
+  // mouth inside
+  c.fillStyle = "#5a1418";
+  c.beginPath();
+  c.moveTo(bx, by);
+  c.lineTo(bx + 10, by + 1 + open * 0.4);
+  c.lineTo(bx, by + 2 + open);
+  c.closePath();
+  c.fill();
+  c.fillStyle = "#e8737f";
+  c.beginPath();
+  c.ellipse(bx + 3.5, by + 1.5 + open * 0.8, 3, 1.2 + open * 0.2, 0.2, 0, TAU);
+  c.fill();
+  // lower beak
+  c.fillStyle = RO.beakDark;
+  c.strokeStyle = RO.line;
+  c.lineWidth = 1.3;
+  c.beginPath();
+  c.moveTo(bx - 1, by + 1.5);
+  c.quadraticCurveTo(bx + 6, by + 2 + open, bx + 10, by + 1.5 + open * 0.9);
+  c.quadraticCurveTo(bx + 5, by + 5 + open, bx - 1, by + 4 + open * 0.6);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  // upper beak with a little hook
+  c.fillStyle = RO.beak;
+  c.beginPath();
+  c.moveTo(bx - 1.5, by - 4);
+  c.quadraticCurveTo(bx + 8, by - 4.5, bx + 14, by + 0.5);
+  c.quadraticCurveTo(bx + 13, by + 2.4, bx + 11, by + 1.2);
+  c.quadraticCurveTo(bx + 6, by + 0.5, bx - 1, by + 1.6);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = "rgba(255,250,210,0.6)";
+  c.beginPath();
+  c.ellipse(bx + 4, by - 2.4, 3, 0.9, 0.05, 0, TAU);
+  c.fill();
+  c.fillStyle = RO.line;
+  c.beginPath();
+  c.ellipse(bx + 3, by - 1.8, 0.9, 0.5, 0, 0, TAU);
+  c.fill();
+  // a grin line curling up the cheek
+  c.strokeStyle = RO.line;
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.moveTo(bx, by + 1.5);
+  c.quadraticCurveTo(bx - 3.5, by + 2, bx - 4.5, by - 1);
+  c.stroke();
+
+  // EYES: two big goofy eyes (three-quarter view), heavy sleepy lids, pupils wandering
+  if (dead) {
+    xEye(c, hx + 1.5, hy - 3.5, 2.6, RO.line);
+    xEye(c, hx + 7, hy - 3, 2.2, RO.line);
+  } else {
+    const blink = now % 4.3 < 0.14;
+    const lid = squawk > 0.3 ? 0.15 : 0.5 + Math.sin(now * 0.7) * 0.08; // eyes pop open when he squawks
+    const look = Math.sin(now * 1.3) * 0.8;
+    for (const [ex, ey, rx, ry, px] of [
+      [hx + 0.5, hy - 4, 3.6, 4.4, 0.6],
+      [hx + 6.6, hy - 3.6, 4.2, 5, 1.2],
+    ] as const) {
+      c.fillStyle = "#fffdf2";
+      c.strokeStyle = RO.line;
+      c.lineWidth = 1.3;
+      c.beginPath();
+      c.ellipse(ex, ey, rx, ry, 0, 0, TAU);
+      c.fill();
+      c.stroke();
+      if (!blink) {
+        c.fillStyle = "#3a7bc8";
+        c.beginPath();
+        c.arc(ex + px + look * 0.5, ey + 1.4, 1.9, 0, TAU);
+        c.fill();
+        c.fillStyle = "#111";
+        c.beginPath();
+        c.arc(ex + px + look * 0.5, ey + 1.4, 1, 0, TAU);
+        c.fill();
+        c.fillStyle = "#fff";
+        c.beginPath();
+        c.arc(ex + px + look * 0.5 + 0.7, ey + 0.7, 0.5, 0, TAU);
+        c.fill();
+      }
+      // the lid: comes down from the top
+      const lk = blink ? 1 : lid;
+      c.save();
+      c.beginPath();
+      c.ellipse(ex, ey, rx, ry, 0, 0, TAU);
+      c.clip();
+      c.fillStyle = RO.red;
+      c.fillRect(ex - rx - 1, ey - ry - 1, rx * 2 + 2, ry * 2 * lk + 1);
+      c.restore();
+      c.strokeStyle = RO.redDark;
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(ex - rx, ey - ry + ry * 2 * lk);
+      c.lineTo(ex + rx, ey - ry + ry * 2 * lk);
+      c.stroke();
+    }
+  }
+
+  // the near wing on top
+  roosterWing(c, a, false);
+}
+
+function roosterWing(c: CanvasRenderingContext2D, a: number, far: boolean) {
+  c.save();
+  c.translate(far ? 0 : -3, far ? -3 : -1);
+  c.rotate(sideWing(a));
+  if (far) c.globalAlpha = 0.85;
+  // long dark primaries, fanned at the end
+  for (let k = 4; k >= 0; k--) {
+    c.save();
+    c.translate(14 - k * 1.2, -1 - k * 2.6);
+    c.rotate(-0.12 - k * 0.16);
+    c.fillStyle = far ? "#0e1c1c" : k % 2 ? "#1c3a36" : "#24324f";
+    c.strokeStyle = RO.line;
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.ellipse(9, 0, 12, 3, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.strokeStyle = "rgba(90,180,150,0.45)";
+    c.lineWidth = 0.8;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(19, 0);
+    c.stroke();
+    c.restore();
+  }
+  // rust coverts near the shoulder, in rows
+  c.fillStyle = far ? RO.rustDark : RO.rust;
+  c.strokeStyle = RO.line;
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.ellipse(8, -3, 11, 6.5, -0.1, 0, TAU);
+  c.fill();
+  c.stroke();
+  c.strokeStyle = "rgba(255,190,120,0.4)";
+  c.lineWidth = 0.9;
+  for (let i = 0; i < 3; i++) {
+    c.beginPath();
+    c.arc(4 + i * 5, -3, 3, -0.3, Math.PI * 0.8, true);
+    c.stroke();
+  }
+  c.restore();
+}
+
+/* ───────────── Спаска, the little dragon (side view, redrawn 2026-12-04: "more like a dragon") ───────────── */
+
+const DRG = {
+  line: "#0f2a16",
+  body: ["#9be07a", "#3fa85a", "#1d6a36"] as [string, string, string],
+  belly: "#f3d98a",
+  bellyLine: "rgba(170,110,30,0.6)",
+  horn: "#f1e2b4",
+  spike: "#e0782c",
+  wing: ["#f0a048", "#b8521c"] as [string, string],
+  bone: "#2f7a44",
 };
 
 function dragon(c: CanvasRenderingContext2D, a: number, flapT: number, now: number, dead: boolean) {
-  halo(c, DR.halo);
-  // the tail with a spade tip, curling below
-  const sway = dead ? 0 : Math.sin(now * 3) * 0.15;
+  halo(c, "190,255,150");
+  const sway = dead ? 0.2 : Math.sin(now * 3) * 0.12;
+
+  // TAIL: long, tapering, spiked, with a spade at the end
   c.save();
-  c.translate(-6, 12);
-  c.rotate(0.25 + sway);
-  c.strokeStyle = DR.line;
-  c.lineWidth = 7.5;
+  c.translate(-14, 8);
+  c.rotate(sway);
+  const tailPath = () => {
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.bezierCurveTo(-10, 10, -24, 8, -36, -4);
+  };
   c.lineCap = "round";
-  c.beginPath();
-  c.moveTo(0, 0);
-  c.bezierCurveTo(-14, 10, -26, 4, -30, -6);
+  tailPath();
+  c.strokeStyle = DRG.line;
+  c.lineWidth = 9;
   c.stroke();
-  c.strokeStyle = DR.body[1];
-  c.lineWidth = 5;
+  tailPath();
+  const tg = c.createLinearGradient(0, 0, -36, 0);
+  tg.addColorStop(0, DRG.body[1]);
+  tg.addColorStop(1, DRG.body[2]);
+  c.strokeStyle = tg;
+  c.lineWidth = 6;
   c.stroke();
-  c.fillStyle = "#c0661f";
-  c.strokeStyle = DR.line;
+  // spikes along the top of the tail
+  c.fillStyle = DRG.spike;
+  for (const t of [0.2, 0.45, 0.7]) {
+    const mt = 1 - t;
+    const px = 3 * mt * mt * t * -10 + 3 * mt * t * t * -24 + t * t * t * -36;
+    const py = 3 * mt * mt * t * 10 + 3 * mt * t * t * 8 + t * t * t * -4;
+    c.beginPath();
+    c.moveTo(px - 2.6, py - 2);
+    c.lineTo(px - 1, py - 7);
+    c.lineTo(px + 2.2, py - 2.5);
+    c.closePath();
+    c.fill();
+  }
+  // the spade
+  c.translate(-36, -4);
+  c.rotate(-0.7);
+  c.fillStyle = DRG.spike;
+  c.strokeStyle = DRG.line;
   c.lineWidth = 1.4;
   c.beginPath();
-  c.moveTo(-30, -4);
-  c.lineTo(-38, -10);
-  c.lineTo(-31, -16);
-  c.lineTo(-27, -9);
+  c.moveTo(0, 0);
+  c.quadraticCurveTo(-4, -6, -10, -2);
+  c.lineTo(-6, 0);
+  c.lineTo(-10, 3);
+  c.quadraticCurveTo(-4, 6, 0, 0);
   c.closePath();
   c.fill();
   c.stroke();
   c.restore();
-  wing(c, a, 1, DR, true);
-  wing(c, a, -1, DR, true);
-  // horns + a crest of little spikes
-  for (const d of [-1, 1]) {
-    c.fillStyle = "#f4e2a6";
-    c.strokeStyle = DR.line;
-    c.lineWidth = 1.4;
+
+  // far wing + far legs behind the body
+  dragonWing(c, a, true);
+  dragonLeg(c, -6, 11, true, dead);
+
+  // BODY
+  const bg = c.createRadialGradient(-6, -2, 2, -3, 4, 18);
+  bg.addColorStop(0, DRG.body[0]);
+  bg.addColorStop(0.55, DRG.body[1]);
+  bg.addColorStop(1, DRG.body[2]);
+  c.fillStyle = bg;
+  c.strokeStyle = DRG.line;
+  c.lineWidth = 1.8;
+  c.beginPath();
+  c.ellipse(-4, 5, 15, 10.5, -0.12, 0, TAU);
+  c.fill();
+  c.stroke();
+  // belly plates
+  c.save();
+  c.beginPath();
+  c.ellipse(-4, 5, 15, 10.5, -0.12, 0, TAU);
+  c.clip();
+  c.fillStyle = DRG.belly;
+  c.beginPath();
+  c.ellipse(-1, 14, 14, 6.5, -0.12, 0, TAU);
+  c.fill();
+  c.strokeStyle = DRG.bellyLine;
+  c.lineWidth = 1;
+  for (let i = -3; i <= 3; i++) {
     c.beginPath();
-    c.moveTo(d * 6, -14);
-    c.quadraticCurveTo(d * 10, -26, d * 17, -28);
-    c.quadraticCurveTo(d * 13, -22, d * 12, -12);
+    c.moveTo(-1 + i * 4, 8.5 - i * 0.5);
+    c.quadraticCurveTo(-1 + i * 4 + 1.6, 12, -1 + i * 4 + 0.6, 16);
+    c.stroke();
+  }
+  // scales
+  c.fillStyle = "rgba(15,60,30,0.25)";
+  for (const [sx, sy] of [
+    [-12, -1],
+    [-8, -3],
+    [-4, -4],
+    [-10, 3],
+    [-6, 1],
+    [-14, 4],
+  ] as const) {
+    c.beginPath();
+    c.arc(sx, sy, 1.6, Math.PI, 0);
+    c.fill();
+  }
+  c.restore();
+
+  // back spikes from the neck to the tail
+  c.fillStyle = DRG.spike;
+  c.strokeStyle = DRG.line;
+  c.lineWidth = 1;
+  for (const [sx, sy, h, r] of [
+    [8, -13, 5, 0.5],
+    [4, -8, 5.5, 0.3],
+    [-2, -5, 6, 0.1],
+    [-8, -5, 5.5, -0.1],
+    [-14, -2, 4.5, -0.3],
+  ] as const) {
+    c.save();
+    c.translate(sx, sy);
+    c.rotate(r - 0.4);
+    c.beginPath();
+    c.moveTo(-2.6, 0.5);
+    c.lineTo(0, -h);
+    c.lineTo(2.6, 0.5);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+
+  // NECK: a thick S rising to the head, plated in front
+  c.fillStyle = DRG.body[1];
+  c.strokeStyle = DRG.line;
+  c.lineWidth = 1.8;
+  c.beginPath();
+  c.moveTo(0, -6);
+  c.quadraticCurveTo(6, -10, 9, -19);
+  c.lineTo(19, -15);
+  c.quadraticCurveTo(14, -6, 11, 7);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = DRG.belly;
+  c.beginPath();
+  c.moveTo(11, 6);
+  c.quadraticCurveTo(13.5, -5, 18, -14);
+  c.lineTo(19, -13);
+  c.quadraticCurveTo(16, -4, 13.5, 6);
+  c.closePath();
+  c.fill();
+
+  // HEAD: a skull with a long snout, a jaw, horns and a cheek frill
+  const hx = 16;
+  const hy = -19;
+  // horns sweeping back
+  c.fillStyle = DRG.horn;
+  c.strokeStyle = DRG.line;
+  c.lineWidth = 1.3;
+  for (const [ox, len, lift] of [
+    [0, 13, 7],
+    [3, 11, 4],
+  ] as const) {
+    c.beginPath();
+    c.moveTo(hx - 2 + ox, hy - 4);
+    c.quadraticCurveTo(hx - 6 + ox, hy - 6 - lift, hx - len + ox, hy - 4 - lift);
+    c.quadraticCurveTo(hx - 5 + ox, hy - 3 - lift * 0.3, hx + 1 + ox, hy - 1);
     c.closePath();
     c.fill();
     c.stroke();
   }
-  c.fillStyle = "#c0661f";
-  for (const [sx, sy, h] of [
-    [-3.5, -16, 5],
-    [0, -18, 6.5],
-    [3.5, -16, 5],
-  ] as const) {
+  // cheek frill
+  c.fillStyle = DRG.wing[1];
+  c.beginPath();
+  c.moveTo(hx - 3, hy + 1);
+  c.lineTo(hx - 10, hy + 3);
+  c.lineTo(hx - 6, hy + 5);
+  c.lineTo(hx - 9, hy + 8);
+  c.lineTo(hx - 2, hy + 6);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  // jaw (opens a little on a beat)
+  const jaw = dead ? 3.5 : flapT < 0.3 ? (1 - flapT / 0.3) * 2.5 : 0;
+  c.fillStyle = DRG.body[1];
+  c.beginPath();
+  c.moveTo(hx, hy + 3);
+  c.quadraticCurveTo(hx + 8, hy + 5 + jaw, hx + 14, hy + 3 + jaw);
+  c.quadraticCurveTo(hx + 8, hy + 8 + jaw, hx - 1, hy + 7);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  // skull + snout
+  const sg = c.createLinearGradient(hx, hy - 8, hx, hy + 5);
+  sg.addColorStop(0, DRG.body[0]);
+  sg.addColorStop(1, DRG.body[1]);
+  c.fillStyle = sg;
+  c.beginPath();
+  c.moveTo(hx - 6, hy + 2);
+  c.quadraticCurveTo(hx - 7, hy - 7, hx, hy - 7);
+  c.quadraticCurveTo(hx + 5, hy - 7, hx + 8, hy - 3.5);
+  c.quadraticCurveTo(hx + 13, hy - 3.5, hx + 15.5, hy - 1);
+  c.quadraticCurveTo(hx + 16.5, hy + 2.5, hx + 14, hy + 3);
+  c.quadraticCurveTo(hx + 6, hy + 4, hx - 1, hy + 5);
+  c.quadraticCurveTo(hx - 5, hy + 5, hx - 6, hy + 2);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  // teeth peeking down
+  c.fillStyle = "#fff";
+  for (const tx of [hx + 5, hx + 8.5, hx + 12]) {
     c.beginPath();
-    c.moveTo(sx - 2.4, sy + 2);
-    c.lineTo(sx, sy - h);
-    c.lineTo(sx + 2.4, sy + 2);
+    c.moveTo(tx - 1, hy + 3.6);
+    c.lineTo(tx, hy + 6);
+    c.lineTo(tx + 1, hy + 3.4);
+    c.closePath();
     c.fill();
   }
-  fuzzyBody(c, DR.body, DR.line, 17);
-  // a scaly belly
-  c.fillStyle = DR.belly;
+  // nostril + a brow ridge
+  c.fillStyle = DRG.line;
   c.beginPath();
-  c.ellipse(0, 9, 9, 7.5, 0, 0, TAU);
+  c.ellipse(hx + 13.5, hy - 1.2, 1.2, 0.8, 0.4, 0, TAU);
   c.fill();
-  c.strokeStyle = DR.bellyLine;
-  c.lineWidth = 1;
-  for (const yy of [6, 9.5, 13]) {
-    c.beginPath();
-    c.moveTo(-7 + Math.abs(yy - 9) * 0.5, yy);
-    c.quadraticCurveTo(0, yy + 1.6, 7 - Math.abs(yy - 9) * 0.5, yy);
-    c.stroke();
-  }
-  // freckle scales on the head
-  c.fillStyle = "rgba(20,90,40,0.35)";
-  for (const [fx, fy] of [
-    [-11, -9],
-    [-8, -12],
-    [10, -10],
-    [12, -6],
-  ] as const) {
-    c.beginPath();
-    c.arc(fx, fy, 1.3, 0, TAU);
-    c.fill();
-  }
-  rimLight(c);
-  face(c, now, dead, DR.eyeGlow, "dragon", "#10240f");
-  // nostrils + a puff of sparks on a wing beat
-  c.fillStyle = "rgba(16,36,15,0.7)";
+  c.strokeStyle = DRG.line;
+  c.lineWidth = 1.6;
   c.beginPath();
-  c.arc(-1.6, 1.6, 0.7, 0, TAU);
-  c.arc(1.6, 1.6, 0.7, 0, TAU);
-  c.fill();
-  if (!dead && flapT < 0.35) {
-    const k = flapT / 0.35;
-    for (let i = 0; i < 4; i++) {
-      const px = (i - 1.5) * 3 + Math.sin(i * 7 + now * 9) * 1.5;
-      const py = -2 - k * (8 + i * 3);
-      c.fillStyle = `rgba(255,${150 + i * 25},60,${0.85 * (1 - k)})`;
+  c.moveTo(hx - 2, hy - 5.5);
+  c.quadraticCurveTo(hx + 2, hy - 7.5, hx + 6, hy - 4.5);
+  c.stroke();
+  // the eye: big and bright, a slit pupil
+  if (dead) xEye(c, hx + 1.5, hy - 2, 2.4, DRG.line);
+  else {
+    const blink = now % 3.9 < 0.12;
+    if (blink) {
       c.beginPath();
-      c.arc(px + 14 + k * 6, py, 1.6 + (1 - k) * 1.2, 0, TAU);
+      c.moveTo(hx - 2, hy - 2);
+      c.quadraticCurveTo(hx + 1.5, hy, hx + 5, hy - 2);
+      c.stroke();
+    } else {
+      c.fillStyle = "#ffd34a";
+      c.strokeStyle = DRG.line;
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.ellipse(hx + 1.5, hy - 2, 3.6, 3.2, 0, 0, TAU);
+      c.fill();
+      c.stroke();
+      c.fillStyle = "#1a1208";
+      c.beginPath();
+      c.ellipse(hx + 2.3, hy - 2, 1, 2.6, 0, 0, TAU);
+      c.fill();
+      c.fillStyle = "#fff";
+      c.beginPath();
+      c.arc(hx + 3, hy - 3.2, 0.8, 0, TAU);
       c.fill();
     }
   }
-  c.fillStyle = DR.feet;
-  for (const d of [-1, 1]) {
+  // smoke + sparks from the nostril on a beat
+  if (!dead && flapT < 0.45) {
+    const k = flapT / 0.45;
+    for (let i = 0; i < 5; i++) {
+      const px = hx + 16 + k * (10 + i * 3) + Math.sin(i * 5 + now * 8) * 1.5;
+      const py = hy - 2 - k * (4 + i * 2.5);
+      c.fillStyle = i < 2 ? `rgba(150,150,150,${0.4 * (1 - k)})` : `rgba(255,${130 + i * 25},50,${0.9 * (1 - k)})`;
+      c.beginPath();
+      c.arc(px, py, (i < 2 ? 2.6 : 1.4) + (1 - k) * 1.1, 0, TAU);
+      c.fill();
+    }
+  }
+
+  // near legs, a little arm, then the near wing on top
+  dragonLeg(c, -2, 12, false, dead);
+  c.fillStyle = DRG.body[1];
+  c.strokeStyle = DRG.line;
+  c.lineWidth = 1.3;
+  c.beginPath();
+  c.ellipse(10, 6, 2.4, 4.5, -0.5, 0, TAU);
+  c.fill();
+  c.stroke();
+  c.fillStyle = DRG.horn;
+  for (const k of [0, 1, 2]) {
     c.beginPath();
-    c.ellipse(d * 5, 17, 2.8, 1.9, 0, 0, TAU);
+    c.arc(12 + k * 1.4, 9.5 - k * 0.3, 0.9, 0, TAU);
     c.fill();
   }
+  dragonWing(c, a, false);
+}
+
+function dragonLeg(c: CanvasRenderingContext2D, x: number, y: number, far: boolean, dead: boolean) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(dead ? -0.5 : 0.5);
+  c.fillStyle = far ? DRG.body[2] : DRG.body[1];
+  c.strokeStyle = DRG.line;
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.ellipse(0, 3, 4, 6, 0, 0, TAU);
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  c.ellipse(1, 9, 4.2, 2, 0, 0, TAU);
+  c.fill();
+  c.stroke();
+  c.fillStyle = DRG.horn;
+  for (const k of [0, 1, 2]) {
+    c.beginPath();
+    c.moveTo(3 + k * 1.6 - 0.8, 9.5);
+    c.lineTo(4 + k * 1.6, 12);
+    c.lineTo(4 + k * 1.6 + 0.6, 9.5);
+    c.fill();
+  }
+  c.restore();
+}
+
+/** A leathery wing: an arm bone, three fingers, a scalloped membrane between them; side view. */
+function dragonWing(c: CanvasRenderingContext2D, a: number, far: boolean) {
+  c.save();
+  c.translate(far ? 2 : -1, far ? -9 : -6);
+  c.rotate(sideWing(a));
+  if (far) c.globalAlpha = 0.8;
+  const wrist: [number, number] = [15, 3];
+  const tips: [number, number][] = [
+    [38, 2],
+    [33, -12],
+    [22, -20],
+  ];
+  // the membrane: from the shoulder along the arm to the first tip, scallops between the tips, back to the body
+  const g = c.createLinearGradient(0, 0, 36, -10);
+  g.addColorStop(0, far ? "#a0581f" : DRG.wing[0]);
+  g.addColorStop(1, far ? "#6e3110" : DRG.wing[1]);
+  c.fillStyle = g;
+  c.strokeStyle = DRG.line;
+  c.lineWidth = 1.5;
+  c.lineJoin = "round";
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(wrist[0], wrist[1]);
+  c.lineTo(tips[0]![0], tips[0]![1]);
+  c.quadraticCurveTo(30, -3, tips[1]![0], tips[1]![1]);
+  c.quadraticCurveTo(24, -10, tips[2]![0], tips[2]![1]);
+  c.quadraticCurveTo(12, -12, 2, -9);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  // veins
+  c.strokeStyle = "rgba(120,50,10,0.35)";
+  c.lineWidth = 0.8;
+  for (const [tx, ty] of tips) {
+    c.beginPath();
+    c.moveTo(wrist[0] + 2, wrist[1] - 2);
+    c.quadraticCurveTo((wrist[0] + tx) / 2, (wrist[1] + ty) / 2 - 4, tx - 3, ty - 2);
+    c.stroke();
+  }
+  // bones: the arm and the fingers
+  c.strokeStyle = far ? DRG.body[2] : DRG.bone;
+  c.lineCap = "round";
+  c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(wrist[0], wrist[1]);
+  for (const [tx, ty] of tips) {
+    c.moveTo(wrist[0], wrist[1]);
+    c.lineTo(tx, ty);
+  }
+  c.stroke();
+  c.strokeStyle = DRG.line;
+  c.lineWidth = 0.8;
+  c.stroke();
+  // a claw at the wrist + at the tips
+  c.fillStyle = DRG.horn;
+  c.beginPath();
+  c.moveTo(wrist[0] - 1, wrist[1] + 1);
+  c.lineTo(wrist[0] + 3, wrist[1] + 5);
+  c.lineTo(wrist[0] + 2, wrist[1]);
+  c.fill();
+  for (const [tx, ty] of tips) {
+    c.beginPath();
+    c.arc(tx, ty, 1.2, 0, TAU);
+    c.fill();
+  }
+  c.restore();
 }

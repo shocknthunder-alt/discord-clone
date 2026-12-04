@@ -18,6 +18,8 @@ test("светулки → портфейл → купуваш скин → но
   // a saved flight fills the wallet
   const saved = await api<{ wallet: { fireflies: number; total: number } }>(u.token, "POST", `${base}/score`, { score: 20, fireflies: 40, durationMs: 60_000 });
   expect(saved.wallet.fireflies).toBe(40);
+  // 2026-12-04: the goofy rooster is the default, the bat a free skin
+  expect((saved.wallet as unknown as { skin: string }).skin).toBe("rooster");
   // too poor for the squirrel
   const poor = await fetch(`${process.env.E2E_API ?? "http://localhost:4610"}/api${base}/skin`, {
     method: "POST",
@@ -40,13 +42,13 @@ test("светулки → портфейл → купуваш скин → но
   await openTextChannel(a.page, "шмирколет");
   await expect(a.page.locator(".bat-wallet-ff").first()).toContainText("5000");
   await a.page.locator(".bat-shop-btn").click();
-  await expect(a.page.locator(".bat-skin")).toHaveCount(7);
+  await expect(a.page.locator(".bat-skin")).toHaveCount(8);
   await expect(a.page.locator(".bat-menu")).toBeVisible(); // opening the shop did not start a flight
   await a.page.waitForTimeout(600);
   await a.page.screenshot({ path: "explore/bat-shop.png" });
 
-  for (const id of ["squirrel", "dragon", "aurora"]) {
-    await a.page.locator(".bat-skin", { hasText: id === "squirrel" ? "ЧипИдеО" : id === "dragon" ? "Спаска" : "TOoShiny" }).click();
+  for (const id of ["squirrel", "dragon", "rooster", "aurora"]) {
+    await a.page.locator(".bat-skin", { hasText: id === "squirrel" ? "ЧипИдеО" : id === "dragon" ? "Спаска" : id === "rooster" ? "Петльо" : "TOoShiny" }).click();
     await expect(a.page.locator(".bat-skin.worn")).toHaveCount(1);
     await a.page.locator(".bat-shop-x").click();
     await a.page.locator(".bat-stage").click({ position: { x: 300, y: 300 } });
@@ -60,6 +62,6 @@ test("светулки → портфейл → купуваш скин → но
   }
   const w = await api<{ wallet: { skin: string; owned: string[] } }>(u.token, "GET", base);
   expect(w.wallet.skin).toBe("aurora");
-  expect(w.wallet.owned).toEqual(expect.arrayContaining(["bat", "coal", "squirrel", "dragon", "aurora"]));
+  expect(w.wallet.owned).toEqual(expect.arrayContaining(["rooster", "bat", "coal", "squirrel", "dragon", "aurora"]));
   await closeAll(a.context);
 });
