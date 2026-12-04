@@ -713,11 +713,12 @@ export function xpFor(level: number, players: number): number {
   return Math.round(base * (1 + 0.45 * (players - 1)));
 }
 
-export const isBossWave = (wave: number) => wave > 0 && wave % BOSS_WAVE_EVERY === 0;
-/** 🎯 (2026-12-03, owner) in a mission the bosses only start coming from this wave on */
-export const MISSION_BOSS_FROM = 4;
-/** a boss wave in this kind of game (endless / mission) */
-export const isBossWaveIn = (wave: number, mission: boolean) => isBossWave(wave) && (!mission || wave >= MISSION_BOSS_FROM);
+/** (2026-12-03, owner) the bosses only start coming from this wave on — missions; (2026-12-04) endless too */
+export const BOSS_FROM = 4;
+export const MISSION_BOSS_FROM = BOSS_FROM;
+export const isBossWave = (wave: number) => wave >= BOSS_FROM && wave % BOSS_WAVE_EVERY === 0;
+/** a boss wave in this kind of game (endless / mission: the same since 2026-12-04; boss rush = World.bw) */
+export const isBossWaveIn = (wave: number, _mission?: boolean) => isBossWave(wave);
 
 /* ───────────── spatial grid ───────────── */
 
@@ -1436,8 +1437,11 @@ export class World {
   private nextBossType(): EnemyId {
     if (!this.bossQueue.length) {
       const shuffle = (xs: EnemyId[]) => [...xs].sort(() => Math.random() - 0.5);
-      this.bossQueue = this.wave <= BOSS_WAVE_EVERY ? [...shuffle(BOSS_EASY), ...shuffle(BOSS_HARD)] : shuffle([...BOSS_EASY, ...BOSS_HARD]);
-      if (this.wave > BOSS_WAVE_EVERY) this.bossCycle++;
+      // the first queue of a game: easy ones first; a refill = a new "Тъмен" cycle (it used to go by the wave number,
+      // so a first boss after wave 2 — missions — came as a "Тъмен" one with +60% hp)
+      const firstQueue = this.bossesMet === 0;
+      this.bossQueue = firstQueue ? [...shuffle(BOSS_EASY), ...shuffle(BOSS_HARD)] : shuffle([...BOSS_EASY, ...BOSS_HARD]);
+      if (!firstQueue) this.bossCycle++;
     }
     // 🌗 day bosses by day, night bosses by night (the first one in the queue that fits; else the first)
     // (2026-12-03, owner: by the clock and at random) the bosses of this time of day are favoured 3:1 over the others

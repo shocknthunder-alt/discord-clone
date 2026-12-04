@@ -1728,7 +1728,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         <h2>
           <span className="sv-emoji">🧟</span> <span className="sv-name">Шмиркленд</span>
         </h2>
-        <span className="sv-sub">Оцелей колкото можеш срещу таласъми, вампири и змейове. Ордите идват на вълни, всяка по-силна — а на всяка {BOSS_WAVE_EVERY}-а вълна идва бос.</span>
+        <span className="sv-sub">Оцелей колкото можеш срещу таласъми, вампири и змейове. Ордите идват на вълни, всяка по-силна — а от 4-та вълна нататък на всяка {BOSS_WAVE_EVERY}-а идва бос.</span>
         <span className="sv-gold">🪙 {profile?.gold ?? 0}</span>
       </div>
       <div className="sv-tabs">
