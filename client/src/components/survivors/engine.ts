@@ -680,7 +680,8 @@ export interface MissionView {
 /* ───────────── constants ───────────── */
 
 const PLAYER_R = 14;
-const BASE_SPEED = 170;
+/** the heroes' walking speed (2026-12-04, owner: +5%, was 170) — guests move themselves with the same number */
+export const BASE_SPEED = 178.5;
 /** picking up gems from this far (× the magnet stat) */
 const BASE_MAGNET = 140;
 const SPAWN_R = 770;

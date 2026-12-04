@@ -93,7 +93,7 @@ import { DEAL_TEXT, ELEMENT_TEXT, PET_TRICK, TALENT_KEY_NAME, TALENT_STAT, WEAPO
 import { ACH_TEXT, BOSS_MOVE_DESC, BOSS_ORDER, BOSS_SPELLS, SKIN_TEXT, BOSS_WAVE_EVERY, CURSE_TEXT, ENEMIES, HEROES, HERO_IDS, META_TEXT, PASSIVES, WAVE_SECONDS, WEAPONS, WEAPON_IDS, fmtTime, weaponUpText, type EnemyId, type PassiveId, type WeaponId } from "./content";
 import { SlotIcon } from "./SlotIcon";
 import { DayDial } from "./DayDial";
-import { CONS, FX, MERCHANT_NAME, WARE_TEXT, dayCycle, World, isBossWave, isBossWaveIn, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
+import { BASE_SPEED, CONS, FX, MERCHANT_NAME, WARE_TEXT, dayCycle, World, isBossWave, isBossWaveIn, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
 import { SNAP_HZ, decodeSnapshot, encodeSnapshot, lerpView, type GuestInput, type GuestMsg, type HostMsg, type NetPlayer, type Snapshot } from "./net";
 import { Renderer } from "./render";
 import { QuestPanel, type QuestAims } from "./QuestPanel";
@@ -206,7 +206,6 @@ interface Offers {
   rk?: "level" | "shop" | "deal";
 }
 
-const BASE_SPEED = 165;
 /** an unfinished solo game, kept (paused) when you leave the channel */
 const savedGames = new Map<string, Session>();
 /** which view's input counters a world was last lined up with */
