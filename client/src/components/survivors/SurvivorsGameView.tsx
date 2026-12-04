@@ -1002,12 +1002,24 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     m.y = e.clientY - r.top;
     m.in = true;
   };
+  // (2026-12-04) the buttons come from e.buttons on EVERY mouse event: a second button pressed while the first is held
+  // sends no pointerdown (only a pointermove), so a right-click dash while walking with the left button was lost —
+  // players let go of the left button to dash and the hero stopped
+  const rightWasDown = useRef(false);
+  const mouseButtons = (e: React.PointerEvent) => {
+    const right = (e.buttons & 2) !== 0;
+    if (mouseMoveRef.current === "off") {
+      rightWasDown.current = right;
+      return;
+    }
+    inputRef.current.mouse.down = (e.buttons & 1) !== 0;
+    if (right && !rightWasDown.current) inputRef.current.dash++;
+    rightWasDown.current = right;
+  };
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === "mouse") {
       mouseAt(e);
-      if (mouseMoveRef.current === "off") return;
-      if (e.button === 0) inputRef.current.mouse.down = true;
-      else if (e.button === 2) inputRef.current.dash++;
+      mouseButtons(e);
       return;
     }
     const r = wrapRef.current!.getBoundingClientRect();
@@ -1024,6 +1036,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   const onPointerMove = (e: React.PointerEvent) => {
     if (e.pointerType === "mouse") {
       mouseAt(e);
+      mouseButtons(e);
       return;
     }
     const j = inputRef.current.joy;
@@ -1039,7 +1052,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   };
   const onPointerUp = (e: React.PointerEvent) => {
     if (e.pointerType === "mouse") {
-      if (e.button === 0) inputRef.current.mouse.down = false;
+      mouseButtons(e);
       return;
     }
     const j = inputRef.current.joy;
@@ -2902,6 +2915,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         if (e.pointerType !== "mouse") return;
         inputRef.current.mouse.in = false;
         inputRef.current.mouse.down = false;
+        rightWasDown.current = false;
       }}
       onContextMenu={(e) => mouseMove !== "off" && e.preventDefault()}
     >
