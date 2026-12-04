@@ -443,6 +443,9 @@ export interface Player extends RPlayer {
   /** 📜 +damage against kinds of enemy, 🐾 the pet's level + its trick timer */
   slay: Record<string, number>;
   petLvl: number;
+  /** 🐾 things fetched since the last "+N" over the pet */
+  petGot: number;
+  petShowT: number;
   petAbT: number;
 }
 
@@ -985,6 +988,8 @@ export class World {
         lastUse: 0,
         slay: s.slay ?? {},
         petLvl: Math.max(1, Math.min(5, s.petLvl ?? 1)),
+        petGot: 0,
+        petShowT: 0,
         petAbT: 6,
         swaps: 0,
         gear: s.gear ?? {},
@@ -2057,7 +2062,10 @@ export class World {
       pet.y = p.y - 20;
     }
     p.petT -= dt;
-    const picks = PET_PICKS[pet.k] ?? [];
+    // (2026-12-04, owner: "they only followed me") its own kinds first, but with none of those around every pet also
+    // fetches the XP crystals — coins / chests / bread outside your reach were too rare, so most pets had nothing to do
+    const own = PET_PICKS[pet.k] ?? [];
+    const picks = own.includes(GK.blue) ? own : [...own, GK.blue, GK.green, GK.red];
     const SEARCH = 1000;
     const GRAB = 150;
     if (p.petTgt && (p.petTgt.mag || !this.gems.includes(p.petTgt))) p.petTgt = null;
@@ -2069,16 +2077,18 @@ export class World {
         // how many more are around it (chests / items count a lot), and how far the pet must fly
         let n = 0;
         for (const q of mine) if (dist2(q.x, q.y, g.x, g.y) < GRAB * GRAB) n += q.k >= 4 ? 4 : 1;
-        const score = n / (1 + Math.hypot(g.x - pet.x, g.y - pet.y) / 300);
+        const score = (n / (1 + Math.hypot(g.x - pet.x, g.y - pet.y) / 300)) * (own.includes(g.k) ? 1 : 0.4);
         if (score > best) {
           best = score;
           p.petTgt = g;
         }
       }
     }
-    // to the target, or back to its place by your shoulder
-    const tx = p.petTgt ? p.petTgt.x : p.x - 34 * (p.face || 1);
-    const ty = p.petTgt ? p.petTgt.y : p.y - 26 + Math.sin(this.t * 3) * 6;
+    // to the target, or (nothing to fetch) a patrol loop round you — it sweeps up whatever it flies over
+    const pa = this.t * 1.3 + this.players.indexOf(p) * 2;
+    const pr = 150 + 40 * Math.sin(this.t * 0.7);
+    const tx = p.petTgt ? p.petTgt.x : p.x + Math.cos(pa) * pr;
+    const ty = p.petTgt ? p.petTgt.y : p.y + Math.sin(pa) * pr * 0.7 - 20;
     const dx = tx - pet.x;
     const dy = ty - pet.y;
     const d = Math.hypot(dx, dy) || 1;
@@ -2089,7 +2099,11 @@ export class World {
     if (Math.abs(dx) > 2) pet.face = dx < 0 ? -1 : 1;
     // everything it flies over comes to you
     const grab = 110 * (1 + 0.12 * (p.petLvl - 1));
-    for (const g of this.gems) if (!g.mag && picks.includes(g.k) && dist2(g.x, g.y, pet.x, pet.y) < grab * grab) g.mag = true;
+    let got = 0;
+    for (const g of this.gems) if (!g.mag && picks.includes(g.k) && dist2(g.x, g.y, pet.x, pet.y) < grab * grab) {
+      g.mag = true;
+      got++;
+    }
     // 🐾 from level 3 every pet has its own trick (level 5: more often)
     if (p.petLvl >= 3 && !p.dead) {
       p.petAbT -= dt;
@@ -2099,9 +2113,20 @@ export class World {
       }
     }
     if (p.petTgt && d < 24) {
-      for (const g of this.gems) if (!g.mag && picks.includes(g.k) && dist2(g.x, g.y, pet.x, pet.y) < GRAB * GRAB) g.mag = true;
+      for (const g of this.gems) if (!g.mag && picks.includes(g.k) && dist2(g.x, g.y, pet.x, pet.y) < GRAB * GRAB) {
+        g.mag = true;
+        got++;
+      }
       p.petTgt = null;
       p.petT = 0;
+    }
+    // 🐾 show that it fetched something (summed, at most every 0.6 s)
+    p.petGot += got;
+    p.petShowT -= dt;
+    if (p.petGot > 0 && p.petShowT <= 0) {
+      this.fx.push([FX.text, Math.round(pet.x), Math.round(pet.y - 24), `🐾 +${p.petGot}`, "#bff3a8"]);
+      p.petGot = 0;
+      p.petShowT = 0.6;
     }
     // a far-away pet catches up
     if (dist2(pet.x, pet.y, p.x, p.y) > 1600 * 1600) {

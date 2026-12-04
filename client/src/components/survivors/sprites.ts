@@ -4171,22 +4171,158 @@ const PET_DRAW: Record<string, { w: number; h: number; draw: Draw }> = {
     },
   },
   zmeyche: {
-    w: 40,
-    h: 32,
+    w: 68,
+    h: 52,
     draw: (c, f) => {
-      // a little green dragon, flapping
-      const up = f ? -12 : -2;
-      poly(c, [-2, -2, -10, up, -4, up + 3, -12, up + 6, 0, 2], "#2a8a4a", OUT, 0.8);
-      line(c, [-8, 4, -16, 6, -19, 2], "#3aa05a", 2.6);
-      poly(c, [-19, 2, -22, 0, -20, 5], "#e0b030");
-      ell(c, 0, 3, 8, 5.4, "#3aa05a", OUT, 1);
-      ell(c, 1, 5, 5, 2.6, "#c8e080");
-      ell(c, 9, -3, 4.8, 4.2, "#3aa05a", OUT, 1);
-      poly(c, [7, -6.5, 6, -11, 9, -7], "#e0b030", OUT, 0.6);
-      poly(c, [11, -6.5, 12, -11, 13, -6], "#e0b030", OUT, 0.6);
-      ell(c, 10.5, -3.8, 1, 1.2, "#ffe03a");
-      poly(c, [2, -2, 6, -4, 4, -1], "#2a8a4a", OUT, 0.6);
-      if (f) poly(c, [14, -2, 19, -4, 17, -1, 20, 0, 14, 0], "#ff8a2a");
+      // 🌪️ Вихър (2026-12-04, owner: "make it cooler"): a sleek storm dragon in profile, facing right — long neck, swept
+      // horns, a crest of fins, big bat wings with finger bones (4 beats), a glowing eye, a bladed tail and wind swirls
+      const beat = [-1, -0.35, 0.55, -0.1][f % 4]!; // -1 wings up … +0.55 down
+      const BODY = "#1f6f8b";
+      const DARK = "#123f55";
+      const BELLY = "#bfe9e6";
+      const HORN = "#f1e6c8";
+      // wind swirls behind
+      c.save();
+      c.globalAlpha = 0.55;
+      c.strokeStyle = "#dff7ff";
+      c.lineWidth = 1.1;
+      c.lineCap = "round";
+      for (const [y, r, s] of [[2, 6, 0], [9, 4.5, 1.4], [-5, 3.5, 2.6]] as [number, number, number][]) {
+        c.beginPath();
+        c.arc(-24 + s, y, r, Math.PI * 0.2 + f * 0.6, Math.PI * 1.6 + f * 0.6);
+        c.stroke();
+      }
+      c.restore();
+      // far wing (darker, behind the body)
+      const wing = (dx: number, col: string, a: number) => {
+        const tipY = -27 * (1 - (beat + 1) * 0.55) + 5;
+        const sx = 2 + dx;
+        const sy = -3;
+        c.save();
+        c.globalAlpha = a;
+        c.beginPath();
+        c.moveTo(sx, sy);
+        c.lineTo(sx - 5, tipY);
+        c.quadraticCurveTo(sx - 11, tipY + 7, sx - 15, tipY + 5);
+        c.quadraticCurveTo(sx - 19, tipY + 12, sx - 24, tipY + 11);
+        c.quadraticCurveTo(sx - 22, sy + 2, sx - 8, sy + 4);
+        c.closePath();
+        const g = c.createLinearGradient(sx, tipY, sx - 12, sy + 4);
+        g.addColorStop(0, col);
+        g.addColorStop(1, "#7fd6ff");
+        c.fillStyle = g;
+        c.fill();
+        c.strokeStyle = OUT;
+        c.lineWidth = 0.8;
+        c.stroke();
+        // finger bones
+        c.strokeStyle = "rgba(10,30,45,0.8)";
+        c.lineWidth = 0.9;
+        for (const [ex, ey] of [[-5, tipY - sy], [-15, tipY + 5 - sy], [-24, tipY + 11 - sy]] as [number, number][]) {
+          c.beginPath();
+          c.moveTo(sx, sy);
+          c.lineTo(sx + ex, sy + ey);
+          c.stroke();
+        }
+        c.restore();
+      };
+      wing(4, "#2b3f8f", 0.85);
+      // tail: an S-curve ending in a blade
+      c.beginPath();
+      c.moveTo(-6, 3);
+      c.bezierCurveTo(-14, 8, -18, -2, -26, 2);
+      c.lineWidth = 4;
+      c.strokeStyle = OUT;
+      c.lineCap = "round";
+      c.stroke();
+      c.lineWidth = 2.8;
+      c.strokeStyle = BODY;
+      c.stroke();
+      poly(c, [-25, 2, -31, -2, -29, 3, -31, 7], "#6fe3ff", OUT, 0.8);
+      // hind leg
+      poly(c, [-3, 5, -1, 11, 2, 11, 1, 6], DARK, OUT, 0.8);
+      // body
+      c.beginPath();
+      c.moveTo(-8, 3);
+      c.bezierCurveTo(-6, -4, 6, -6, 10, -3);
+      c.bezierCurveTo(12, 3, 4, 8, -4, 7);
+      c.closePath();
+      const bg = c.createLinearGradient(0, -6, 0, 8);
+      bg.addColorStop(0, "#2d93b3");
+      bg.addColorStop(1, DARK);
+      c.fillStyle = bg;
+      c.fill();
+      c.strokeStyle = OUT;
+      c.lineWidth = 1;
+      c.stroke();
+      // belly plates
+      c.beginPath();
+      c.moveTo(-5, 6);
+      c.quadraticCurveTo(3, 8, 10, 0);
+      c.lineWidth = 2.2;
+      c.strokeStyle = BELLY;
+      c.stroke();
+      for (let i = 0; i < 4; i++) line(c, [-3 + i * 3.2, 7 - i * 0.9, -2.4 + i * 3.2, 5.2 - i * 1.1], "rgba(60,120,130,0.7)", 0.6);
+      // front leg with claws
+      poly(c, [6, 2, 8, 8, 11, 8, 9, 2], DARK, OUT, 0.8);
+      line(c, [9, 8, 11, 9.5], HORN, 0.8);
+      // neck + head
+      c.beginPath();
+      c.moveTo(7, -3);
+      c.quadraticCurveTo(10, -10, 15, -11);
+      c.lineTo(17, -6);
+      c.quadraticCurveTo(13, -5, 11, 1);
+      c.closePath();
+      c.fillStyle = BODY;
+      c.fill();
+      c.strokeStyle = OUT;
+      c.lineWidth = 0.9;
+      c.stroke();
+      // the head: a wedge with a long snout
+      c.beginPath();
+      c.moveTo(13, -12);
+      c.quadraticCurveTo(18, -15, 22, -12);
+      c.lineTo(27, -10);
+      c.quadraticCurveTo(28, -8, 26, -7);
+      c.lineTo(18, -6);
+      c.quadraticCurveTo(14, -6, 13, -9);
+      c.closePath();
+      const hg = c.createLinearGradient(14, -15, 14, -6);
+      hg.addColorStop(0, "#3aa9c8");
+      hg.addColorStop(1, BODY);
+      c.fillStyle = hg;
+      c.fill();
+      c.strokeStyle = OUT;
+      c.lineWidth = 1;
+      c.stroke();
+      // jaw line + teeth + nostril
+      line(c, [19, -7.5, 26, -8.2], "rgba(10,30,45,0.8)", 0.6);
+      poly(c, [21, -7.6, 21.8, -6.4, 22.6, -7.7], "#ffffff");
+      poly(c, [23.6, -7.8, 24.3, -6.8, 25, -7.9], "#ffffff");
+      ell(c, 25.6, -9.6, 0.6, 0.45, "#0a1a24");
+      // swept horns + crest fins down the neck and back
+      poly(c, [15, -13, 9, -19, 11, -18, 17, -13.5], HORN, OUT, 0.7);
+      poly(c, [17.5, -13.6, 14, -20, 15.6, -19.4, 19.4, -13.8], HORN, OUT, 0.7);
+      for (const [x, y, h] of [[12, -10, 4], [9.5, -6.5, 4], [6, -5, 3.6], [2, -5.6, 3.2], [-2, -5.2, 2.8]] as [number, number, number][])
+        poly(c, [x - 1.6, y + 0.6, x - 2.8, y - h, x + 1.4, y + 0.2], "#6fe3ff", OUT, 0.5);
+      // the eye: slit, glowing
+      c.save();
+      c.shadowColor = "#9ff6ff";
+      c.shadowBlur = 5;
+      poly(c, [18.2, -11.2, 21.4, -11.6, 20.6, -10, 18.6, -10.1], "#d9fdff");
+      c.restore();
+      line(c, [19.9, -11.5, 19.9, -10.1], "#0a1a24", 0.6);
+      line(c, [17.6, -12.4, 21.6, -12.8], "rgba(10,30,45,0.9)", 0.8);
+      // near wing (in front, brighter)
+      wing(-2, "#3b5fc8", 0.95);
+      // a spark of the storm now and then
+      if (f === 2) {
+        c.save();
+        c.shadowColor = "#bff6ff";
+        c.shadowBlur = 6;
+        line(c, [27, -9, 30, -11, 29, -9, 32, -10], "#e8fbff", 1);
+        c.restore();
+      }
     },
   },
 };

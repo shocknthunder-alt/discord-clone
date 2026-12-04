@@ -1850,7 +1850,8 @@ export class Renderer {
     for (const p of v.players) {
       const pet = p.pet;
       if (!pet || (p as { gone?: boolean }).gone || !onScreen(pet.x, pet.y, 30)) continue;
-      const fr = Math.floor(this.clock * (pet.k === "svraka" || pet.k === "zmeyche" ? 8 : 6)) % 2;
+      // 🌪️ Вихър beats its wings in 4 frames, the others step / flap in 2
+      const fr = pet.k === "zmeyche" ? Math.floor(this.clock * 11) % 4 : Math.floor(this.clock * (pet.k === "svraka" ? 8 : 6)) % 2;
       const sp = petSprite(pet.k, fr, pet.face < 0);
       if (!sp) continue;
       const fly = pet.k === "svraka" || pet.k === "zmeyche";

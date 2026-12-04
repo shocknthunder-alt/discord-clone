@@ -634,6 +634,10 @@ Owner pronouns unknown: use they/them.
   target; `quests.ts` = texts (`TASK_HOW`, `EVENT_HOW`, `MISSION_HOW`) + `questGoals(view, …)` targets → `DrawOpts.goals`
   (pulsing edge arrows with metres, bouncing pointer + word when on screen), `insetR` keeps edge arrows left of the panel.
   Net: `tk` carries kind + enemy type, `ev` = [event id, s left] (optional). The runaway chest has an arrow at last.
+- Шмиркленд renames (2026-12-04, owner): bearking = Беър Грилз, wolfking = Биг Бад Wolf, samqueen = Феята на зъбките,
+  ghostking = Каспър, ledenvelikan = Айс Кюб, kukerchief = Кукера, vampking = Дракула, poludnitsa = Пенка Лудата,
+  pesoglavets = Рекс Едноокия (ids unchanged; relics renamed too). Pet zmeyche = 🌪️ Вихър (own storm-dragon drawing, 4 wing frames).
+  Pets: with nothing of their own kinds around they fetch XP crystals too, patrol round you, and show "🐾 +N".
 - Шмиркленд bosses: from wave 4 (`BOSS_FROM`) in endless AND missions (boss rush = every wave).
 - Stale LIVE (2026-11-26): `isScreenSharing` lives in the Render roster and only the streamer clears it. Now the streamer's
   app runs `startShareWatchdog` (SfuMediaManager `screenShareAlive`: producer/track/send transport; 3 misses ≈ 9 s → stop +

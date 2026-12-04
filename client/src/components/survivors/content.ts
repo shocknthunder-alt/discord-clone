@@ -522,21 +522,21 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   zmey: { id: "zmey", name: "Змей Горянин", hp: 3600, speed: 80, dmg: 26, r: 40, xp: 120, from: 999, boss: true, ranged: true },
   hala: { id: "hala", name: "Хала", hp: 4200, speed: 70, dmg: 24, r: 42, xp: 140, from: 999, boss: true, ranged: true, ghost: true },
   chuma: { id: "chuma", name: "Баба Чума", hp: 4600, speed: 52, dmg: 22, r: 30, xp: 150, from: 999, boss: true, ranged: true },
-  wolfking: { id: "wolfking", name: "Вълчият цар", hp: 5200, speed: 96, dmg: 28, r: 38, xp: 160, from: 999, boss: true },
-  vampking: { id: "vampking", name: "Цар Вампир", hp: 6000, speed: 74, dmg: 30, r: 32, xp: 180, from: 999, boss: true, ranged: true },
+  wolfking: { id: "wolfking", name: "Биг Бад Wolf", hp: 5200, speed: 96, dmg: 28, r: 38, xp: 160, from: 999, boss: true },
+  vampking: { id: "vampking", name: "Дракула", hp: 6000, speed: 74, dmg: 30, r: 32, xp: 180, from: 999, boss: true, ranged: true },
   ispolin: { id: "ispolin", name: "Исполинът", hp: 5600, speed: 44, dmg: 34, r: 48, xp: 160, from: 999, boss: true },
-  samqueen: { id: "samqueen", name: "Самодивската царица", hp: 4400, speed: 84, dmg: 22, r: 30, xp: 150, from: 999, boss: true, ranged: true, ghost: true },
+  samqueen: { id: "samqueen", name: "Феята на зъбките", hp: 4400, speed: 84, dmg: 22, r: 30, xp: 150, from: 999, boss: true, ranged: true, ghost: true },
   swampking: { id: "swampking", name: "Блатният цар", hp: 5000, speed: 40, dmg: 26, r: 46, xp: 160, from: 999, boss: true, ranged: true },
-  kukerchief: { id: "kukerchief", name: "Кукерският вожд", hp: 4800, speed: 66, dmg: 26, r: 36, xp: 150, from: 999, boss: true },
-  ghostking: { id: "ghostking", name: "Таласъмският цар", hp: 4200, speed: 76, dmg: 22, r: 34, xp: 150, from: 999, boss: true, ranged: true, ghost: true },
-  bearking: { id: "bearking", name: "Мечият цар", hp: 6400, speed: 58, dmg: 32, r: 44, xp: 170, from: 999, boss: true },
+  kukerchief: { id: "kukerchief", name: "Кукера", hp: 4800, speed: 66, dmg: 26, r: 36, xp: 150, from: 999, boss: true },
+  ghostking: { id: "ghostking", name: "Каспър", hp: 4200, speed: 76, dmg: 22, r: 34, xp: 150, from: 999, boss: true, ranged: true, ghost: true },
+  bearking: { id: "bearking", name: "Беър Грилз", hp: 6400, speed: 58, dmg: 32, r: 44, xp: 170, from: 999, boss: true },
   mimic: { id: "mimic", name: "Мимикът", hp: 5200, speed: 64, dmg: 28, r: 34, xp: 170, from: 999, boss: true },
   // 🎯 missions: the sanctuaries to break, and each map's final giant
   altar: { id: "altar", name: "Капище", hp: 260, speed: 0, dmg: 0, r: 30, xp: 0, from: 999 },
   velikan: { id: "velikan", name: "Великанът Балкан", hp: 16000, speed: 46, dmg: 34, r: 56, xp: 300, from: 999, boss: true, ranged: true },
   gorskicar: { id: "gorskicar", name: "Горският цар", hp: 21000, speed: 58, dmg: 36, r: 54, xp: 350, from: 999, boss: true, ranged: true },
   blatnamaika: { id: "blatnamaika", name: "Блатната майка", hp: 26000, speed: 40, dmg: 36, r: 58, xp: 400, from: 999, boss: true, ranged: true },
-  ledenvelikan: { id: "ledenvelikan", name: "Леденият великан", hp: 32000, speed: 50, dmg: 40, r: 60, xp: 450, from: 999, boss: true, ranged: true },
+  ledenvelikan: { id: "ledenvelikan", name: "Айс Кюб", hp: 32000, speed: 50, dmg: 40, r: 60, xp: 450, from: 999, boss: true, ranged: true },
   // (2026-12-01) appended at the end: ENEMY_IDS indexes go over the network
   totem: { id: "totem", name: "Тотем", hp: 100, speed: 0, dmg: 0, r: 22, xp: 6, from: 999 },
   kralimarko: { id: "kralimarko", name: "Крали Марко", hp: 3000, speed: 70, dmg: 24, r: 38, xp: 110, from: 999, boss: true, ranged: true },
@@ -550,10 +550,10 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   peshtenkral: { id: "peshtenkral", name: "Пещерният трол", hp: 23500, speed: 48, dmg: 38, r: 58, xp: 380, from: 999, boss: true, ranged: true },
   morskicar: { id: "morskicar", name: "Морската хала", hp: 29000, speed: 56, dmg: 38, r: 58, xp: 420, from: 999, boss: true, ranged: true },
   // ☀️🌳🌑🐕 (2026-12-03) two day bosses + two night bosses, appended LAST (network indexes)
-  poludnitsa: { id: "poludnitsa", name: "Полудницата", hp: 3600, speed: 78, dmg: 24, r: 34, xp: 130, from: 999, boss: true, ranged: true },
+  poludnitsa: { id: "poludnitsa", name: "Пенка Лудата", hp: 3600, speed: 78, dmg: 24, r: 34, xp: 130, from: 999, boss: true, ranged: true },
   goryanin: { id: "goryanin", name: "Горянинът", hp: 6000, speed: 50, dmg: 30, r: 48, xp: 180, from: 999, boss: true, ranged: true },
   noshtnitsa: { id: "noshtnitsa", name: "Нощницата", hp: 3400, speed: 84, dmg: 22, r: 32, xp: 130, from: 999, boss: true, ranged: true },
-  pesoglavets: { id: "pesoglavets", name: "Песоглавецът", hp: 6200, speed: 62, dmg: 32, r: 46, xp: 180, from: 999, boss: true },
+  pesoglavets: { id: "pesoglavets", name: "Рекс Едноокия", hp: 6200, speed: 62, dmg: 32, r: 46, xp: 180, from: 999, boss: true },
 };
 
 export const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
@@ -1171,10 +1171,10 @@ export const TIER_ROMAN = ["", "I", "II", "III"];
 /* ───────────── 🐾 pets ───────────── */
 
 export const PET_TEXT: Record<string, { name: string; icon: string; desc: string }> = {
-  svraka: { name: "Сврака", icon: "🐦", desc: "лети и ти носи кристалите с опит" },
-  kotarak: { name: "Котаракът Мърко", icon: "🐈", desc: "събира монетите и торбите злато" },
-  sharo: { name: "Шаро", icon: "🐕", desc: "тича и ти носи сандъците, раниците с предмети, реликвите и хляба" },
-  zmeyche: { name: "Змейче", icon: "🐉", desc: "носи всичко — кристали, злато, сандъци и предмети, и по-бързо" },
+  svraka: { name: "Сврака", icon: "🐦", desc: "лети и ти носи кристалите с опит — най-добрата в това" },
+  kotarak: { name: "Котаракът Мърко", icon: "🐈", desc: "събира монетите и торбите злато (а когато няма — кристалите с опит)" },
+  sharo: { name: "Шаро", icon: "🐕", desc: "тича и ти носи сандъците, раниците с предмети, реликвите и хляба (а когато няма — кристалите)" },
+  zmeyche: { name: "Вихър", icon: "🐉", desc: "бурен змей: носи всичко — кристали, злато, сандъци и предмети, и по-бързо" },
 };
 /** 🐾 each pet's trick from level 3 (every 8 s, level 5 every 5 s) */
 export const PET_TRICK: Record<string, string> = {
@@ -1258,22 +1258,22 @@ export const RELICS: Record<RelicId, { name: string; icon: string; desc: string 
   zmey: { name: "Сърцето на Змея", icon: "❤️‍🔥", desc: "веднъж: вместо да паднеш, ставаш с половин живот и огън наоколо" },
   hala: { name: "Окото на Хала", icon: "🌪️", desc: "+20% обхват, +10% бързина" },
   chuma: { name: "Торбата на Баба Чума", icon: "☠️", desc: "всеки твой удар трови врага" },
-  wolfking: { name: "Зъбът на Вълчия цар", icon: "🐺", desc: "+20% бързина; всяко 10-о убийство лекува 4%" },
-  vampking: { name: "Короната на Цар Вампир", icon: "🧛", desc: "2% от щетите ти те лекуват" },
+  wolfking: { name: "Зъбът на Биг Бад Wolf", icon: "🐺", desc: "+20% бързина; всяко 10-о убийство лекува 4%" },
+  vampking: { name: "Короната на Дракула", icon: "🧛", desc: "2% от щетите ти те лекуват" },
   ispolin: { name: "Юмрукът на Исполина", icon: "👊", desc: "+20% сила, +10% живот" },
-  samqueen: { name: "Венецът на Самодивската царица", icon: "🌸", desc: "⚡ оръжията стрелят 12% по-често, +0.5 живот в секунда" },
+  samqueen: { name: "Венецът на Феята на зъбките", icon: "🌸", desc: "⚡ оръжията стрелят 12% по-често, +0.5 живот в секунда" },
   swampking: { name: "Тинята на Блатния цар", icon: "🟢", desc: "враговете около теб са забавени" },
-  kukerchief: { name: "Звънецът на Кукерския вожд", icon: "🔔", desc: "на всеки 6 с звън отблъсква и удря всичко наоколо" },
-  ghostking: { name: "Плащът на Таласъмския цар", icon: "👻", desc: "+1 снаряд за всички оръжия" },
-  bearking: { name: "Кожата на Мечия цар", icon: "🐻", desc: "+40% живот, +2 броня" },
+  kukerchief: { name: "Звънецът на Кукера", icon: "🔔", desc: "на всеки 6 с звън отблъсква и удря всичко наоколо" },
+  ghostking: { name: "Плащът на Каспър", icon: "👻", desc: "+1 снаряд за всички оръжия" },
+  bearking: { name: "Кожата на Беър Грилз", icon: "🐻", desc: "+40% живот, +2 броня" },
   kralimarko: { name: "Мустакът на Крали Марко", icon: "🥨", desc: "+15% сила, +15% живот, +1 броня" },
   babakriva: { name: "Метлата на Баба Кукуруз", icon: "🧹", desc: "+15% бързина, претъркулването се зарежда 30% по-бързо" },
   torbalan: { name: "Чувалът на Торбалана", icon: "🎒", desc: "+50% обхват за вдигане, +15% живот, +10% злато" },
   // (2026-12-03) appended LAST (network indexes)
-  poludnitsa: { name: "Сърпът на Полудницата", icon: "🌾", desc: "+15% сила, ⚡ оръжията стрелят 8% по-често" },
+  poludnitsa: { name: "Сърпът на Пенка Лудата", icon: "🌾", desc: "+15% сила, ⚡ оръжията стрелят 8% по-често" },
   goryanin: { name: "Мъхът на Горянина", icon: "🌿", desc: "+25% живот, +1 живот в секунда" },
   noshtnitsa: { name: "Воалът на Нощницата", icon: "🌑", desc: "+20% късмет, +10% шанс за критичен удар" },
-  pesoglavets: { name: "Окото на Песоглавеца", icon: "👁️", desc: "+12% сила, +30% обхват за вдигане, +5% бързина" },
+  pesoglavets: { name: "Окото на Рекс Едноокия", icon: "👁️", desc: "+12% сила, +30% обхват за вдигане, +5% бързина" },
 };
 export const RELIC_IDS = Object.keys(RELICS) as RelicId[];
 export const isRelic = (id: string): id is RelicId => id in RELICS;
