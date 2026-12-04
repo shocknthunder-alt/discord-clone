@@ -7,6 +7,7 @@
  */
 
 import { audioLookahead, startAudioTicker } from "../../utils/audioTicker";
+import { registerGameAudio } from "../../webrtc/gameAudioTap";
 
 type Inst = "box" | "kalimba" | "celesta" | "pluck";
 
@@ -152,6 +153,7 @@ const split = (s: string) => s.trim().split(/\s+/);
 
 class BatAudio {
   private ctx: AudioContext | null = null;
+  private unregister: (() => void) | null = null;
   private master!: GainNode;
   private musicBus!: GainNode;
   private musicIn!: GainNode;
@@ -181,6 +183,7 @@ class BatAudio {
         comp.threshold.value = -16;
         comp.ratio.value = 3;
         comp.connect(ctx.destination);
+        this.unregister = registerGameAudio(ctx, comp); // 🎮 heard in my screen share too
         this.master = ctx.createGain();
         this.master.gain.value = 0.9;
         this.master.connect(comp);
@@ -272,6 +275,8 @@ class BatAudio {
 
   dispose() {
     this.stop();
+    this.unregister?.();
+    this.unregister = null;
     void this.ctx?.close();
     this.ctx = null;
     this.samples.clear();

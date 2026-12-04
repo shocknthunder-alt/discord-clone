@@ -1,4 +1,5 @@
 import type { BonusKind, GameEvent } from "./engine";
+import { registerGameAudio } from "../../webrtc/gameAudioTap";
 
 // 🧱 Sound effects for Шметрис — all synthesized with WebAudio (no files): moves, drops, line
 // clears that shatter like glass. The background music lives in music.ts and shares this graph.
@@ -41,6 +42,7 @@ function ac(): AudioContext | null {
       comp.threshold.value = -14;
       comp.ratio.value = 4;
       comp.connect(ctx.destination);
+      registerGameAudio(ctx, comp); // 🎮 heard in my screen share too
       sfxBus = ctx.createGain();
       sfxBus.gain.value = 1;
       sfxBus.connect(comp);

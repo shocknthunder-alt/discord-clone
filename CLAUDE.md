@@ -625,6 +625,10 @@ Owner pronouns unknown: use they/them.
 - Game music in a background tab (2026-12-04): window timers fire ≤ 1/s there → the 0.15 s note schedulers crackled.
   `utils/audioTicker.ts` (`startAudioTicker` = a blob-Worker interval, `audioLookahead` = ≥ 1.2 s while hidden) drives
   `blocks/music.ts` (Шметрис/Шмиксер/Шмиркленд) and `bat/audio.ts` — use it for any new scheduler.
+- Games' sound in a screen share (2026-12-04): a whole screen leaves our own app's audio out (voices), which cut the games
+  too → `webrtc/gameAudioTap.ts`: game AudioContexts `registerGameAudio(ctx, out)` (blocks/sounds.ts, bat/audio.ts — add new
+  game audio graphs there), `mixGameAudio(screenStream)` in toggleScreenShare (desktop native + screen, or browser monitor),
+  `stopGameAudioMix()` next to every `stopNativeAppAudio()`.
 - Шмиркленд bosses: from wave 4 (`BOSS_FROM`) in endless AND missions (boss rush = every wave).
 - Stale LIVE (2026-11-26): `isScreenSharing` lives in the Render roster and only the streamer clears it. Now the streamer's
   app runs `startShareWatchdog` (SfuMediaManager `screenShareAlive`: producer/track/send transport; 3 misses ≈ 9 s → stop +

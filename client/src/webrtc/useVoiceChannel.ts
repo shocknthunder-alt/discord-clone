@@ -1,6 +1,7 @@
 import { extractYoutubeId, SocketEvents, type MusicState, type VoicePeerInfo } from "@discord-clone/shared";
 import { requestDesktopScreenSource } from "../store/screenPickerStore";
 import { startNativeAppAudio, stopNativeAppAudio } from "./appAudio";
+import { mixGameAudio, stopGameAudioMix } from "./gameAudioTap";
 import { closePopout } from "./streamPopouts";
 import { useCallback, useMemo } from "react";
 import { connectMediaSocket, disconnectMediaSocket } from "../socket/mediaSocket";
@@ -863,6 +864,7 @@ export function useVoiceChannel() {
     safely(() => localStream?.getTracks().forEach((t) => t.stop()));
     safely(() => localScreenStream?.getTracks().forEach((t) => t.stop()));
     safely(stopNativeAppAudio);
+    safely(stopGameAudioMix);
     safely(() => localCameraStream?.getTracks().forEach((t) => t.stop()));
 
     useVoiceStore.getState().reset();
@@ -954,6 +956,7 @@ export function useVoiceChannel() {
       stopShareWatchdog();
       activeMediaManager.stopScreenShare();
       stopNativeAppAudio();
+      stopGameAudioMix();
       store.setLocalScreenStream(null);
       store.setScreenSharing(false);
       store.setScreenShareStartedAt(null);
@@ -1022,6 +1025,12 @@ export function useVoiceChannel() {
       const appAudioTrack = await startNativeAppAudio();
       if (appAudioTrack) screenStream.addTrack(appAudioTrack);
     }
+    // 🎮 a whole screen never carries our own app's sound (that keeps the voices out) — so the games' music and
+    // effects are mixed in here. A window of another program, or a desktop "loopback" (whole system), needs nothing.
+    const wholeScreen = window.shmirkaDesktop
+      ? desktopAudioMode === "native" && desktopIsScreen
+      : screenStream.getVideoTracks()[0]?.getSettings().displaySurface === "monitor";
+    if (wholeScreen) mixGameAudio(screenStream);
     store.setLocalScreenStream(screenStream, desktopIsScreen || screenStream.getVideoTracks()[0]?.getSettings().displaySurface === "monitor");
     store.setScreenSharing(true);
     // Browsers only hand over audio if the picker option for it was ticked and the surface
@@ -1041,6 +1050,7 @@ export function useVoiceChannel() {
       console.error("screen share produce failed", err);
       screenStream.getTracks().forEach((t) => t.stop());
       stopNativeAppAudio();
+      stopGameAudioMix();
       store.setLocalScreenStream(null);
       store.setScreenSharing(false);
       store.setScreenShareNotice(tr("Стриймът не тръгна (гласовият сървър го отказа). Опитай пак; ако пак не става — излез и влез в канала.", "The stream didn't start (the voice server refused it). Try again; if it still fails — leave and rejoin the channel."));
