@@ -256,6 +256,7 @@ class BatAudio {
   start() {
     const ctx = this.ac();
     if (!ctx || this.timer !== null) return;
+    this.preload();
     this.nextTime = ctx.currentTime + 0.1;
     this.tone.frequency.setTargetAtTime(SONGS[this.song]!.tone, ctx.currentTime, 0.2);
     this.timer = window.setInterval(() => this.pump(), 25);
@@ -270,6 +271,7 @@ class BatAudio {
     this.stop();
     void this.ctx?.close();
     this.ctx = null;
+    this.samples.clear();
   }
 
   private pump() {
@@ -694,14 +696,48 @@ class BatAudio {
     n.start(t);
     n.stop(t + 0.25);
     this.sfxOut(ng, 0.1);
-    // a sad little descending "boop-boop"
-    const sc = SONGS[this.song]!.scale;
-    [sc[4]!, sc[2]!, sc[0]!].forEach((nn, k) => {
-      const f = hz(nn) / 2;
-      const gg = this.envGain(t + 0.25 + k * 0.13, 0.05, 0.004, 0.03, 0.25);
-      this.osc("triangle", f, t + 0.25 + k * 0.13, t + 0.6 + k * 0.13, gg);
-      this.sfxOut(gg, 0.4);
-    });
+    // 2026-12-04: the owner's own "whoo" recording (was a sad little "boop-boop")
+    void this.playSample("/sounds/bat/whoo.mp3", 0.9, t + 0.05);
+  }
+
+  private samples = new Map<string, Promise<AudioBuffer | null>>();
+  /** A short recorded sound (fetched + decoded once), through the effects bus. */
+  private async playSample(url: string, gain: number, at: number) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    let p = this.samples.get(url);
+    if (!p) {
+      p = fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((b) => ctx.decodeAudioData(b))
+        .catch(() => null);
+      this.samples.set(url, p);
+    }
+    const buf = await p;
+    if (!buf || this.ctx !== ctx || !this.sfxOn) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g);
+    this.sfxOut(g, 0.1);
+    src.start(Math.max(at, ctx.currentTime));
+  }
+
+  /** load the recorded sounds early, so the first crash isn't silent */
+  preload() {
+    const ctx = this.ac();
+    if (!ctx) return;
+    for (const url of ["/sounds/bat/whoo.mp3"]) {
+      if (this.samples.has(url)) continue;
+      this.samples.set(
+        url,
+        fetch(url)
+          .then((r) => r.arrayBuffer())
+          .then((b) => ctx.decodeAudioData(b))
+          .catch(() => null),
+      );
+    }
   }
 
   land() {

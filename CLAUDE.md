@@ -560,6 +560,7 @@ Owner pronouns unknown: use they/them.
   the edge of the gap, follows a swaying gate; ~1 in 10 gates from gate 5, ≥ 6 apart) = +`GOLD_VALUE` 10 and `GOLD_SLOW_S` 5 s
   slow motion (step dt × 0.6). HUD shield bar + ⏳ bar, bubble `shieldBubble`, `goldFly`, sounds gold/shieldUp/shieldPop.
   ❓ Как се играе legend (`.bat-help`, `.bat-help-btn`) next to Скинове. Dev `__batGame()`. e2e `25-bat-shield`.
+  Crash sound = the owner's recording `client/public/sounds/bat/whoo.mp3` (trimmed 1.8 s mono 96k, `playSample`, preloaded on start).
   🎄 **2026-12-04** place 2 is now „Коледен Пирин“ (owner: the ice zone was too bright): dark snowy-night palette, muted
   snow, cabins with warm windows + firs with lights (`cabin`, `xmasLights`) and snowmen (`snowman`) in render.ts, dark
   ice gates with a twinkling `garland` (gateTops.ts) + holly / a present at the foot; song „Коледа“ = Jingle Bells chorus
