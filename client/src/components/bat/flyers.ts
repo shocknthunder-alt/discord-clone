@@ -677,7 +677,7 @@ function rooster(c: CanvasRenderingContext2D, a: number, flapT: number, now: num
   const hy = -16;
   // the comb: big, serrated, wobbling; the front lobe flops forward
   c.save();
-  c.translate(hx - 1, hy - 7);
+  c.translate(hx - 1, hy - 8);
   c.rotate(dead ? 0.7 : wob);
   c.fillStyle = RO.red;
   c.strokeStyle = RO.line;
@@ -703,101 +703,112 @@ function rooster(c: CanvasRenderingContext2D, a: number, flapT: number, now: num
   c.fill();
   c.restore();
 
-  // head + the red bare face
-  const headG = c.createRadialGradient(hx - 3, hy - 4, 1, hx, hy, 10);
+  // HEAD turned to the viewer (2026-12-04, owner: look at me, both eyes the same, tongue out)
+  const headG = c.createRadialGradient(hx - 3, hy - 4, 1, hx, hy, 11);
   headG.addColorStop(0, "#ffcf6a");
   headG.addColorStop(1, RO.orange);
   c.fillStyle = headG;
   c.strokeStyle = RO.line;
   c.lineWidth = 1.6;
   c.beginPath();
-  c.ellipse(hx, hy, 9, 8.5, 0, 0, TAU);
+  c.ellipse(hx, hy, 10, 9.5, 0, 0, TAU);
   c.fill();
   c.stroke();
+  // the red bare skin round both eyes
   c.fillStyle = RO.red;
-  c.beginPath();
-  c.ellipse(hx + 4.5, hy + 0.5, 5.5, 5.5, 0, 0, TAU);
-  c.fill();
+  for (const d of [-1, 1]) {
+    c.beginPath();
+    c.ellipse(hx + d * 4.2, hy - 1.5, 4.6, 5.2, 0, 0, TAU);
+    c.fill();
+  }
 
-  // the wattle, jiggling
+  // the wattle, two lobes under the beak, jiggling
   const jig = dead ? 0 : Math.sin(now * 11) * 0.8 + squawk * 1.5;
   c.fillStyle = RO.red;
   c.strokeStyle = RO.line;
   c.lineWidth = 1.3;
-  c.beginPath();
-  c.ellipse(hx + 7 + jig * 0.4, hy + 9, 2.8, 4.6, 0.15, 0, TAU);
-  c.fill();
-  c.stroke();
-  c.beginPath();
-  c.ellipse(hx + 10 + jig * 0.6, hy + 8, 2.2, 3.8, -0.15, 0, TAU);
-  c.fill();
-  c.stroke();
+  for (const d of [-1, 1]) {
+    c.beginPath();
+    c.ellipse(hx + d * 2.4 + jig * 0.3 * d, hy + 10, 2.6, 4.4, d * 0.15, 0, TAU);
+    c.fill();
+    c.stroke();
+  }
 
-  // the BEAK: a big grin, it opens wide on every beat ("КУ-КУ!")
-  const open = dead ? 4 : 1.2 + squawk * 4.5 + Math.max(0, Math.sin(now * 2.3)) * 0.6;
-  const bx = hx + 7;
-  const by = hy + 1;
+  // the BEAK seen from the front: wide open, the tongue hanging out (always — he's goofy)
+  const open = dead ? 4.5 : 2.2 + squawk * 3 + Math.max(0, Math.sin(now * 2.3)) * 0.6;
+  const by = hy + 2;
   // mouth inside
   c.fillStyle = "#5a1418";
   c.beginPath();
-  c.moveTo(bx, by);
-  c.lineTo(bx + 10, by + 1 + open * 0.4);
-  c.lineTo(bx, by + 2 + open);
-  c.closePath();
-  c.fill();
-  c.fillStyle = "#e8737f";
-  c.beginPath();
-  c.ellipse(bx + 3.5, by + 1.5 + open * 0.8, 3, 1.2 + open * 0.2, 0.2, 0, TAU);
+  c.ellipse(hx, by + 2.4 + open * 0.5, 3.4, 1.4 + open * 0.5, 0, 0, TAU);
   c.fill();
   // lower beak
   c.fillStyle = RO.beakDark;
   c.strokeStyle = RO.line;
   c.lineWidth = 1.3;
   c.beginPath();
-  c.moveTo(bx - 1, by + 1.5);
-  c.quadraticCurveTo(bx + 6, by + 2 + open, bx + 10, by + 1.5 + open * 0.9);
-  c.quadraticCurveTo(bx + 5, by + 5 + open, bx - 1, by + 4 + open * 0.6);
+  c.moveTo(hx - 3.6, by + 2.5 + open * 0.6);
+  c.quadraticCurveTo(hx, by + 4 + open * 1.2, hx + 3.6, by + 2.5 + open * 0.6);
+  c.lineTo(hx, by + 6.5 + open);
   c.closePath();
   c.fill();
   c.stroke();
-  // upper beak with a little hook
-  c.fillStyle = RO.beak;
+  // the tongue: long, pink, lolling out to one side, wiggling
+  const wig = dead ? 1.5 : Math.sin(now * 5) * 1.2 + squawk * 1.5;
+  const tl = dead ? 13 : 9 + squawk * 2;
+  c.fillStyle = "#f07b8c";
+  c.strokeStyle = RO.line;
+  c.lineWidth = 1.2;
   c.beginPath();
-  c.moveTo(bx - 1.5, by - 4);
-  c.quadraticCurveTo(bx + 8, by - 4.5, bx + 14, by + 0.5);
-  c.quadraticCurveTo(bx + 13, by + 2.4, bx + 11, by + 1.2);
-  c.quadraticCurveTo(bx + 6, by + 0.5, bx - 1, by + 1.6);
+  c.moveTo(hx - 1.8, by + 3 + open * 0.5);
+  c.quadraticCurveTo(hx - 1 + wig, by + 4 + open + tl * 0.5, hx + 1.6 + wig, by + 4 + open + tl);
+  c.quadraticCurveTo(hx + 4.6 + wig, by + 4.4 + open + tl, hx + 4 + wig * 0.8, by + 2 + open + tl * 0.6);
+  c.quadraticCurveTo(hx + 3, by + 3 + open * 0.8, hx + 1.8, by + 3 + open * 0.5);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.strokeStyle = "rgba(160,40,60,0.6)";
+  c.lineWidth = 0.8;
+  c.beginPath();
+  c.moveTo(hx + 0.2, by + 4 + open * 0.6);
+  c.quadraticCurveTo(hx + 1 + wig * 0.6, by + 4 + open + tl * 0.5, hx + 2.6 + wig * 0.9, by + 3 + open + tl * 0.8);
+  c.stroke();
+  // upper beak: a short wide wedge pointing down at you, with nostrils
+  c.fillStyle = RO.beak;
+  c.strokeStyle = RO.line;
+  c.lineWidth = 1.3;
+  c.beginPath();
+  c.moveTo(hx - 4.4, by - 1.5);
+  c.quadraticCurveTo(hx, by - 3.5, hx + 4.4, by - 1.5);
+  c.quadraticCurveTo(hx + 3.8, by + 2.5, hx, by + 3.6 + open * 0.3);
+  c.quadraticCurveTo(hx - 3.8, by + 2.5, hx - 4.4, by - 1.5);
   c.closePath();
   c.fill();
   c.stroke();
   c.fillStyle = "rgba(255,250,210,0.6)";
   c.beginPath();
-  c.ellipse(bx + 4, by - 2.4, 3, 0.9, 0.05, 0, TAU);
+  c.ellipse(hx - 1.2, by - 0.6, 1.6, 0.8, -0.3, 0, TAU);
   c.fill();
   c.fillStyle = RO.line;
-  c.beginPath();
-  c.ellipse(bx + 3, by - 1.8, 0.9, 0.5, 0, 0, TAU);
-  c.fill();
-  // a grin line curling up the cheek
-  c.strokeStyle = RO.line;
-  c.lineWidth = 1.2;
-  c.beginPath();
-  c.moveTo(bx, by + 1.5);
-  c.quadraticCurveTo(bx - 3.5, by + 2, bx - 4.5, by - 1);
-  c.stroke();
+  for (const d of [-1, 1]) {
+    c.beginPath();
+    c.ellipse(hx + d * 1.6, by - 1.2, 0.6, 0.4, 0, 0, TAU);
+    c.fill();
+  }
 
-  // EYES: two big goofy eyes (three-quarter view), heavy sleepy lids, pupils wandering
+  // EYES: two big equal goofy eyes looking straight at you, heavy sleepy lids
   if (dead) {
-    xEye(c, hx + 1.5, hy - 3.5, 2.6, RO.line);
-    xEye(c, hx + 7, hy - 3, 2.2, RO.line);
+    xEye(c, hx - 4.2, hy - 2.5, 2.6, RO.line);
+    xEye(c, hx + 4.2, hy - 2.5, 2.6, RO.line);
   } else {
     const blink = now % 4.3 < 0.14;
-    const lid = squawk > 0.3 ? 0.15 : 0.5 + Math.sin(now * 0.7) * 0.08; // eyes pop open when he squawks
-    const look = Math.sin(now * 1.3) * 0.8;
-    for (const [ex, ey, rx, ry, px] of [
-      [hx + 0.5, hy - 4, 3.6, 4.4, 0.6],
-      [hx + 6.6, hy - 3.6, 4.2, 5, 1.2],
-    ] as const) {
+    const lid = squawk > 0.3 ? 0.15 : 0.45 + Math.sin(now * 0.7) * 0.07; // eyes pop open when he squawks
+    const lx = Math.sin(now * 1.3) * 0.4;
+    for (const d of [-1, 1]) {
+      const ex = hx + d * 4.2;
+      const ey = hy - 2.8;
+      const rx = 3.9;
+      const ry = 4.7;
       c.fillStyle = "#fffdf2";
       c.strokeStyle = RO.line;
       c.lineWidth = 1.3;
@@ -806,20 +817,21 @@ function rooster(c: CanvasRenderingContext2D, a: number, flapT: number, now: num
       c.fill();
       c.stroke();
       if (!blink) {
+        const px = ex - d * 0.5 + lx;
+        const py = ey + 1.3;
         c.fillStyle = "#3a7bc8";
         c.beginPath();
-        c.arc(ex + px + look * 0.5, ey + 1.4, 1.9, 0, TAU);
+        c.arc(px, py, 2, 0, TAU);
         c.fill();
         c.fillStyle = "#111";
         c.beginPath();
-        c.arc(ex + px + look * 0.5, ey + 1.4, 1, 0, TAU);
+        c.arc(px, py, 1.05, 0, TAU);
         c.fill();
         c.fillStyle = "#fff";
         c.beginPath();
-        c.arc(ex + px + look * 0.5 + 0.7, ey + 0.7, 0.5, 0, TAU);
+        c.arc(px + 0.7, py - 0.7, 0.55, 0, TAU);
         c.fill();
       }
-      // the lid: comes down from the top
       const lk = blink ? 1 : lid;
       c.save();
       c.beginPath();
