@@ -59,7 +59,7 @@ export function mixGameAudio(stream: MediaStream): boolean {
   if (!original) return false;
   let ctx: AudioContext | null = null;
   try {
-    ctx = new AudioContext({ sampleRate: 48000 });
+    ctx = new AudioContext({ sampleRate: 48000, latencyHint: "playback" }); // nobody hears it here: a big buffer is safest
     const dest = ctx.createMediaStreamDestination();
     ctx.createMediaStreamSource(new MediaStream([original])).connect(dest);
     const mixed = dest.stream.getAudioTracks()[0];

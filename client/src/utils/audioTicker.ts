@@ -39,5 +39,14 @@ export function startAudioTicker(fn: () => void, ms = 25): () => void {
   };
 }
 
-/** Seconds of music to queue ahead: `base` while visible, at least 1.2 s while the tab is hidden. */
-export const audioLookahead = (base: number) => (typeof document !== "undefined" && document.hidden ? Math.max(base, 1.2) : base);
+/**
+ * Seconds of music to queue ahead: at least 0.35 s while visible (a busy game frame or a screen share's encoder can
+ * hold the main thread longer than the old 0.15 s — notes came late and the music broke up), 1.2 s while hidden.
+ */
+export const audioLookahead = (base: number) => (typeof document !== "undefined" && document.hidden ? Math.max(base, 1.2) : Math.max(base, 0.35));
+
+/**
+ * The games' AudioContexts ask for a bigger output buffer than the default "interactive" one (~10 ms on Windows):
+ * while streaming + playing Шмиркленд the CPU is busy and the tiny buffer ran dry → crackles and silent gaps.
+ */
+export const GAME_AUDIO_LATENCY = 0.06;

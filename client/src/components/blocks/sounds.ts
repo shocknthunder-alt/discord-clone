@@ -1,5 +1,6 @@
 import type { BonusKind, GameEvent } from "./engine";
 import { registerGameAudio } from "../../webrtc/gameAudioTap";
+import { GAME_AUDIO_LATENCY } from "../../utils/audioTicker";
 
 // 🧱 Sound effects for Шметрис — all synthesized with WebAudio (no files): moves, drops, line
 // clears that shatter like glass. The background music lives in music.ts and shares this graph.
@@ -37,7 +38,7 @@ export function setMusicVolume(v: number) {
 function ac(): AudioContext | null {
   try {
     if (!ctx) {
-      ctx = new AudioContext();
+      ctx = new AudioContext({ latencyHint: GAME_AUDIO_LATENCY });
       const comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -14;
       comp.ratio.value = 4;

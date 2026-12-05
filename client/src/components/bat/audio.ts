@@ -6,7 +6,7 @@
  * sound effects are tuned to the song's scale, so every point "rings in tune".
  */
 
-import { audioLookahead, startAudioTicker } from "../../utils/audioTicker";
+import { GAME_AUDIO_LATENCY, audioLookahead, startAudioTicker } from "../../utils/audioTicker";
 import { registerGameAudio } from "../../webrtc/gameAudioTap";
 
 type Inst = "box" | "kalimba" | "celesta" | "pluck";
@@ -177,7 +177,7 @@ class BatAudio {
   private ac(): AudioContext | null {
     try {
       if (!this.ctx) {
-        const ctx = new AudioContext();
+        const ctx = new AudioContext({ latencyHint: GAME_AUDIO_LATENCY });
         this.ctx = ctx;
         const comp = ctx.createDynamicsCompressor();
         comp.threshold.value = -16;
