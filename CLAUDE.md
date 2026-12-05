@@ -641,6 +641,12 @@ Owner pronouns unknown: use they/them.
   pesoglavets = Рекс Едноокия (ids unchanged; relics renamed too). Pet zmeyche = 🌪️ Вихър (own storm-dragon drawing, 4 wing frames).
   Pets: with nothing of their own kinds around they fetch XP crystals too, patrol round you, and show "🐾 +N".
 - Шмиркленд bosses: from wave 4 (`BOSS_FROM`) in endless AND missions (boss rush = every wave).
+- 📋 Perf report (2026-12-05, friend PS: Ryzen 5 5600G + RX 6600, game + voice choppy): ⚙️ → "Копирай отчет"
+  (`survivors/perfReport.ts` `PerfMeter`: frame / step / draw / 3D ms of the last 10 s, long tasks, WebGL renderer,
+  `micHealth()`, game audio, stream encoder, verdict). Audio health = `audioClock()` in micProcessing.ts (Chrome
+  `playbackStats` underruns; currentTime alone is ±2% noise). Mic context latencyHint 0.03 (GTCRN bursts every 16 ms);
+  < 95% real time 3× → GTCRN dropped for the session. AMD encoders auto-refresh every 5 min unless chosen
+  (Settings → Стрийм "Автоматично", key absent).
 - Stale LIVE (2026-11-26): `isScreenSharing` lives in the Render roster and only the streamer clears it. Now the streamer's
   app runs `startShareWatchdog` (SfuMediaManager `screenShareAlive`: producer/track/send transport; 3 misses ≈ 9 s → stop +
   notice), a viewer's Watch checks `hasScreenFrom(userId)` after 5 s and drops the LIVE locally, and the server re-broadcasts
