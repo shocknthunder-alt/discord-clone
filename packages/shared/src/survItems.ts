@@ -332,8 +332,12 @@ export function cleanSurvItems(v: unknown): SurvItem[] {
 
 /* ───────────── ☠️ difficulty ───────────── */
 
-/** the highest difficulty open on each map (0 = only normal) */
-export const survDiffOpen = (diffs: Partial<Record<SurvMapId, number>> | undefined, map: SurvMapId) => Math.max(0, Math.min(SURV_DIFF_MAX, Math.floor(diffs?.[map] ?? 0)));
+/**
+ * The highest difficulty open (0 = only normal). Wins are still stored per map, but since 2026-12-05 (owner) a
+ * difficulty opened on ANY map is open on every map — `map` is kept for the callers.
+ */
+export const survDiffOpen = (diffs: Partial<Record<SurvMapId, number>> | undefined, _map?: SurvMapId) =>
+  Math.max(0, Math.min(SURV_DIFF_MAX, Math.floor(Math.max(0, ...Object.values(diffs ?? {}).map((d) => (typeof d === "number" && Number.isFinite(d) ? d : 0))))));
 /** gold multiplier of a difficulty */
 export const survDiffGold = (d: number) => 1 + 0.25 * d;
 /** most items a game may bring home (the server's sanity ceiling) */

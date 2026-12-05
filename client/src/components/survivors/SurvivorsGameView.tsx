@@ -3474,7 +3474,7 @@ ${PASSIVES[id].desc}
       ))}
       {result.newDiff ? (
         <div className="sv-unlock ach">
-          <span>☠️</span> Отключи трудност {result.newDiff} ({DIFF_NAMES[result.newDiff]}) на тази карта — следващата игра е на нея!
+          <span>☠️</span> Отключи трудност {result.newDiff} ({DIFF_NAMES[result.newDiff]}) на всички карти — следващата игра е на нея!
         </div>
       ) : endInfo?.mission?.won && result.profile && mode !== "spec" ? (
         (() => {

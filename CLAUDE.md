@@ -353,7 +353,7 @@ Owner pronouns unknown: use they/them.
   POST sends `loot` rarities, the SERVER rolls the items (cap `survLootCap` = flat 100 per game (owner), RAREST kept first, `lootCut` = how many common ones were dropped; until 2026-11-30 the first picked were kept and late mythics vanished), full bag = weakest unworn salvaged.
   POST `/survivors/equip` {hero, slot, item|null}, `/survivors/salvage` {items}. Gear stats → `PlayerSetup.gear` (solo
   from the profile, co-op `SurvMemberDTO.gear` from `survGearOf`); `heroWeapon` = +% to the hero's own weapon, `skillDmg`,
-  `skillCd`. Difficulty 0..10 per map (`extra.diffs`, `survDiffOpen`): winning the mission at d opens d+1; server clamps
+  `skillCd`. Difficulty 0..10 (`extra.diffs` stored per map, but `survDiffOpen` = the highest over ALL maps since 2026-12-05 — owner: one unlock counts on every map): winning the mission at d opens d+1; server clamps
   the played diff; ×(1+0.25d) gold. Engine: hp +20%/d, dmg +12%/d, waves + cap +15%/d, bosses learn `DIFF_MOVES` one per
   level (names `DIFF_SPELL_NAMES`), rage at 70% from d3, cast faster. Party `diff` (host sets; clamped to the host's).
   Menu tab 🎒 Снаряжение; picker `.sv-diff`. e2e 15 test 4.
