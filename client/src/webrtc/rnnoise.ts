@@ -15,11 +15,21 @@ export const RNNOISE_PROCESSOR_NAME = "shmirka-rnnoise";
 // start isn't clipped) and only let out while speech was detected nearby, with a 350 ms hold that
 // bridges the gaps between words. Typing while not talking is then silent; typing WHILE talking is
 // still only as quiet as RNNoise makes it.
+//
+// 2026-12-05 (owner: loud keystrokes and a lighter still came through): RNNoise's speech guess sometimes jumps up
+// for ONE frame on a sharp click, which opened the gate. Now (1) opening needs speech in 2 of the 5 frames around
+// (a syllable lasts 60+ ms, a click 5–20 ms), (2) CLICK DUCKING: a frame that is not speech-like and is 6 dB+ louder
+// than both the frame before and the one two frames later (a short spike) is pushed down to ~10% — this also works
+// WHILE talking, between words.
 const PROCESSOR_SOURCE = `
 const FRAME = 480;
-const LOOKAHEAD = 3;      // frames (30 ms)
+const LOOKAHEAD = 4;      // frames (40 ms)
 const HOLD = 35;          // frames (350 ms) kept open after the last speech frame
 const SPEECH_VAD = 0.5;   // RNNoise speech probability that counts as talking
+const OPEN_FRAMES = 2;    // speech frames needed (in this + the lookahead) to OPEN a closed gate
+const CLICK_VAD = 0.4;    // a spike below this speech probability may be a click
+const CLICK_RATIO = 4;    // ...when it is this many times (6 dB) louder than its neighbours
+const CLICK_GAIN = 0.1;
 class RnnoiseProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -34,7 +44,9 @@ class RnnoiseProcessor extends AudioWorkletProcessor {
     this.ringWrite = FRAME * (1 + LOOKAHEAD);
     this.queue = [];
     this.hold = 0;
+    this.prevE = 0;
     this.gain = 1;
+    this.duck = 1 - Math.exp(-1 / (sampleRate * 0.0015));
     this.attack = 1 - Math.exp(-1 / (sampleRate * 0.004));
     this.release = 1 - Math.exp(-1 / (sampleRate * 0.06));
     try {
@@ -57,17 +69,28 @@ class RnnoiseProcessor extends AudioWorkletProcessor {
     for (let i = 0; i < FRAME; i++) heap[this.idx + i] = this.inBuf[i] * 32768;
     const vad = this.m._rnnoise_process_frame(this.state, this.ptr, this.ptr);
     const data = new Float32Array(FRAME);
-    for (let i = 0; i < FRAME; i++) data[i] = heap[this.idx + i] / 32768;
-    this.queue.push({ data, vad: typeof vad === "number" ? vad : 1 });
+    let e = 0;
+    for (let i = 0; i < FRAME; i++) {
+      const v = heap[this.idx + i] / 32768;
+      data[i] = v;
+      e += v * v;
+    }
+    this.queue.push({ data, vad: typeof vad === "number" ? vad : 1, e: e / FRAME });
     if (this.queue.length <= LOOKAHEAD) return;
     const frame = this.queue.shift();
-    // Speech in this frame or in the next 30 ms keeps (re)opening; otherwise the hold runs down.
-    let speech = frame.vad >= SPEECH_VAD;
-    for (let q = 0; q < this.queue.length && !speech; q++) speech = this.queue[q].vad >= SPEECH_VAD;
-    if (speech) this.hold = HOLD;
+    // A short spike that doesn't sound like speech = a click (keys, lighter, mouse, a tap on the desk).
+    const later = this.queue[1] || this.queue[0];
+    const around = Math.max(this.prevE, later.e, 1e-9);
+    const click = this.voiceOnly && frame.vad < CLICK_VAD && frame.e > 1e-7 && frame.e > around * CLICK_RATIO;
+    this.prevE = frame.e;
+    // Speech in this frame or the next 40 ms keeps an open gate open; a closed one needs OPEN_FRAMES of them.
+    let n = !click && frame.vad >= SPEECH_VAD ? 1 : 0;
+    for (let q = 0; q < this.queue.length; q++) if (this.queue[q].vad >= SPEECH_VAD) n++;
+    if (n >= (this.hold > 0 ? 1 : OPEN_FRAMES)) this.hold = HOLD;
     else if (this.hold > 0) this.hold--;
-    const target = !this.voiceOnly || this.hold > 0 ? 1 : 0;
-    const coef = target > this.gain ? this.attack : this.release;
+    let target = !this.voiceOnly || this.hold > 0 ? 1 : 0;
+    if (click) target = Math.min(target, CLICK_GAIN);
+    const coef = target > this.gain ? this.attack : click ? this.duck : this.release;
     const size = this.ring.length;
     for (let i = 0; i < FRAME; i++) {
       this.gain += (target - this.gain) * coef;
