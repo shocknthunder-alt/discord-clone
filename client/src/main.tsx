@@ -1,3 +1,4 @@
+// Shmirka web client entry (deploy 2026-12-05 after the repo went public again: a blocked deployment cannot be redeployed on Hobby).
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
