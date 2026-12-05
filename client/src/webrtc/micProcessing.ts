@@ -108,8 +108,27 @@ class GateProcessor extends AudioWorkletProcessor {
 registerProcessor("shmirka-gate", GateProcessor);
 `;
 
+/**
+ * A context's clock against the wall clock: getOutputTimestamp pairs them exactly (currentTime alone moves in
+ * whole device buffers — ±2% over 2 s). Audio that could not be made in time = the context falls behind.
+ */
+export function audioClock(ctx: AudioContext): { wall: number; audio: number } {
+  // Chrome's own glitch counter where it exists: "audio" = the time actually played (total − dropped)
+  const ps = (ctx as { playbackStats?: { totalDuration: number; underrunDuration: number } }).playbackStats;
+  if (ps && typeof ps.totalDuration === "number") return { wall: ps.totalDuration * 1000, audio: ps.totalDuration - ps.underrunDuration };
+  const ts = ctx.getOutputTimestamp?.();
+  if (ts && ts.performanceTime && ts.contextTime !== undefined) return { wall: ts.performanceTime, audio: ts.contextTime };
+  return { wall: performance.now(), audio: ctx.currentTime };
+}
+
 /** set when GTCRN overloaded this PC's audio: skipped until the page reloads */
 let gtcrnTooHeavy = false;
+
+/** 📋 for the performance report: the live mic chain and how well its audio thread keeps up */
+const health = { chain: [] as string[], speed: 1, worst: 1, live: false, gtcrnDropped: false };
+export function micHealth() {
+  return { ...health, chain: [...health.chain], gtcrnDropped: gtcrnTooHeavy };
+}
 
 export function startMicProcessing(rawStream: MediaStream, options: MicProcessingOptions): MicProcessingHandle {
   // RNNoise needs 48 kHz; the browser resamples the mic to it if the device runs at another rate.
@@ -236,17 +255,21 @@ export function startMicProcessing(rawStream: MediaStream, options: MicProcessin
 
   // 🩺 if the audio thread still can't keep up (its clock falls behind the wall clock = audio dropped) while GTCRN
   // is on, GTCRN goes for the rest of the session and RNNoise cleans instead (lighter, no bursts).
-  let lastWall = performance.now();
-  let lastAudio = audioContext.currentTime;
+  let { wall: lastWall, audio: lastAudio } = audioClock(audioContext);
   let strikes = 0;
   const watch = window.setInterval(() => {
-    const wall = performance.now();
-    const audio = audioContext.currentTime;
-    const ratio = (audio - lastAudio) / ((wall - lastWall) / 1000);
+    const { wall, audio } = audioClock(audioContext);
+    const ratio = wall > lastWall ? (audio - lastAudio) / ((wall - lastWall) / 1000) : 1;
     lastWall = wall;
     lastAudio = audio;
+    if (audioContext.state === "running" && !destroyed) {
+      health.live = true;
+      health.chain = [...chainNow];
+      health.speed = ratio;
+      health.worst = Math.min(health.worst, ratio);
+    }
     if (!gtcrnNode || audioContext.state !== "running" || !(aiEnabled && !external)) return;
-    if (ratio < 0.97) strikes += 1;
+    if (ratio < 0.95) strikes += 1;
     else strikes = Math.max(0, strikes - 0.25);
     if (strikes >= 3) {
       console.warn(`GTCRN too heavy here (audio ran at ${Math.round(ratio * 100)}% of real time) — RNNoise cleans instead`);
@@ -255,7 +278,6 @@ export function startMicProcessing(rawStream: MediaStream, options: MicProcessin
       gtcrnNode.port.postMessage("destroy");
       gtcrnNode = null;
       connectGraph();
-      window.clearInterval(watch);
     }
   }, 2000);
 
@@ -298,6 +320,7 @@ export function startMicProcessing(rawStream: MediaStream, options: MicProcessin
     chain: () => [...chainNow],
     destroy: () => {
       destroyed = true;
+      health.live = false;
       window.clearInterval(watch);
       source.disconnect();
       highpass.disconnect();

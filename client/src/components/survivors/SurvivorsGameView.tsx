@@ -98,6 +98,7 @@ import { SNAP_HZ, decodeSnapshot, encodeSnapshot, lerpView, type GuestInput, typ
 import { Renderer } from "./render";
 import { QuestPanel, type QuestAims } from "./QuestPanel";
 import { questAims, questGoals, type QuestGoal } from "./quests";
+import { PerfMeter } from "./perfReport";
 import type { Renderer3D } from "./render3d";
 
 /** does this browser do WebGL2 (the 3D layer is loaded only when it is used: three.js is big) */
@@ -355,6 +356,27 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     if (rendererRef.current) rendererRef.current.quality = quality;
   }, [quality]);
   const [fpsView, setFpsView] = useState<{ fps: number; res: number } | null>(null);
+  const perfRef = useRef<PerfMeter | null>(null);
+  const [perfText, setPerfText] = useState<string | null>(null);
+  const [perfCopied, setPerfCopied] = useState(false);
+  const copyPerf = async () => {
+    const m = perfRef.current;
+    if (!m) return;
+    const s = sessRef.current;
+    const w = s?.world;
+    const text = await m.report({
+      Режим: s ? `${s.mode}${s.map ? " · " + s.map : ""}` : null,
+      Вълна: w ? `${w.wave} · врагове ${w.enemies.length} · снаряди ${w.projs.length}` : "гост/зрител",
+      Графика: `${gfx} · качество ${quality}${fpsView ? ` · резолюция ${Math.round(fpsView.res * 100)}%` : ""} · ефекти ${Math.round(fxAlpha * 100)}%`,
+    });
+    setPerfText(text);
+    try {
+      await navigator.clipboard.writeText(text);
+      setPerfCopied(true);
+    } catch {
+      setPerfCopied(false); // the box below lets them copy it by hand
+    }
+  };
   const [error, setError] = useState<string | null>(null);
   const [touch] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches);
 
@@ -1113,6 +1135,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     r.quality = (localStorage.getItem("survQuality") as "auto" | "high" | "low" | null) ?? "auto";
     rendererRef.current = r;
     const fpsTimer = window.setInterval(() => setFpsView(r.perf), 1000);
+    const meter = new PerfMeter();
+    perfRef.current = meter;
     const c3 = canvas3dRef.current;
     let r3: Renderer3D | null = null;
     let gone = false;
@@ -1148,8 +1172,13 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     let qwPx = 0;
     const inputs = new Map<string, Input>();
 
+    let tStep = 0;
+    let tDraw = 0;
+    let tDraw3 = 0;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
+      if (last < now) meter.add(now - last, tStep, tDraw, tDraw3);
+      tStep = tDraw = tDraw3 = 0;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const s = sessRef.current;
@@ -1188,7 +1217,9 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         }
         if (!stop) {
           inputs.set(myId, { mx, my, dash: inp.dash, skill: inp.skill, use: inp.use });
+          const t0 = performance.now();
           w.step(dt, inputs);
+          tStep = performance.now() - t0;
         }
         // deal level-up cards (again, if the world waits for my pick but no cards are shown — e.g. I left the
         // channel with the cards open: the view came back without them and the game stood still for good)
@@ -1365,8 +1396,14 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         const day = { k: dn.k, dusk: dn.dusk, blood: !!view.blood };
         // 🎯 where the goals are: big arrows at the screen edge + the panel's compass
         goals = hudSrc ? questGoals(view, { task: hudSrc.task as never, event: hudSrc.event as never, mission: hudSrc.mission }) : [];
+        const t1 = performance.now();
         r.draw(view, { me, night, numbers: numbersRef.current, fxAlpha: fxAlphaRef.current, camX, camY, three, map: s.map, day, goals, insetR: questW() }, dt);
-        if (three) g3!.render(view, { me, camX: camX + r.shakeX, camY: camY + r.shakeY, zoom: r.zNow, night, map: s.map, dayK: dn.k }, dt);
+        const t2 = performance.now();
+        tDraw = t2 - t1;
+        if (three) {
+          g3!.render(view, { me, camX: camX + r.shakeX, camY: camY + r.shakeY, zoom: r.zNow, night, map: s.map, dayK: dn.k }, dt);
+          tDraw3 = performance.now() - t2;
+        }
       }
 
       // music follows the boss
@@ -1389,6 +1426,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     return () => {
       cancelAnimationFrame(raf);
       window.clearInterval(fpsTimer);
+      meter.dispose();
+      if (perfRef.current === meter) perfRef.current = null;
       ro.disconnect();
       survMusic.pause();
       gone = true;
@@ -2912,6 +2951,21 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                       <small>Десен бутон = претъркулване. Клавишите винаги работят.</small>
                     </div>
                   )}
+                  <div className="sv-set-row">
+                    <b>📋 Насича ли?</b>
+                    <div className="sv-seg">
+                      <button onClick={() => void copyPerf()} disabled={!perfRef.current}>
+                        📋 Копирай отчет
+                      </button>
+                    </div>
+                    <small>Натисни го ДОКАТО насича и го прати в чата — показва дали е от играта, видеокартата, звука или стрийма.</small>
+                    {perfText && (
+                      <>
+                        {perfCopied && <small className="sv-perf-ok">✓ Копирано — постави го в чата (Ctrl+V).</small>}
+                        <textarea className="sv-perf-text" readOnly value={perfText} rows={8} onFocus={(e) => e.currentTarget.select()} />
+                      </>
+                    )}
+                  </div>
                   <div className="sv-set-row">
                     <b>🔊 Звук</b>
                     <div className="sv-seg">

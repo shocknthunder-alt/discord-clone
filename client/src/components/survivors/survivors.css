@@ -3261,3 +3261,19 @@
     display: none;
   }
 }
+
+/* 📋 performance report */
+.sv-perf-text {
+  width: 100%;
+  margin-top: 6px;
+  font: 11px/1.4 ui-monospace, Consolas, monospace;
+  background: rgba(0, 0, 0, 0.45);
+  color: #ddd;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  padding: 6px;
+  resize: vertical;
+}
+.sv-perf-ok {
+  color: #7be08a !important;
+}
