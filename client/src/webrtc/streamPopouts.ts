@@ -5,6 +5,7 @@
 import { create } from "zustand";
 import { useVoiceStore } from "../store/voiceStore";
 import { tr } from "../i18n";
+import { cadenceHint, watchFrameCadence } from "./frameCadence";
 
 interface PopoutState {
   open: Set<string>;
@@ -104,7 +105,50 @@ export function popOutStream(key: string, nameKey: string, title: string): boole
   note.textContent = tr("Стриймът спря", "The stream ended");
   note.style.cssText =
     "position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#aaa;font-size:16px;pointer-events:none;";
-  doc.body.append(video, note);
+  // 📊 stats here too (2026-12-05): a corner button (shown on mouse move) or the D key
+  const stats = doc.createElement("div");
+  stats.style.cssText =
+    "position:fixed;top:10px;left:10px;display:none;padding:8px 10px;background:rgba(0,0,0,.78);color:#ddd;font:12px/1.5 sans-serif;border-radius:8px;z-index:2;pointer-events:none;white-space:pre-line;max-width:420px;";
+  const btn = doc.createElement("button");
+  btn.textContent = "📊";
+  btn.title = tr("Колко кадъра пристигат и колко се показват (клавиш D)", "Frames arriving vs frames shown (key D)");
+  btn.style.cssText = "position:fixed;top:10px;right:10px;z-index:3;font-size:16px;background:rgba(0,0,0,.6);color:#fff;border:1px solid #555;border-radius:6px;cursor:pointer;opacity:0;transition:opacity .2s;";
+  let hideBtn = 0;
+  doc.addEventListener("mousemove", () => {
+    btn.style.opacity = "1";
+    win.clearTimeout(hideBtn);
+    hideBtn = win.setTimeout(() => (btn.style.opacity = "0"), 2500);
+  });
+  let stopStats: (() => void) | null = null;
+  const toggleStats = () => {
+    if (stopStats) {
+      stopStats();
+      stopStats = null;
+      stats.style.display = "none";
+      return;
+    }
+    stats.style.display = "block";
+    stats.textContent = tr("Меря…", "Measuring…");
+    stopStats = watchFrameCadence(video, (c) => {
+      void import("./useVoiceChannel")
+        .then((m) => m.getReceivedStreamStats(nameKey))
+        .catch(() => null)
+        .then((rx) => {
+          stats.textContent = [
+            `${tr("Показва", "Shown")}: ${c.fps} fps · ${tr("скокове", "jerks")} ${c.jumps} · ${tr("най-дълга пауза", "longest gap")} ${c.worstMs} ms (${tr("нормално", "usual")} ${c.usualMs})`,
+            rx ? `${tr("Пристига", "Arriving")}: ${rx.fps} fps · ${rx.width}×${rx.height} · ${tr("изпуснати", "dropped")} ${rx.droppedFrames} · ${tr("засичания", "freezes")} ${rx.freezes} · jitter ${rx.jitterMs} ms` : "",
+            `${tr("Екран", "Screen")}: ${win.screen.width}×${win.screen.height} · ${Math.round(win.devicePixelRatio * 100)}%`,
+            cadenceHint(c, rx),
+          ].filter(Boolean).join("\n");
+        });
+    });
+  };
+  btn.onclick = toggleStats;
+  doc.addEventListener("keydown", (e) => {
+    if (e.code === "KeyD" && !e.ctrlKey && !e.altKey && !e.metaKey) toggleStats();
+  });
+  win.addEventListener("beforeunload", () => stopStats?.());
+  doc.body.append(video, note, stats, btn);
 
   windows.set(key, win);
   markOpen();

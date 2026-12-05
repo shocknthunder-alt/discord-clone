@@ -4,6 +4,7 @@ import { cancelControl, requestControl, sendControlInput, useControlStore } from
 import { tr } from "../i18n";
 import { ClipBuffer, clipsSupported } from "../webrtc/clipBuffer";
 import { getClipVoiceTracks, getReceivedStreamStats } from "../webrtc/useVoiceChannel";
+import { cadenceHint, watchFrameCadence, type FrameCadence } from "../webrtc/frameCadence";
 import { useHotkeyTarget } from "../hotkeys/hotkeys";
 import { useAppPrefs } from "../utils/appPrefs";
 import ClipDialog from "./ClipDialog";
@@ -185,31 +186,25 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fs]);
   const [showStats, setShowStats] = useState(false);
-  const [fsStats, setFsStats] = useState<{ shown: number; rx: Awaited<ReturnType<typeof getReceivedStreamStats>> } | null>(null);
+  const [fsStats, setFsStats] = useState<{ c: FrameCadence; rx: Awaited<ReturnType<typeof getReceivedStreamStats>> } | null>(null);
   useEffect(() => {
     if (!fs || !showStats) return;
-    const v = ref.current as (HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number; cancelVideoFrameCallback?: (h: number) => void }) | null;
+    const v = ref.current;
     if (!v) return;
-    let frames = 0;
-    let handle = 0;
-    const tick = () => {
-      frames++;
-      handle = v.requestVideoFrameCallback?.(tick) ?? 0;
-    };
-    if (v.requestVideoFrameCallback) handle = v.requestVideoFrameCallback(tick);
-    let last = performance.now();
-    const id = window.setInterval(() => {
-      const now = performance.now();
-      const shown = Math.round((frames * 1000) / (now - last));
-      frames = 0;
-      last = now;
-      void (streamerId ? getReceivedStreamStats(streamerId) : Promise.resolve(null)).then((rx) => setFsStats({ shown, rx }));
-    }, 2000);
-    return () => {
-      window.clearInterval(id);
-      if (handle) v.cancelVideoFrameCallback?.(handle);
-    };
+    return watchFrameCadence(v, (c) => {
+      void (streamerId ? getReceivedStreamStats(streamerId) : Promise.resolve(null)).then((rx) => setFsStats({ c, rx }));
+    });
   }, [fs, showStats, streamerId]);
+  // "D" in full screen = the stats (the 📊 button hides with the other buttons after 2.5 s)
+  useEffect(() => {
+    if (!fs) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (controlling || e.ctrlKey || e.altKey || e.metaKey || e.code !== "KeyD") return;
+      setShowStats((s) => !s);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fs, controlling]);
 
   return (
     <div className={`screen-share-wrap ${fs && idle && !controlling ? "fs-idle" : ""}`} ref={wrapRef} onPointerMove={fs ? wake : undefined}>
@@ -220,7 +215,7 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
             e.stopPropagation();
             setShowStats((s) => !s);
           }}
-          title={tr("Колко кадъра пристигат и колко се показват", "Frames arriving vs frames shown")}
+          title={tr("Колко кадъра пристигат и колко се показват (клавиш D)", "Frames arriving vs frames shown (key D)")}
         >
           📊
         </button>
@@ -230,7 +225,10 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
           {fsStats ? (
             <>
               <div>
-                {tr("Показва", "Shown")}: <b>{fsStats.shown}</b> fps
+                {tr("Показва", "Shown")}: <b>{fsStats.c.fps}</b> fps · {tr("скокове", "jerks")} <b>{fsStats.c.jumps}</b> · {tr("най-дълга пауза", "longest gap")} {fsStats.c.worstMs} ms ({tr("нормално", "usual")} {fsStats.c.usualMs})
+              </div>
+              <div>
+                {tr("Екран", "Screen")}: {window.screen.width}×{window.screen.height} · {Math.round(window.devicePixelRatio * 100)}%
               </div>
               {fsStats.rx && (
                 <>
@@ -246,11 +244,7 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
                 </>
               )}
               <div className="stream-fs-hint">
-                {fsStats.rx && fsStats.rx.fps >= 50 && fsStats.shown >= fsStats.rx.fps - 3 && fsStats.rx.droppedFrames < 4
-                  ? tr("Всички кадри се показват. Ако пак насича — виновна е синхронизацията на монитора (G-Sync/FreeSync) на цял екран.", "Every frame is shown. If it still stutters, it's the monitor's full-screen sync (G-Sync/FreeSync).")
-                  : fsStats.rx && fsStats.shown < fsStats.rx.fps - 5
-                    ? tr("Пристигат повече кадри, отколкото се показват — компютърът не смогва да ги покаже.", "More frames arrive than are shown — this PC can't keep up showing them.")
-                    : ""}
+                {cadenceHint(fsStats.c, fsStats.rx)}
               </div>
             </>
           ) : (
