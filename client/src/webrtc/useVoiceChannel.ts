@@ -29,7 +29,9 @@ import {
   setNoiseSuppressionEnabled as persistNoiseSuppressionEnabled,
   getVoiceOnlyEnabled,
   setVoiceOnlyEnabled as persistVoiceOnlyEnabled,
+  getAutoDenoiseMic,
 } from "./devicePrefs";
+import { denoiserOf, findDenoiseMic, isDenoiseMicDead, markDenoiseMicDead, watchForDeadMic } from "./denoiseMic";
 import { startMicProcessing, type MicProcessingHandle } from "./micProcessing";
 import { SfuMediaManager } from "./SfuMediaManager";
 import { playSelfJoinSound, playStreamStartSound, playVoiceJoinSound, playVoiceLeaveSound } from "../utils/voiceSounds";
@@ -177,8 +179,54 @@ function micConstraints() {
   };
 }
 
-function startProcessing(stream: MediaStream) {
+/**
+ * 🎤 If this computer has a noise-removing virtual mic (NVIDIA Broadcast, SteelSeries Sonar, AMD Noise Suppression,
+ * Krisp — denoiseMic.ts), open it instead (setting on by default). Returns the stream to use + the remover's name.
+ */
+async function preferDenoiseMic(stream: MediaStream): Promise<{ stream: MediaStream; denoiser: string | null }> {
+  const own = denoiserOf(stream.getAudioTracks()[0]?.label);
+  if (own) return { stream, denoiser: own }; // already chosen by hand (or it's the system default)
+  if (!getAutoDenoiseMic()) return { stream, denoiser: null };
+  const found = await findDenoiseMic();
+  if (!found) return { stream, denoiser: null };
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({
+      // its own AI removes the noise — the browser's mild suppression on top would only dull the voice
+      audio: { deviceId: { exact: found.deviceId }, ...micConstraints(), noiseSuppression: false },
+    });
+    stream.getTracks().forEach((t) => t.stop());
+    console.info(`[mic] using ${found.name} (${found.label})`);
+    return { stream: s, denoiser: found.name };
+  } catch (err) {
+    console.warn(`[mic] ${found.name} couldn't be opened — the usual mic stays`, err);
+    return { stream, denoiser: null };
+  }
+}
+
+let stopDeadMicWatch: (() => void) | null = null;
+
+/** A virtual mic whose program is closed sends exact silence: go back to the usual mic (and say so). */
+function armDeadMicWatch(stream: MediaStream, denoiser: string | null) {
+  stopDeadMicWatch?.();
+  stopDeadMicWatch = null;
+  useVoiceStore.getState().setMicDenoiser(denoiser);
+  if (!denoiser) return;
+  const track = stream.getAudioTracks()[0];
+  stopDeadMicWatch = watchForDeadMic(stream, () => {
+    if (useVoiceStore.getState().localStream !== stream) return;
+    markDenoiseMicDead(track?.getSettings().deviceId);
+    const notice = `🎤 ${denoiser} не праща звук (програмата затворена ли е?) — върнах обикновения микрофон с нашия филтър.`;
+    useVoiceStore.getState().setScreenShareNotice(notice);
+    setTimeout(() => {
+      if (useVoiceStore.getState().screenShareNotice === notice) useVoiceStore.getState().setScreenShareNotice(null);
+    }, 12_000);
+    void recoverMic(`${denoiser} is silent`);
+  });
+}
+
+function startProcessing(stream: MediaStream, denoiser: string | null = null) {
   return startMicProcessing(stream, {
+    externalDenoiser: !!denoiser,
     highpassEnabled: getHighpassFilterEnabled(),
     aiSuppressionEnabled: getAiNoiseSuppressionEnabled(),
     voiceOnlyEnabled: getVoiceOnlyEnabled(),
@@ -218,7 +266,9 @@ async function recoverMic(reason: string) {
   micRecovering = true;
   console.warn(`[mic] re-opening the microphone (${reason})`);
   try {
-    const preferred = getPreferredMicDeviceId();
+    const saved = getPreferredMicDeviceId();
+    // a noise-removing mic that went silent is skipped for the rest of the session
+    const preferred = saved && !isDenoiseMicDead(saved) ? saved : null;
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -228,17 +278,20 @@ async function recoverMic(reason: string) {
       // The chosen mic is gone — take the system default rather than staying silent.
       stream = await navigator.mediaDevices.getUserMedia({ audio: micConstraints() });
     }
+    let denoiser: string | null;
+    ({ stream, denoiser } = await preferDenoiseMic(stream));
     if (!useVoiceStore.getState().activeVoiceChannelId || !activeMediaManager) {
       stream.getTracks().forEach((t) => t.stop());
       return;
     }
-    const processing = startProcessing(stream);
+    const processing = startProcessing(stream, denoiser);
     await activeMediaManager.replaceMicTrack(processing.outputTrack);
     const old = useVoiceStore.getState().localStream;
     activeMicProcessing?.destroy();
     activeMicProcessing = processing;
     old?.getTracks().forEach((t) => t.stop());
     useVoiceStore.getState().setLocalStream(stream);
+    armDeadMicWatch(stream, denoiser);
     watchMicTrack(stream.getAudioTracks()[0]);
     applyMicTransmitState(); // keeps mute / push-to-talk as they were
   } catch (err) {
@@ -442,6 +495,8 @@ export function useVoiceChannel() {
         throw err;
       }
     }
+    let micDenoiser: string | null;
+    ({ stream: localStream, denoiser: micDenoiser } = await preferDenoiseMic(localStream));
     store.setLocalStream(localStream);
     store.setActiveVoiceChannel(voiceChannelId);
     playSelfJoinSound();
@@ -452,7 +507,8 @@ export function useVoiceChannel() {
     // raw localStream is untouched (still used for the self-speaking-indicator and for
     // mute, which this graph transparently respects — see micProcessing.ts).
     activeMicProcessing?.destroy();
-    activeMicProcessing = startProcessing(localStream);
+    activeMicProcessing = startProcessing(localStream, micDenoiser);
+    armDeadMicWatch(localStream, micDenoiser);
 
     const mediaSocket = connectMediaSocket(token);
     // Set once the first SFU join worked; from then on a dropped link is repaired by re-joining.

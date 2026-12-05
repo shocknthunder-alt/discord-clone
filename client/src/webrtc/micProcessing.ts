@@ -10,6 +10,7 @@
 // and keystroke went out. The worklet also delays the audio by a few ms ("lookahead") so the gate
 // is already open when a word starts, which lets the threshold be stricter without clipping words.
 
+import { createGtcrnNode } from "./gtcrn";
 import { loadRnnoiseWorkletSource, RNNOISE_PROCESSOR_NAME } from "./rnnoise";
 
 export interface MicProcessingOptions {
@@ -19,6 +20,11 @@ export interface MicProcessingOptions {
   highpassEnabled: boolean;
   noiseGateEnabled: boolean;
   noiseGateSensitivity: number; // 0-100, see devicePrefs.ts
+  /**
+   * The mic itself already removes noise (NVIDIA Broadcast, SteelSeries Sonar, AMD Noise Suppression, Krisp — see
+   * denoiseMic.ts): our AI cleaning is skipped so the voice isn't cleaned twice; "Само глас" still works.
+   */
+  externalDenoiser?: boolean;
 }
 
 export interface MicProcessingHandle {
@@ -29,6 +35,8 @@ export interface MicProcessingHandle {
   setNoiseGateEnabled: (enabled: boolean) => void;
   setNoiseGateSensitivity: (sensitivity: number) => void;
   destroy: () => void;
+  /** what the audio goes through right now, e.g. ["highpass", "gtcrn", "rnnoise:vad", "gate"] (diagnostics, tests) */
+  chain: () => string[];
 }
 
 // sensitivity 0 -> -30dB (only loud, clearly-intentional speech opens the gate)
@@ -117,7 +125,9 @@ export function startMicProcessing(rawStream: MediaStream, options: MicProcessin
   let thresholdDb = sensitivityToThresholdDb(options.noiseGateSensitivity);
   let aiEnabled = options.aiSuppressionEnabled;
   let voiceOnly = options.voiceOnlyEnabled;
-  let aiNode: AudioWorkletNode | null = null;
+  const external = !!options.externalDenoiser;
+  let aiNode: AudioWorkletNode | null = null; // RNNoise: speech detector for "Само глас" (+ cleaning when GTCRN is missing)
+  let gtcrnNode: AudioWorkletNode | null = null; // GTCRN: the cleaning
   let gateNode: AudioWorkletNode | null = null;
   let destroyed = false;
 
@@ -133,21 +143,38 @@ export function startMicProcessing(rawStream: MediaStream, options: MicProcessin
   // a disabled BiquadFilterNode still processes audio — only unrouting it is a true no-op.
   // Until the gate worklet has loaded (a few ms) — or if it can't load — audio flows straight
   // through ungated, so the mic is never silent.
+  let chainNow: string[] = [];
   function connectGraph() {
+    chainNow = [];
     source.disconnect();
     highpass.disconnect();
     gateNode?.disconnect();
     aiNode?.disconnect();
+    gtcrnNode?.disconnect();
     let head: AudioNode = highpassEnabled ? highpass : source;
-    if (highpassEnabled) source.connect(highpass);
-    // AI suppression sits first, then the gate cleans up whatever faint residue is left.
-    if (aiNode && aiEnabled) {
+    if (highpassEnabled) {
+      source.connect(highpass);
+      chainNow.push("highpass");
+    }
+    // GTCRN cleans; RNNoise after it only decides "is someone talking" for Само глас (and cleans by itself only when
+    // GTCRN couldn't start); then the gate cleans up whatever faint residue is left.
+    const clean = aiEnabled && !external;
+    if (gtcrnNode && clean) {
+      head.connect(gtcrnNode);
+      head = gtcrnNode;
+      chainNow.push("gtcrn");
+    }
+    const rnnDenoise = clean && !gtcrnNode;
+    if (aiNode && aiEnabled && (rnnDenoise || voiceOnly)) {
+      aiNode.port.postMessage({ denoise: rnnDenoise, voiceOnly });
       head.connect(aiNode);
       head = aiNode;
+      chainNow.push(rnnDenoise ? "rnnoise" : "rnnoise:vad");
     }
     if (gateNode) {
       head.connect(gateNode);
       gateNode.connect(destination);
+      chainNow.push("gate");
     } else {
       head.connect(destination);
     }
@@ -202,6 +229,18 @@ export function startMicProcessing(rawStream: MediaStream, options: MicProcessin
     })
     .catch((err) => console.warn("AI noise suppression unavailable", err));
 
+  if (!external)
+    void createGtcrnNode(audioContext)
+      .then((node) => {
+        if (destroyed) {
+          node.port.postMessage("destroy");
+          return;
+        }
+        gtcrnNode = node;
+        connectGraph();
+      })
+      .catch((err) => console.warn("GTCRN unavailable — RNNoise cleans instead", err));
+
   const outputTrack = destination.stream.getAudioTracks()[0];
 
   return {
@@ -216,7 +255,7 @@ export function startMicProcessing(rawStream: MediaStream, options: MicProcessin
     },
     setVoiceOnlyEnabled: (enabled) => {
       voiceOnly = enabled;
-      aiNode?.port.postMessage({ voiceOnly });
+      connectGraph(); // RNNoise joins / leaves the chain with Само глас when GTCRN cleans
     },
     setNoiseGateEnabled: (enabled) => {
       noiseGateEnabled = enabled;
@@ -226,12 +265,15 @@ export function startMicProcessing(rawStream: MediaStream, options: MicProcessin
       thresholdDb = sensitivityToThresholdDb(sensitivity);
       pushGateSettings();
     },
+    chain: () => [...chainNow],
     destroy: () => {
       destroyed = true;
       source.disconnect();
       highpass.disconnect();
       gateNode?.disconnect();
       aiNode?.disconnect();
+      gtcrnNode?.disconnect();
+      gtcrnNode?.port.postMessage("destroy");
       outputTrack?.stop(); // the SFU producer no longer stops it (stopTracks: false)
       void audioContext.close();
     },

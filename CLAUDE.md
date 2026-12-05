@@ -30,7 +30,7 @@ Owner pronouns unknown: use they/them.
 ## What exists (all deployed unless noted)
 - Text chat: Slack-style message toolbar (reactions, reply threads, ⋮ menu), custom emojis, live channel
   rename, drag-and-drop channel reorder, **message search** (Ctrl+K, all channels, jump-to-message).
-- Voice (SFU): mic processing/noise gate, push-to-talk (browser only — global PTT needs the desktop app),
+- Voice (SFU): mic processing/noise gate (2026-12-05: chain = highpass → **GTCRN** (`webrtc/gtcrn.ts`, @sapphi-red/web-noise-suppressor, worklet source patched to post "ready") → RNNoise only as the speech detector of Само глас (`denoise:false`; it cleans itself only if GTCRN fails) → gate; `MicProcessingHandle.chain()`; NVIDIA Broadcast / SteelSeries Sonar / AMD Noise Suppression / Krisp virtual mics are picked automatically (`webrtc/denoiseMic.ts`, pref `audioAutoDenoiseMic`, our cleaning skipped, a silent one = back to the usual mic; `voiceStore.micDenoiser`); e2e turns AI off (the fake mic is a beep) and tests the chain in 28-mic-processing), push-to-talk (browser only — global PTT needs the desktop app),
   **camera**, screen share with Smooth (60fps, H.264 if router offers it) / Sharp modes, single layer,
   movable user tiles (unlock layout), LIVE banner/edge/title for the streamer, music player (YouTube,
   synced; collapsed/expanded persisted; default volume 10 (old saved 15 migrates to 10), peers default 50).

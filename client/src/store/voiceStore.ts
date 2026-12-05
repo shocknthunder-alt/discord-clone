@@ -61,6 +61,9 @@ interface VoiceState {
   isScreenSharing: boolean;
   // Shown to the sharer when the capture came back without an audio track.
   screenShareNotice: string | null;
+  /** 🎤 the noise-removing mic the call uses (NVIDIA Broadcast, Sonar…; denoiseMic.ts) — null = ordinary mic + our filter */
+  micDenoiser: string | null;
+  setMicDenoiser: (name: string | null) => void;
   peers: Map<string, RemotePeer>;
   preferredSpeakerId: string;
   connectionQuality: ConnectionQuality;
@@ -158,6 +161,8 @@ export const useVoiceStore = create<VoiceState>((set) => ({
   isDeafened: false,
   isScreenSharing: false,
   screenShareNotice: null,
+  micDenoiser: null,
+  setMicDenoiser: (micDenoiser) => set({ micDenoiser }),
   peers: new Map(),
   preferredSpeakerId: getPreferredSpeakerDeviceId() ?? "",
   connectionQuality: "unknown",
@@ -306,6 +311,7 @@ export const useVoiceStore = create<VoiceState>((set) => ({
       isCameraOn: false,
       isMuted: false,
       screenShareNotice: null,
+      micDenoiser: null,
       isDeafened: false,
       isScreenSharing: false,
       screenShareStartedAt: null,

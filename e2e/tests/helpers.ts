@@ -70,6 +70,9 @@ export async function openAs(
         localStorage.setItem("token", token as string);
         localStorage.setItem("user", JSON.stringify(user));
       }
+      // Chrome's fake microphone is a BEEP, not a voice: the AI filter (GTCRN since 2026-12-05) rightly removes it and
+      // the calls would carry silence. Off in tests; the filter chain itself is tested in 28-mic-processing.
+      if (localStorage.getItem("audioAiNoiseSuppression") === null) localStorage.setItem("audioAiNoiseSuppression", "false");
       // The "get the desktop app" banner floats over the chat header — out of the way in tests.
       document.addEventListener("DOMContentLoaded", () => {
         const style = document.createElement("style");

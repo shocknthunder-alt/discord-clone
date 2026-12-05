@@ -21,6 +21,10 @@ export const RNNOISE_PROCESSOR_NAME = "shmirka-rnnoise";
 // (a syllable lasts 60+ ms, a click 5–20 ms), (2) CLICK DUCKING: a frame that is not speech-like and is 6 dB+ louder
 // than both the frame before and the one two frames later (a short spike) is pushed down to ~10% — this also works
 // WHILE talking, between words.
+//
+// 2026-12-05 later: GTCRN (gtcrn.ts) cleans the voice better, so RNNoise is now mostly the SPEECH DETECTOR of "Само
+// глас": with `denoise: false` it still runs (for its speech guess) but lets the original audio through. It only
+// denoises itself when GTCRN couldn't start.
 const PROCESSOR_SOURCE = `
 const FRAME = 480;
 const LOOKAHEAD = 4;      // frames (40 ms)
@@ -36,6 +40,8 @@ class RnnoiseProcessor extends AudioWorkletProcessor {
     this.ready = false;
     this.enabled = true;
     this.voiceOnly = true;
+    this.denoise = true;
+    this.raw = new Float32Array(FRAME);
     this.inBuf = new Float32Array(FRAME);
     this.inFill = 0;
     this.ring = new Float32Array(8192);
@@ -62,16 +68,18 @@ class RnnoiseProcessor extends AudioWorkletProcessor {
     this.port.onmessage = (e) => {
       if (typeof e.data.enabled === "boolean") this.enabled = e.data.enabled;
       if (typeof e.data.voiceOnly === "boolean") this.voiceOnly = e.data.voiceOnly;
+      if (typeof e.data.denoise === "boolean") this.denoise = e.data.denoise;
     };
   }
   denoiseFrame() {
     const heap = this.m.HEAPF32;
     for (let i = 0; i < FRAME; i++) heap[this.idx + i] = this.inBuf[i] * 32768;
+    this.raw.set(this.inBuf);
     const vad = this.m._rnnoise_process_frame(this.state, this.ptr, this.ptr);
     const data = new Float32Array(FRAME);
     let e = 0;
     for (let i = 0; i < FRAME; i++) {
-      const v = heap[this.idx + i] / 32768;
+      const v = this.denoise ? heap[this.idx + i] / 32768 : this.raw[i];
       data[i] = v;
       e += v * v;
     }

@@ -19,6 +19,8 @@ import {
   getNoiseGateSensitivity,
   getNoiseSuppressionEnabled,
   getVoiceOnlyEnabled,
+  getAutoDenoiseMic,
+  setAutoDenoiseMic,
   getPreferredMicDeviceId,
   getScreenShareAutoRefreshMin,
   getScreenShareEncoder,
@@ -236,6 +238,7 @@ interface Draft {
   pttKey: string | null;
   aiSuppression: boolean;
   voiceOnly: boolean;
+  autoDenoiseMic: boolean;
   noiseGate: boolean;
   noiseGateSensitivity: number;
   highpassFilter: boolean;
@@ -296,6 +299,7 @@ function readCurrent(): Draft {
     pttKey: v.pushToTalkKey,
     aiSuppression: getAiNoiseSuppressionEnabled(),
     voiceOnly: getVoiceOnlyEnabled(),
+    autoDenoiseMic: getAutoDenoiseMic(),
     noiseGate: getNoiseGateEnabled(),
     noiseGateSensitivity: getNoiseGateSensitivity(),
     highpassFilter: getHighpassFilterEnabled(),
@@ -361,6 +365,7 @@ export default function UserSettingsModal({ onClose }: Props) {
   const [speakerDevices, setSpeakerDevices] = useState<MediaDeviceInfo[]>([]);
   const setPreferredSpeakerId = useVoiceStore((s) => s.setPreferredSpeakerId);
   const setScreenShareSimulcast = useVoiceStore((s) => s.setScreenShareSimulcast);
+  const micDenoiser = useVoiceStore((s) => s.micDenoiser);
   const setStreamFrameId = useStreamFrameStore((st) => st.setFrameId);
   const setPrefs = useAppPrefs((s) => s.set);
   const voice = useVoiceChannel();
@@ -490,6 +495,7 @@ export default function UserSettingsModal({ onClose }: Props) {
       if (has("pttKey") && d.pttKey) voice.setPushToTalkKey(d.pttKey);
       if (has("aiSuppression")) voice.setAiNoiseSuppressionEnabled(d.aiSuppression);
       if (has("voiceOnly")) voice.setVoiceOnlyEnabled(d.voiceOnly);
+      if (has("autoDenoiseMic")) setAutoDenoiseMic(d.autoDenoiseMic);
       if (has("noiseGate")) voice.setNoiseGateEnabled(d.noiseGate);
       if (has("noiseGateSensitivity")) voice.setNoiseGateSensitivity(d.noiseGateSensitivity);
       if (has("highpassFilter")) voice.setHighpassFilterEnabled(d.highpassFilter);
@@ -686,6 +692,16 @@ export default function UserSettingsModal({ onClose }: Props) {
                   </select>
                   <p className="set-hint">{t("Сменя се при следващото влизане в гласов канал.", "Takes effect the next time you join a voice channel.")}</p>
                   <MicTest deviceId={draft.micId} />
+                  <Toggle
+                    label={t("Ползвай NVIDIA Broadcast / SteelSeries Sonar / AMD, ако ги има", "Use NVIDIA Broadcast / SteelSeries Sonar / AMD when installed")}
+                    hint={t(
+                      "Ако на компютъра има микрофон, който сам маха шума (NVIDIA Broadcast, SteelSeries Sonar, AMD Noise Suppression, Krisp), разговорът го ползва вместо обикновения и нашият филтър се маха, за да не чисти два пъти. Ако програмата му е затворена — връща се обикновеният.",
+                      "If this computer has a microphone that removes noise by itself (NVIDIA Broadcast, SteelSeries Sonar, AMD Noise Suppression, Krisp), calls use it instead of the usual one and our filter steps aside. If its program is closed, the usual mic comes back.",
+                    )}
+                    checked={draft.autoDenoiseMic}
+                    onChange={(on) => edit({ autoDenoiseMic: on })}
+                  />
+                  {micDenoiser && <p className="set-hint">🎤 {t("В разговора сега:", "In the call now:")} <b>{micDenoiser}</b></p>}
 
                   <label className="set-field-label" htmlFor="speaker-select">
                     {t("Слушалки / високоговорители", "Headphones / speakers")}
@@ -818,7 +834,7 @@ export default function UserSettingsModal({ onClose }: Props) {
                 <Card title={t("Обработка на звука", "Sound processing")} hint={t("Всичко е включено по подразбиране — изключи нещо, ако пречи на твоя микрофон.", "Everything is on by default — turn something off if it fights your microphone.")}>
                   <Toggle
                     label={t("AI шумопотискане", "AI noise suppression")}
-                    hint={t("Маха клавиатура, вентилатор, дишане и шум в стаята; оставя гласа.", "Removes keyboard, fan, breathing and room noise; keeps the voice.")}
+                    hint={t("Маха вентилатор, шум в стаята, врати и дишане; оставя гласа (GTCRN, с RNNoise като резерва).", "Removes fan, room noise, doors and breathing; keeps the voice (GTCRN, RNNoise as a fallback).")}
                     checked={draft.aiSuppression}
                     onChange={(on) => edit({ aiSuppression: on })}
                   />

@@ -12,6 +12,7 @@
     "@azure/msal-browser": "^4.30.0",
     "@discord-clone/shared": "*",
     "@jitsi/rnnoise-wasm": "^0.2.1",
+    "@sapphi-red/web-noise-suppressor": "^0.4.2",
     "axios": "^1.7.7",
     "emoji-picker-react": "^5.1.4",
     "mediasoup-client": "^3.26.0",

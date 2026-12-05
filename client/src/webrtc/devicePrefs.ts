@@ -168,6 +168,12 @@ const VOICE_ONLY_KEY = "audioVoiceOnly";
 export const getVoiceOnlyEnabled = () => getBoolPref(VOICE_ONLY_KEY, true);
 export const setVoiceOnlyEnabled = (v: boolean) => setBoolPref(VOICE_ONLY_KEY, v);
 
+// 🎤 Use NVIDIA Broadcast / SteelSeries Sonar / AMD Noise Suppression / Krisp by itself when it's installed
+// (denoiseMic.ts) — on by default.
+const AUTO_DENOISE_MIC_KEY = "audioAutoDenoiseMic";
+export const getAutoDenoiseMic = () => getBoolPref(AUTO_DENOISE_MIC_KEY, true);
+export const setAutoDenoiseMic = (v: boolean) => setBoolPref(AUTO_DENOISE_MIC_KEY, v);
+
 export const getNoiseGateEnabled =() => getBoolPref(NOISE_GATE_ENABLED_KEY, true);
 export const setNoiseGateEnabled = (v: boolean) => setBoolPref(NOISE_GATE_ENABLED_KEY, v);
 
