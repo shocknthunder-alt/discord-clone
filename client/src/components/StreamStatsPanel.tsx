@@ -103,7 +103,9 @@ function ViewerSide({ userId, senderFps, senderCaptureFps }: { userId: string; s
   if (!rx) return null;
   let verdict: string;
   let bad = true;
-  if (rx.lossPercent >= 2 || rx.freezes > 0) {
+  // a freeze with no loss and many dropped frames is THIS PC (2026-12-05: 0% loss, 23 dropped, 1 freeze said "network")
+  const lossy = rx.lossPercent >= 2 || (rx.freezes > 0 && (rx.lossPercent >= 0.5 || (rx.jitterMs ?? 0) > 30) && rx.droppedFrames < 4);
+  if (lossy) {
     verdict = tr("Губят се пакети по пътя до теб — мрежата (твоят download/Wi-Fi или пътят до сървъра) насича картината.", "Packets are lost on the way to you — the network (your download/Wi-Fi or the route to the server) makes the picture stutter.");
   } else if (rx.droppedFrames >= 4) {
     verdict = tr("Кадрите стигат, но този компютър ги изпуска при показване — затвори тежки програми / провери драйвера на видеокартата.", "Frames arrive, but this PC drops them when showing — close heavy programs / check the graphics driver.");

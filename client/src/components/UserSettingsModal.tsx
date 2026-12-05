@@ -28,6 +28,7 @@ import {
   listSpeakerDevices,
   setPreferredMicDeviceId,
   setScreenShareAutoRefreshMin,
+  hasScreenShareAutoRefreshChoice,
   setScreenShareEncoder,
   supportsOutputDeviceSelection,
 } from "../webrtc/devicePrefs";
@@ -310,7 +311,7 @@ function readCurrent(): Draft {
     shareQuality: v.screenShareQuality,
     simulcast: v.screenShareSimulcast,
     shareEncoder: getScreenShareEncoder(),
-    shareAutoRefresh: getScreenShareAutoRefreshMin(),
+    shareAutoRefresh: hasScreenShareAutoRefreshChoice() ? getScreenShareAutoRefreshMin() : -1,
     frameId: useStreamFrameStore.getState().frameId,
     chatFontSize: p.chatFontSize,
     clock24h: p.clock24h,
@@ -937,6 +938,7 @@ export default function UserSettingsModal({ onClose }: Props) {
                   <div className="set-slider">
                     <span>{t("Освежавай енкодера", "Refresh the encoder")}</span>
                     <select className="set-input" value={draft.shareAutoRefresh} onChange={(e) => edit({ shareAutoRefresh: Number(e.target.value) })}>
+                      <option value={-1}>{t("Автоматично (AMD: на 5 мин)", "Automatic (AMD: every 5 min)")}</option>
                       <option value={0}>{t("Никога", "Never")}</option>
                       <option value={3}>{t("на всеки 3 мин", "every 3 min")}</option>
                       <option value={5}>{t("на всеки 5 мин", "every 5 min")}</option>

@@ -1,6 +1,6 @@
 import { Device, type types as MsTypes } from "mediasoup-client";
 import type { Socket } from "socket.io-client";
-import { getScreenShareAutoRefreshMin, getScreenShareEncoder, setScreenShareEncoder } from "./devicePrefs";
+import { getScreenShareAutoRefreshMin, getScreenShareEncoder, hasScreenShareAutoRefreshChoice, setScreenShareEncoder } from "./devicePrefs";
 
 export type ConnectionQuality = "good" | "medium" | "poor" | "unknown";
 
@@ -501,10 +501,24 @@ export class SfuMediaManager {
       this.screenVideoProducer = await this.produceScreenVideo(videoTrack, quality, mode, simulcast);
       const everyMin = getScreenShareAutoRefreshMin();
       if (this.screenAutoRefreshTimer) clearInterval(this.screenAutoRefreshTimer);
-      this.screenAutoRefreshTimer =
-        everyMin > 0
-          ? setInterval(() => void this.refreshScreenVideo().catch((err) => console.warn("auto refresh failed", err)), everyMin * 60_000)
-          : null;
+      const arm = (min: number) =>
+        setInterval(() => void this.refreshScreenVideo().catch((err) => console.warn("auto refresh failed", err)), min * 60_000);
+      this.screenAutoRefreshTimer = everyMin > 0 ? arm(everyMin) : null;
+      // AMD's encoder (AMF) slows the streamer's game down after ~10-15 min of streaming (two friends, RX 7900 XTX and
+      // RX 6600: game 180 → 30 fps, back after restarting the share). Never chosen by hand = refresh every 5 min there.
+      if (!hasScreenShareAutoRefreshChoice()) {
+        const producer = this.screenVideoProducer;
+        setTimeout(() => {
+          if (!producer || producer.closed || producer !== this.screenVideoProducer || this.screenAutoRefreshTimer) return;
+          void producer.getStats().then((report) => {
+            let amd = false;
+            report.forEach((s: Record<string, unknown>) => {
+              if (s.type === "outbound-rtp" && /amd|amf/i.test(String(s.encoderImplementation ?? ""))) amd = true;
+            });
+            if (amd && !this.screenAutoRefreshTimer && this.screenVideoTrack) this.screenAutoRefreshTimer = arm(5);
+          }).catch(() => {});
+        }, 15_000);
+      }
     }
 
     this.startScreenBitrateAdaptation();

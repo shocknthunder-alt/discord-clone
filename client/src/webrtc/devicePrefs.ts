@@ -48,8 +48,15 @@ export function getScreenShareAutoRefreshMin(): number {
   return [0, 3, 5, 8].includes(n) ? n : 0;
 }
 
+/** false = never set by hand (then AMD encoders get a 5-minute refresh by themselves) */
+export function hasScreenShareAutoRefreshChoice(): boolean {
+  return localStorage.getItem(SCREEN_SHARE_AUTO_REFRESH_KEY) !== null;
+}
+
+/** -1 = automatic (forget the choice) */
 export function setScreenShareAutoRefreshMin(min: number) {
-  localStorage.setItem(SCREEN_SHARE_AUTO_REFRESH_KEY, String(min));
+  if (min < 0) localStorage.removeItem(SCREEN_SHARE_AUTO_REFRESH_KEY);
+  else localStorage.setItem(SCREEN_SHARE_AUTO_REFRESH_KEY, String(min));
 }
 
 const SCREEN_SHARE_MODE_KEY = "screenShareMode";
