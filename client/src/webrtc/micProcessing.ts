@@ -108,9 +108,14 @@ class GateProcessor extends AudioWorkletProcessor {
 registerProcessor("shmirka-gate", GateProcessor);
 `;
 
+/** set when GTCRN overloaded this PC's audio: skipped until the page reloads */
+let gtcrnTooHeavy = false;
+
 export function startMicProcessing(rawStream: MediaStream, options: MicProcessingOptions): MicProcessingHandle {
   // RNNoise needs 48 kHz; the browser resamples the mic to it if the device runs at another rate.
-  const audioContext = new AudioContext({ sampleRate: 48000 });
+  // 30 ms instead of the ~10 ms default (2026-12-05): GTCRN runs its network in one go every 16 ms, and on a PC
+  // busy with a game a 10 ms buffer ran dry — the friend's voice came out choppy while he played.
+  const audioContext = new AudioContext({ sampleRate: 48000, latencyHint: 0.03 });
   if (audioContext.state === "suspended") void audioContext.resume();
   const source = audioContext.createMediaStreamSource(rawStream);
 
@@ -229,7 +234,32 @@ export function startMicProcessing(rawStream: MediaStream, options: MicProcessin
     })
     .catch((err) => console.warn("AI noise suppression unavailable", err));
 
-  if (!external)
+  // 🩺 if the audio thread still can't keep up (its clock falls behind the wall clock = audio dropped) while GTCRN
+  // is on, GTCRN goes for the rest of the session and RNNoise cleans instead (lighter, no bursts).
+  let lastWall = performance.now();
+  let lastAudio = audioContext.currentTime;
+  let strikes = 0;
+  const watch = window.setInterval(() => {
+    const wall = performance.now();
+    const audio = audioContext.currentTime;
+    const ratio = (audio - lastAudio) / ((wall - lastWall) / 1000);
+    lastWall = wall;
+    lastAudio = audio;
+    if (!gtcrnNode || audioContext.state !== "running" || !(aiEnabled && !external)) return;
+    if (ratio < 0.97) strikes += 1;
+    else strikes = Math.max(0, strikes - 0.25);
+    if (strikes >= 3) {
+      console.warn(`GTCRN too heavy here (audio ran at ${Math.round(ratio * 100)}% of real time) — RNNoise cleans instead`);
+      gtcrnTooHeavy = true;
+      gtcrnNode.disconnect();
+      gtcrnNode.port.postMessage("destroy");
+      gtcrnNode = null;
+      connectGraph();
+      window.clearInterval(watch);
+    }
+  }, 2000);
+
+  if (!external && !gtcrnTooHeavy)
     void createGtcrnNode(audioContext)
       .then((node) => {
         if (destroyed) {
@@ -268,6 +298,7 @@ export function startMicProcessing(rawStream: MediaStream, options: MicProcessin
     chain: () => [...chainNow],
     destroy: () => {
       destroyed = true;
+      window.clearInterval(watch);
       source.disconnect();
       highpass.disconnect();
       gateNode?.disconnect();
