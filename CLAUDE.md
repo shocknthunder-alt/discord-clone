@@ -625,6 +625,8 @@ Owner pronouns unknown: use they/them.
 - Game music in a background tab (2026-12-04): window timers fire ≤ 1/s there → the 0.15 s note schedulers crackled.
   `utils/audioTicker.ts` (`startAudioTicker` = a blob-Worker interval, `audioLookahead` = ≥ 1.2 s while hidden) drives
   `blocks/music.ts` (Шметрис/Шмиксер/Шмиркленд) and `bat/audio.ts` — use it for any new scheduler.
+  2026-12-05 (a friend streaming Шмиркленд: sound cut out / stuttered): game AudioContexts use `GAME_AUDIO_LATENCY` 0.06
+  (not the ~10 ms "interactive" default), the stream mixer "playback", visible lookahead ≥ 0.35 s.
 - Games' sound in a screen share (2026-12-04): a whole screen leaves our own app's audio out (voices), which cut the games
   too → `webrtc/gameAudioTap.ts`: game AudioContexts `registerGameAudio(ctx, out)` (blocks/sounds.ts, bat/audio.ts — add new
   game audio graphs there), `mixGameAudio(screenStream)` in toggleScreenShare (desktop native + screen, or browser monitor),
