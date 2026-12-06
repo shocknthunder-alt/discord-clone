@@ -299,9 +299,10 @@ const NO_HITS = new Set<number>([PK.cauldron, PK.jack, PK.scarecrow, PK.bigPot, 
 
 /** gem kinds */
 /** ⚔️ (2026-12-06) after this wave the heroes' damage grows with each wave: the hordes and bosses outgrew the builds */
-export const LATE_FROM = 20;
-/** w30 ×2.2, w40 ×4.2, w50 ×7 (bosses take +4%/wave more on top) */
-export const lateMight = (wave: number) => (wave <= LATE_FROM ? 1 : 1 + 0.08 * (wave - LATE_FROM) + 0.004 * (wave - LATE_FROM) ** 2);
+// (2026-12-06, owner: start earlier) from wave 10, was 20
+export const LATE_FROM = 10;
+/** w15 ×1.4, w20 ×1.9, w30 ×3.4, w40 ×5.5, w50 ×8.2 (bosses take +3%/wave more on top) */
+export const lateMight = (wave: number) => (wave <= LATE_FROM ? 1 : 1 + 0.06 * (wave - LATE_FROM) + 0.003 * (wave - LATE_FROM) ** 2);
 export const GK = { blue: 0, green: 1, red: 2, coin: 3, food: 4, magnet: 5, chest: 6, bomb: 7, bag: 8, relic: 9, item: 10, cons: 15, set: 16, shake: 17 } as const;
 /** 🎒 rarity of an item pickup (GK.item + 0..4, GK.set = the green set piece) */
 export const itemGemRarity = (k: number) => (k === GK.set ? 5 : k - GK.item);
@@ -1214,7 +1215,7 @@ export class World {
     if (this.curses.has("glass")) s.maxHp *= 0.5;
     if (this.curses.has("nomagnet")) s.magnet *= 0.5;
     if (this.curses.has("winter")) s.regen *= 0.5;
-    // ⚔️ (2026-12-06, owner: past wave 20 our damage fell far behind) battle-hardened: grows with every wave after 20
+    // ⚔️ (2026-12-06, owner: late waves outgrew our damage) battle-hardened: grows with every wave after LATE_FROM
     s.might *= lateMight(this.wave);
     if (p.buffs.might > 0) s.might *= 2;
     if (p.buffs.cheers > 0) {
@@ -1419,7 +1420,7 @@ export class World {
 
   private startWave() {
     this.wave++;
-    // 🍷 the merchant's wine wears off; ⚔️ past wave 20 the battle-hardened damage grows every wave
+    // 🍷 the merchant's wine wears off; ⚔️ past LATE_FROM the battle-hardened damage grows every wave
     for (const p of this.players) if ((p.wineW && p.wineW === this.wave) || this.wave > LATE_FROM) this.refreshStats(p);
     if (this.wave > LATE_FROM) this.fx.push([FX.text, Math.round(this.players[0]?.x ?? 0), Math.round((this.players[0]?.y ?? 0) - 90), `⚔️ Калени в битка: +${Math.round((lateMight(this.wave) - 1) * 100)}% щети`, "#ffb347"]);
     this.waveT = 0;
@@ -1853,8 +1854,8 @@ export class World {
         crit = true;
       }
       if (p.st.slayer && (e.boss || e.elite)) d *= 1 + p.st.slayer;
-      // ⚔️ past wave 20 bosses grow faster than the hordes: +4% more against them a wave
-      if (e.boss && this.wave > LATE_FROM) d *= 1 + 0.04 * (this.wave - LATE_FROM);
+      // ⚔️ past wave 10 bosses grow faster than the hordes: +3% more against them a wave
+      if (e.boss && this.wave > LATE_FROM) d *= 1 + 0.03 * (this.wave - LATE_FROM);
       // ★ talent keystones
       const tg = p.gear;
       if (tg.tBoss && (e.boss || e.elite)) d *= 1 + tg.tBoss / 100;
