@@ -645,8 +645,8 @@ Owner pronouns unknown: use they/them.
   magnet rolls). The bag cap `SURV_INV_MAX` 80 counts FREE items only (`survFreeCount`, `survWornIds`; hard list ceiling `SURV_ITEMS_HARD`).
   ⬆️ Upgrades = gold sink: `SurvItem.u` 0..`SURV_UP_MAX` 10, +10% stats each (`survItemStats` folds it in; not amount/setN),
   `survUpCost` = [150,300,600,1200,2500,2500][r] × (u+1)² × (1+0.1d), POST `/survivors/upgrade` {item}, button in the item popover.
-  ⚔️ `lateMight(wave)` (engine, `LATE_FROM` 10): hero might × (1 + 0.12·(w−10) + 0.006·(w−10)²), refreshed every wave; bosses take
-  +6%/wave past 10 more.
+  ⚔️ `lateMight(wave)` (engine, `LATE_FROM` 10): hero might × (1 + 0.072·(w−10) + 0.0036·(w−10)²), refreshed every wave; bosses take
+  +3.6%/wave past 10 more (doubled, then −40%, 2026-12-06).
   Bag filter 🔎 (`bagStat`, `STAT_SHORT` in SurvivorsGameView: only items with that stat, strongest first). Full bag never refuses:
   shared `survTrimBag(items, gear, max)` recycles the weakest FREE items for dust (upgraded / set last) on run save AND on craft.
   XP gems: `MAX_GEMS` 260 counts only XP gems now (coins/food on the ground filled it late game → all XP folded into one far gem);
