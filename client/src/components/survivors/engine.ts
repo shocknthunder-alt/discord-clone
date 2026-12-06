@@ -1725,6 +1725,9 @@ export class World {
     }
     this.breakT = this.bw(this.wave) ? WAVE_BREAK + 2 : WAVE_BREAK;
     this.waveLeft = 0;
+    // 🧲 (2026-12-06) end of a wave: XP, coins, gold bags and items left on the ground fly to the heroes (not food, chests,
+    // relics, bombs, carried things — those you pick up when you want them)
+    for (const g of this.gems) if (g.k <= GK.coin || g.k === GK.bag || isItemGem(g.k)) g.mag = true;
     this.boss = null;
     // 🛒 every 5th wave Дядо Добри drives his cart up to the party; the shop opens when he stops
     // (2026-12-03, owner: in missions too — they play missions most)
@@ -2872,7 +2875,8 @@ export class World {
   /** 🎒 an item on the ground (its rarity is rolled now; the server rolls the item itself after the game) */
   private dropItem(x: number, y: number, p: Player | null) {
     const r = survRollRarity(Math.random, this.diff, p?.st.luck ?? 0);
-    this.gems.push({ x, y, k: r === 5 ? GK.set : GK.item + r, v: r, mag: false, sp: 0 });
+    // (2026-12-06, owner: hundreds of items lay round the screen late game) items fly to the nearest hero by themselves
+    this.gems.push({ x, y, k: r === 5 ? GK.set : GK.item + r, v: r, mag: true, sp: 0 });
     if (r >= 2) this.fx.push([FX.text, Math.round(x), Math.round(y - 30), `🎒 ${RARITY[r]!.name}!`, RARITY[r]!.color]);
   }
 

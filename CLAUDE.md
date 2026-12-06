@@ -653,6 +653,8 @@ Owner pronouns unknown: use they/them.
   folds into the nearest within 260 px, anywhere only past 780 pickups in all.
   ⚡ A non-boss wave ends early once everything is spawned (waveLeft 0, waveElites 0, waveT > 5) and no hostile enemy lives
   (pots / altars / `stay` / runchest don't count) — banner "Вълната е изчистена!".
+  🧲 Items drop with `mag: true` (fly to the nearest hero at once); `endWave` sets mag on every XP gem / coin / gold bag / item
+  left on the ground (food, chests, relics, bombs, carried things stay).
 - Шмиркленд bosses: from wave 4 (`BOSS_FROM`) in endless AND missions (boss rush = every wave).
 - 🟢 Шмиркленд SET ITEMS (2026-12-06, owner): rarity 5 "Сет" (#3fdc5a, `SURV_RARITY_SET`), weight = mythic/2; mythic ✧ powers are
   dead too now (`isDeadPower` = all unique powers; mythics keep only stats). A set piece is bound to the run's hero (`SurvItem.h`,
