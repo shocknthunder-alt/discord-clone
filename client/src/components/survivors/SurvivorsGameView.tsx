@@ -53,6 +53,9 @@ import {
   SURV_GEAR_SLOTS,
   SURV_PETS,
   SURV_INV_MAX,
+  SURV_UP_MAX,
+  survUpCost,
+  survItemStats,
   SURV_DIFF_MAX,
   survDiffOpen,
   survGearStats,
@@ -1541,6 +1544,12 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       })
       .catch(() => setError("Не става."));
   };
+  /** ⬆️ +1 to an item for gold (2026-12-06) */
+  const upgrade = (it: SurvItem) =>
+    http
+      .post<SurvListsDTO>(`/api/text-channels/${channelId}/survivors/upgrade`, { item: it.id })
+      .then((r) => setLists(r.data))
+      .catch(() => setError("Не стига златото."));
   /** ⚒️ make a thing of the chosen kind */
   const craft = (h: SurvHeroId, kind: SurvItemKind, tier: number, gold = false) =>
     http
@@ -1581,7 +1590,10 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     return (
       <div key={it.id} className={`poe-tip r${it.r}`} style={{ ["--rc" as string]: RARITY[it.r]!.color }}>
         <div className="poe-head">
-          <b>{set ? `${SET_PIECE[kind] ?? t.name} ${set.of}` : t.name}</b>
+          <b>
+            {set ? `${SET_PIECE[kind] ?? t.name} ${set.of}` : t.name}
+            {it.u ? <span className="poe-up"> +{it.u}</span> : null}
+          </b>
           {it.r >= 2 && <span>{KIND_TEXT[kind]}</span>}
         </div>
         <div className="poe-body">
@@ -1594,7 +1606,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
             {it.d ? <> · ☠️ {DIFF_NAMES[it.d]}</> : null}
           </div>
           <div className="poe-sep" />
-          {it.s.map(([k, v], i) => (isDeadPower(k) || (k === "amount" && kind !== "weapon") ? null :
+          {survItemStats(it).map(([k, v], i) => (isDeadPower(k) || (k === "amount" && kind !== "weapon") ? null :
             <div key={i} className={`poe-mod ${i === 0 ? "implicit" : ""} ${isUniquePower(k) ? (k.startsWith("m") ? "myth" : "uniq") : ""}`}>
               {GEAR_STAT_TEXT[k]?.(survMythicValue(k, v)) ?? k}
             </div>
@@ -1615,8 +1627,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                 </small>
                 {(() => {
                   const live = (s: SurvItem["s"]) => s.filter(([k]) => !isDeadPower(k) && (k !== "amount" || kind === "weapon"));
-                  const a = new Map(live(it.s));
-                  const b2 = new Map(live(vs.s));
+                  const a = new Map(live(survItemStats(it)));
+                  const b2 = new Map(live(survItemStats(vs)));
                   const keys = [...new Set([...a.keys(), ...b2.keys()])];
                   return keys.map((k) => {
                     const d = Math.round(((a.get(k) ?? 0) - (b2.get(k) ?? 0)) * 100) / 100;
@@ -1665,6 +1677,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       <img src={itemIcon(it.b, it.r)} alt="" draggable={false} />
       {worn && <i className="poe-worn">✔</i>}
       {picked && <i className="poe-pick">♻️</i>}
+      {it.u ? <i className="poe-cell-up">+{it.u}</i> : null}
     </button>
   );
   /** open an item's details right under (or over) the element clicked */
@@ -2596,7 +2609,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                 <div className="sv-equip-right">
                   <div className="sv-bag-head">
                     <h3>
-                      🎒 Торба <span className="sv-dim">{all.length - wornIds.size} свободни · {all.length}/{SURV_INV_MAX}</span>
+                      🎒 Торба <span className="sv-dim">{all.filter((i) => !wornIds.has(i.id)).length}/{SURV_INV_MAX} в торбата · {all.filter((i) => wornIds.has(i.id)).length} облечени</span>
                     </h3>
                     <select className="sv-sort" value={bagSort} onChange={(e) => setBagSort(e.target.value as "rarity" | "level" | "slot")} title="Подредба">
                       <option value="rarity">↓ по рядкост</option>
@@ -2843,6 +2856,15 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                         <em className="sv-dim">не става за {HEROES[gh].name}</em>
                       );
                     })()}
+                    {(pop.u ?? 0) < SURV_UP_MAX && (
+                      <button
+                        title={`+${(pop.u ?? 0) + 1}: всички показатели +10% от основните (до +${SURV_UP_MAX})`}
+                        disabled={(profile.gold ?? 0) < survUpCost(pop)}
+                        onClick={() => upgrade(pop)}
+                      >
+                        ⬆️ +{(pop.u ?? 0) + 1} за {survUpCost(pop).toLocaleString("bg")} 🪙
+                      </button>
+                    )}
                     {!wornIds.has(pop.id) && (
                       <button className="sv-dim" onClick={() => salvage([pop])}>
                         ♻️ {survSalvageDust(pop)} ✨

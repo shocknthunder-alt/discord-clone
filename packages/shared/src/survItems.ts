@@ -25,6 +25,8 @@ export type SurvGearStat =
   | "magnet"
   | "luck"
   | "crit"
+  /** (2026-12-06, owner) +% critical damage: replaced "magnet" on items + talents (the pets pick things up now) */
+  | "critDmg"
   | "xp"
   | "greed"
   | "skillDmg"
@@ -92,6 +94,7 @@ export const SURV_GEAR_STATS: Record<SurvGearStat, { min: number; max: number; d
   magnet: { min: 8, max: 15 },
   luck: { min: 3, max: 6 },
   crit: { min: 2, max: 4 },
+  critDmg: { min: 8, max: 15 },
   xp: { min: 3, max: 6 },
   greed: { min: 5, max: 10 },
   skillDmg: { min: 8, max: 15 },
@@ -129,7 +132,7 @@ export const SURV_GEAR_STATS: Record<SurvGearStat, { min: number; max: number; d
   setN: { min: 0, max: 0 },
 };
 /** stats an extra roll may pick (amount = legendary only, heroWeapon = weapons only) */
-const EXTRA_STATS: SurvGearStat[] = ["might", "maxHp", "armor", "regen", "cooldown", "area", "speed", "magnet", "luck", "crit", "xp", "greed", "skillDmg", "skillCd"];
+const EXTRA_STATS: SurvGearStat[] = ["might", "maxHp", "armor", "regen", "cooldown", "area", "speed", "critDmg", "luck", "crit", "xp", "greed", "skillDmg", "skillCd"];
 
 /** 0 common, 1 magic, 2 rare, 3 legendary (unique), 4 mythic (2026-12-01) */
 export const SURV_RARITY_MUL = [1, 1.4, 1.9, 2.6, 3.4, 2.8];
@@ -202,7 +205,7 @@ export const SURV_ITEM_BASES: SurvItemBase[] = [
   { id: "shalvari", slot: "pants", main: "regen" },
   { id: "botushi", slot: "boots", main: "speed" },
   { id: "bivolski", slot: "boots", main: "armor" },
-  { id: "krilati", slot: "boots", main: "magnet" },
+  { id: "krilati", slot: "boots", main: "critDmg" },
   { id: "srebaren", slot: "ring", main: "might" },
   { id: "venchalen", slot: "ring", main: "luck" },
   { id: "rubin", slot: "ring", main: "crit" },
@@ -224,9 +227,35 @@ export interface SurvItem {
   d: number;
   /** 🟢 a set piece: the hero whose set it is (only they can wear it) */
   h?: SurvHeroId;
+  /** ⬆️ upgrade level 0..SURV_UP_MAX (2026-12-06, a gold sink): every level = +10% to its stats */
+  u?: number;
 }
 
+/* ───────────── ⬆️ upgrading items for gold (2026-12-06, owner: somewhere to spend gold) ───────────── */
+export const SURV_UP_MAX = 10;
+/** stats × this at upgrade level u (+projectiles and the set count never grow) */
+export const survUpMul = (u: number | undefined) => 1 + 0.1 * Math.max(0, Math.min(SURV_UP_MAX, u ?? 0));
+/** gold for the NEXT level: by rarity × (level+1)² × its difficulty — +10 on a mythic ≈ 1.2 M in all */
+export const survUpCost = (it: SurvItem) => Math.round([150, 300, 600, 1200, 2500, 2500][it.r]! * ((it.u ?? 0) + 1) ** 2 * (1 + 0.1 * it.d));
+/** the stats an item really gives: upgrade level folded in */
+export function survItemStats(it: SurvItem): [SurvGearStat, number][] {
+  const m = survUpMul(it.u);
+  if (m === 1) return it.s;
+  return it.s.map(([k, v]) => [k, k === "amount" || k === "setN" || isUniquePower(k) ? v : Math.round(v * m * 100) / 100]);
+}
+
+/** the bag: FREE items only — worn ones don't count (2026-12-06, owner: 10 heroes × 10 slots filled the old 80 with worn gear) */
 export const SURV_INV_MAX = 80;
+/** the whole list's hard ceiling: the bag + every hero's 10 worn slots */
+export const SURV_ITEMS_HARD = SURV_INV_MAX + 10 * 12;
+/** ids worn by any hero */
+export const survWornIds = (gear: Partial<Record<string, Partial<Record<string, string>>>> | undefined) =>
+  new Set(Object.values(gear ?? {}).flatMap((g) => Object.values(g ?? {}) as string[]));
+/** how many items sit in the bag (not worn) */
+export const survFreeCount = (items: SurvItem[] | undefined, gear: Partial<Record<string, Partial<Record<string, string>>>> | undefined) => {
+  const w = survWornIds(gear);
+  return (items ?? []).filter((i) => !w.has(i.id)).length;
+};
 export const SURV_DIFF_MAX = 10;
 
 /** rarity of a drop: harder = rarer things */
@@ -307,7 +336,7 @@ export function survGearStats(items: SurvItem[] | undefined, worn: Partial<Recor
     if (!it || used.has(it.id) || !survItemFits(it, hero, slot)) continue;
     used.add(it.id);
     // +projectiles count from the weapon only (2026-12-01); legendary ✦ powers are gone (2026-12-02)
-    for (const [k, v] of it.s) if ((k !== "amount" || slot === "weapon") && !isDeadPower(k) && k !== "setN") out[k] = (out[k] ?? 0) + survMythicValue(k, v);
+    for (const [k, v] of survItemStats(it)) if ((k !== "amount" || slot === "weapon") && !isDeadPower(k) && k !== "setN") out[k] = (out[k] ?? 0) + survMythicValue(k, v);
     if (isSetPiece(it, hero)) out.setN = (out.setN ?? 0) + 1;
   }
   if (out.amount) out.amount = Math.min(SURV_AMOUNT_MAX, out.amount);
@@ -338,13 +367,17 @@ export function cleanSurvItems(v: unknown): SurvItem[] {
     if (r === SURV_RARITY_SET && !h) r = 3;
     const d = typeof it.d === "number" ? Math.max(0, Math.min(SURV_DIFF_MAX, Math.floor(it.d))) : 0;
     const s = Array.isArray(it.s)
-      ? (it.s as unknown[]).filter((p): p is [SurvGearStat, number] => Array.isArray(p) && typeof p[0] === "string" && p[0] in SURV_GEAR_STATS && typeof p[1] === "number" && Number.isFinite(p[1]))
+      ? (it.s as unknown[])
+          // (2026-12-06) pick-up range left the items: old "magnet" rolls become critical damage
+          .map((p) => (Array.isArray(p) && p[0] === "magnet" ? ["critDmg", p[1]] : p))
+          .filter((p): p is [SurvGearStat, number] => Array.isArray(p) && typeof p[0] === "string" && p[0] in SURV_GEAR_STATS && typeof p[1] === "number" && Number.isFinite(p[1]))
       : [];
     seen.add(it.id);
     const item: SurvItem = { id: it.id, b: it.b, r, s, d };
     if (r === SURV_RARITY_SET && h) item.h = h;
+    if (typeof it.u === "number" && it.u >= 1) item.u = Math.min(SURV_UP_MAX, Math.floor(it.u));
     out.push(item);
-    if (out.length >= SURV_INV_MAX) break;
+    if (out.length >= SURV_ITEMS_HARD) break;
   }
   return out;
 }
@@ -462,7 +495,7 @@ const TIER_VAL: Partial<Record<SurvGearStat, [number, number, number]>> = {
   armor: [1, 1, 2],
   regen: [0.3, 0.4, 0.7],
   speed: [3, 4, 6],
-  magnet: [10, 12, 20],
+  critDmg: [10, 12, 20],
   crit: [3, 4, 6],
   luck: [4, 5, 8],
   xp: [4, 5, 8],
@@ -477,12 +510,12 @@ interface TreeSpec {
   x: [S, S];
 }
 const TREES: Record<SurvHeroId, TreeSpec> = {
-  peyo: { w: ["heroWeapon", "might", "cooldown", "area", ["tBoss", 25]], s: ["skillDmg", "skillCd", "area", "skillDmg", ["tSkillHeal", 25]], d: ["maxHp", "armor", "regen", "maxHp", ["tRevive", 50]], x: ["luck", "magnet"] },
-  tseko: { w: ["heroWeapon", "speed", "cooldown", "amount", ["tFirst", 30]], s: ["skillCd", "skillDmg", "speed", "skillCd", ["tSkillRush", 5]], d: ["speed", "armor", "maxHp", "regen", ["tDashNova", 60]], x: ["crit", "magnet"] },
+  peyo: { w: ["heroWeapon", "might", "cooldown", "area", ["tBoss", 25]], s: ["skillDmg", "skillCd", "area", "skillDmg", ["tSkillHeal", 25]], d: ["maxHp", "armor", "regen", "maxHp", ["tRevive", 50]], x: ["luck", "critDmg"] },
+  tseko: { w: ["heroWeapon", "speed", "cooldown", "amount", ["tFirst", 30]], s: ["skillCd", "skillDmg", "speed", "skillCd", ["tSkillRush", 5]], d: ["speed", "armor", "maxHp", "regen", ["tDashNova", 60]], x: ["crit", "critDmg"] },
   nikola: { w: ["heroWeapon", "crit", "area", "crit", ["tCrit", 50]], s: ["skillDmg", "skillCd", "area", "skillDmg", ["tSkillShield", 3]], d: ["maxHp", "xp", "regen", "maxHp", ["tKillHeal", 3]], x: ["cooldown", "luck"] },
   gitsa: { w: ["heroWeapon", "area", "might", "heroWeapon", ["tBoss", 25]], s: ["skillCd", "skillDmg", "regen", "skillCd", ["tSkillHeal", 30]], d: ["regen", "maxHp", "greed", "regen", ["tKillHeal", 4]], x: ["xp", "armor"] },
   strahil: { w: ["might", "heroWeapon", "area", "might", ["tLowHp", 40]], s: ["skillDmg", "skillCd", "maxHp", "skillDmg", ["tSkillShield", 3]], d: ["maxHp", "armor", "regen", "armor", ["tRevive", 60]], x: ["crit", "speed"] },
-  vela: { w: ["heroWeapon", "cooldown", "speed", "amount", ["tFirst", 35]], s: ["skillCd", "area", "skillDmg", "skillCd", ["tSkillRush", 6]], d: ["speed", "magnet", "regen", "maxHp", ["tDashNova", 50]], x: ["luck", "xp"] },
+  vela: { w: ["heroWeapon", "cooldown", "speed", "amount", ["tFirst", 35]], s: ["skillCd", "area", "skillDmg", "skillCd", ["tSkillRush", 6]], d: ["speed", "critDmg", "regen", "maxHp", ["tDashNova", 50]], x: ["luck", "xp"] },
   gosho: { w: ["heroWeapon", "area", "cooldown", "area", ["tBoss", 25]], s: ["skillDmg", "skillCd", "armor", "skillDmg", ["tSkillShield", 4]], d: ["armor", "maxHp", "regen", "armor", ["tKillHeal", 3]], x: ["might", "maxHp"] },
   mitko: { w: ["heroWeapon", "might", "crit", "might", ["tCrit", 60]], s: ["skillDmg", "skillCd", "might", "skillCd", ["tSkillHeal", 30]], d: ["maxHp", "armor", "regen", "maxHp", ["tLowHp", 40]], x: ["speed", "area"] },
   uti: { w: ["heroWeapon", "amount", "area", "heroWeapon", ["tBoss", 25]], s: ["skillDmg", "skillCd", "area", "skillDmg", ["tSkillHeal", 30]], d: ["maxHp", "regen", "armor", "maxHp", ["tKillHeal", 4]], x: ["greed", "might"] },

@@ -641,6 +641,12 @@ Owner pronouns unknown: use they/them.
   ghostking = Каспър, ledenvelikan = Айс Кюб, kukerchief = Кукера, vampking = Дракула, poludnitsa = Пенка Лудата,
   pesoglavets = Рекс Едноокия (ids unchanged; relics renamed too). Pet zmeyche = 🌪️ Вихър (own storm-dragon drawing, 4 wing frames).
   Pets: with nothing of their own kinds around they fetch XP crystals too, patrol round you, and show "🐾 +N".
+- Шмиркленд 2026-12-06 (later): item/talent stat `magnet` → `critDmg` (+% crit damage, added to tCrit in hurt; `cleanSurvItems` rewrites old
+  magnet rolls). The bag cap `SURV_INV_MAX` 80 counts FREE items only (`survFreeCount`, `survWornIds`; hard list ceiling `SURV_ITEMS_HARD`).
+  ⬆️ Upgrades = gold sink: `SurvItem.u` 0..`SURV_UP_MAX` 10, +10% stats each (`survItemStats` folds it in; not amount/setN),
+  `survUpCost` = [150,300,600,1200,2500,2500][r] × (u+1)² × (1+0.1d), POST `/survivors/upgrade` {item}, button in the item popover.
+  ⚔️ `lateMight(wave)` (engine, `LATE_FROM` 20): hero might × (1 + 0.08·(w−20) + 0.004·(w−20)²), refreshed every wave; bosses take
+  +4%/wave past 20 more.
 - Шмиркленд bosses: from wave 4 (`BOSS_FROM`) in endless AND missions (boss rush = every wave).
 - 🟢 Шмиркленд SET ITEMS (2026-12-06, owner): rarity 5 "Сет" (#3fdc5a, `SURV_RARITY_SET`), weight = mythic/2; mythic ✧ powers are
   dead too now (`isDeadPower` = all unique powers; mythics keep only stats). A set piece is bound to the run's hero (`SurvItem.h`,

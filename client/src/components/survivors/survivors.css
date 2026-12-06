@@ -3327,3 +3327,7 @@
 .sv-set-slots { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .sv-set-slots span { font-size: 11px; padding: 2px 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); color: #8a958c; }
 .sv-set-slots span.on { background: rgba(63, 220, 90, 0.18); color: #c8ffd0; }
+
+/* ⬆️ upgraded item (2026-12-06) */
+.poe-up { color: #ffd76a; text-shadow: 0 0 6px rgba(255, 200, 80, 0.6); }
+.poe-cell .poe-cell-up { position: absolute; right: 2px; top: 1px; font-size: 10px; font-weight: 700; color: #ffd76a; text-shadow: 0 0 3px #000; pointer-events: none; }

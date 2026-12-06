@@ -47,6 +47,10 @@ import {
   SURV_DIFF_MAX,
   SURV_GEAR_SLOTS,
   SURV_INV_MAX,
+  survFreeCount,
+  survUpCost,
+  SURV_UP_MAX,
+  survWornIds,
   cleanSurvItems,
   survDiffGold,
   survDiffOpen,
@@ -432,9 +436,9 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
   }
   const items = [...(before.items ?? []), ...newItems];
   let salvaged = 0;
-  while (items.length > SURV_INV_MAX) {
-    // a full bag: the weakest unworn item is broken down for gold
-    const worn = new Set(Object.values(before.gear ?? {}).flatMap((g) => Object.values(g ?? {})));
+  // a full bag (free items only, 2026-12-06): the weakest unworn item is broken down for dust
+  const worn = survWornIds(before.gear);
+  while (items.filter((i) => !worn.has(i.id)).length > SURV_INV_MAX) {
     let k = -1;
     items.forEach((it, i) => {
       if (worn.has(it.id)) return;
@@ -584,7 +588,7 @@ survivorsRouter.post("/text-channels/:channelId/survivors/craft", async (req, re
   const diff = Math.max(0, ...Object.values(p.diffs ?? {}).map((d) => d ?? 0));
   const goldCost = survCraftGold(tier, diff);
   if (withGold ? p.gold < goldCost : (p.dust ?? 0) < info.cost) return res.status(400).json({ error: withGold ? "Not enough gold" : "Not enough dust" });
-  if ((p.items ?? []).length >= SURV_INV_MAX) return res.status(400).json({ error: "Bag full" });
+  if (survFreeCount(p.items, p.gear) >= SURV_INV_MAX) return res.status(400).json({ error: "Bag full" });
   const item = survRollCraft(Math.random, hero, kind, tier, diff, newItemId());
   if (!item) return res.status(400).json({ error: "Bad craft" });
   if (withGold) {
@@ -595,6 +599,24 @@ survivorsRouter.post("/text-channels/:channelId/survivors/craft", async (req, re
     if (!done.count) return res.status(400).json({ error: "Not enough gold" });
   } else await prisma.survivorProfile.update({ where: { userId }, data: { extra: extraOf(p, { items: [...(p.items ?? []), item], dust: (p.dust ?? 0) - info.cost }) } });
   res.json({ item, ...(await lists(ch.serverId, userId)) });
+});
+
+/** ⬆️ +1 upgrade level to an item for gold (2026-12-06, a gold sink: every level = +10% stats, up to +10). */
+survivorsRouter.post("/text-channels/:channelId/survivors/upgrade", async (req, res) => {
+  const ch = await survChannel(req, res);
+  if (!ch) return;
+  const userId = req.userId!;
+  const p = await profileOf(userId);
+  const it = (p.items ?? []).find((i) => i.id === req.body?.item);
+  if (!it || (it.u ?? 0) >= SURV_UP_MAX) return res.status(400).json({ error: "Can't" });
+  const cost = survUpCost(it);
+  const items = (p.items ?? []).map((i) => (i.id === it.id ? { ...i, u: (i.u ?? 0) + 1 } : i));
+  const done = await prisma.survivorProfile.updateMany({
+    where: { userId, gold: { gte: cost } },
+    data: { gold: { decrement: cost }, extra: extraOf(p, { items }) },
+  });
+  if (!done.count) return res.status(400).json({ error: "Not enough gold" });
+  res.json(await lists(ch.serverId, userId));
 });
 
 /** ♻️ Recycle items into dust (worn ones are taken off first). */
