@@ -201,7 +201,8 @@ export function setNoiseGateSensitivity(value: number) {
 }
 
 const PEER_VOLUME_PREFIX = "peerVolume:";
-export const DEFAULT_PEER_VOLUME = 50;
+// (2026-12-06, owner) full volume by default (was 50)
+export const DEFAULT_PEER_VOLUME = 100;
 
 // Keyed by userId, not socketId — socketId is a fresh value every reconnect/rejoin, so a
 // per-socketId volume would never survive the exact moment it's needed for (someone leaving
@@ -209,8 +210,8 @@ export const DEFAULT_PEER_VOLUME = 50;
 export function getPeerVolume(userId: string): number {
   const raw = localStorage.getItem(PEER_VOLUME_PREFIX + userId);
   const parsed = raw === null ? NaN : Number(raw);
-  // Quieter than full by default — other people's voices at 100% were too loud for new users.
-  return Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), 100) : DEFAULT_PEER_VOLUME;
+  // the slider goes to 200% (a saved 150 used to come back as 100 after a reload)
+  return Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), 200) : DEFAULT_PEER_VOLUME;
 }
 
 export function setPeerVolume(userId: string, volume: number) {

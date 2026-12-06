@@ -33,7 +33,7 @@ Owner pronouns unknown: use they/them.
 - Voice (SFU): mic processing/noise gate (2026-12-05: chain = highpass → **GTCRN** (`webrtc/gtcrn.ts`, @sapphi-red/web-noise-suppressor, worklet source patched to post "ready") → RNNoise only as the speech detector of Само глас (`denoise:false`; it cleans itself only if GTCRN fails) → gate; `MicProcessingHandle.chain()`; NVIDIA Broadcast / SteelSeries Sonar / AMD Noise Suppression / Krisp virtual mics are picked automatically (`webrtc/denoiseMic.ts`, pref `audioAutoDenoiseMic`, our cleaning skipped, a silent one = back to the usual mic; `voiceStore.micDenoiser`); e2e turns AI off (the fake mic is a beep) and tests the chain in 28-mic-processing), push-to-talk (browser only — global PTT needs the desktop app),
   **camera**, screen share with Smooth (60fps, H.264 if router offers it) / Sharp modes, single layer,
   movable user tiles (unlock layout), LIVE banner/edge/title for the streamer, music player (YouTube,
-  synced; collapsed/expanded persisted; default volume 10 (old saved 15 migrates to 10), peers default 50).
+  synced; collapsed/expanded persisted; default volume 10 (old saved 15 migrates to 10)); others' voices default 100% (`DEFAULT_PEER_VOLUME`, was 50; saved up to 200).
 - Stream **frames** (Settings → Stream Frame; button 🎬 while watching): retro TV, cinema, monitor, neon,
   furry monster, dark fantasy, PoE2, fire&ice, dragon, berserker, pickle jar. Image frames are cut-outs in
   `client/public/tv/*.webp` (made with GrabCut/Pillow; geometry in `client/src/components/streamFrames.tsx`).
