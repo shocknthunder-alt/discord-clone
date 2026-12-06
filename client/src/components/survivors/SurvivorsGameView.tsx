@@ -2550,7 +2550,33 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                     </div>
                     <div className="sv-doll-col">{(["amulet", "ring1", "ring2", "pants", "boots"] as SurvGearSlot[]).map(slotBox)}</div>
                   </div>
-                  {setWorn(gh) > 0 ? setBox(gh) : <small className="sv-dim sv-set-hint">🟢 Сет предметите на {HEROES[gh].name} („{SURV_SETS[gh].name}“) падат зелени — рядко, само докато играеш с този герой.</small>}
+                  {(() => {
+                    // 🟢 the hero's set, always shown: bonuses, which slots wear a piece, pieces waiting in the bag
+                    const mine = all.filter((it) => isSetPiece(it, gh));
+                    const free = mine.filter((it) => !wornIds.has(it.id)).length;
+                    return (
+                      <div className="sv-set-panel">
+                        {setBox(gh)}
+                        <div className="sv-set-slots">
+                          {SURV_GEAR_SLOTS.map((sl) => {
+                            const it = all.find((x) => x.id === worn[sl]);
+                            const on = !!it && isSetPiece(it, gh);
+                            return (
+                              <span key={sl} className={on ? "on" : ""} title={SLOT_TEXT[sl] ?? sl}>
+                                {on ? "🟢" : "⚪"} {SLOT_TEXT[sl] ?? sl}
+                              </span>
+                            );
+                          })}
+                        </div>
+                        <small className="sv-dim">
+                          {mine.length
+                            ? `Имаш ${mine.length} сетови части за ${HEROES[gh].name}${free ? ` (${free} в торбата — сложи ги)` : ""}.`
+                            : `Още нямаш сетови части за ${HEROES[gh].name}.`}{" "}
+                          Падат зелени 🟢 рядко (двойно по-рядко от митичните, по-често на по-висока трудност) и само за героя, с когото играеш.
+                        </small>
+                      </div>
+                    );
+                  })()}
                   <div className="sv-gear-total">
                     {Object.keys(total).length ? (
                       <>
@@ -2633,7 +2659,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               <div className="sv-recycle-view">
                 <div className="sv-recycle">
                   <span>Маркирай всички:</span>
-                  {[0, 1, 2, 3, 4].map((r) => {
+                  {[0, 1, 2, 3, 4, 5].map((r) => {
                     const n = all.filter((it) => it.r === r && !wornIds.has(it.id)).length;
                     return (
                       <button key={r} style={{ ["--rc" as string]: RARITY[r]!.color }} className="sv-rar-btn" disabled={!n} onClick={() => markRarity(r)}>

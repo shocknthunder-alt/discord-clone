@@ -3322,3 +3322,8 @@
 .poe-set-row.ten.on { color: #fff3b0; text-shadow: 0 0 6px var(--sc, #3fdc5a); }
 .sv-gear > div > .poe-set,
 .sv-set-hint { display: block; margin: 6px auto 0; max-width: 520px; }
+.sv-set-panel { margin: 8px auto 0; max-width: 560px; display: flex; flex-direction: column; gap: 6px; }
+.sv-set-panel .poe-set { margin: 0; }
+.sv-set-slots { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.sv-set-slots span { font-size: 11px; padding: 2px 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); color: #8a958c; }
+.sv-set-slots span.on { background: rgba(63, 220, 90, 0.18); color: #c8ffd0; }
