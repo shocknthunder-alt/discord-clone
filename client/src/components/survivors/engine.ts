@@ -3013,7 +3013,7 @@ export class World {
           q.buffs.cheers = Math.max(q.buffs.cheers, 8);
           this.refreshStats(q);
         }
-        // one huge banitsa rolling round her on a spiral for 6 s
+        // one huge banitsa circling round her for 6 s (2026-12-06, owner: a steady circle, not a spiral going away)
         this.addProj(p, PK.bigBanitsa, p.x + 70, p.y, 0, 0, {
           dmg: this.skillDmg(p, 120),
           pierce: 999,
@@ -3022,7 +3022,7 @@ export class World {
           hitCd: 0.3,
           knock: 230,
           stun: 0.4,
-          d: [Math.random() * Math.PI * 2, 70, 470 * Math.min(1.5, p.st.area), 560],
+          d: [Math.random() * Math.PI * 2, 60, 165 * Math.min(1.5, p.st.area), 620],
         });
         break;
       case "strahil":
@@ -5424,9 +5424,9 @@ export class World {
           continue; // no hits in the air
         }
         case PK.bigBanitsa: {
-          // rolls round the owner on a widening spiral (same speed along the path), squashing what it meets
+          // circles round the owner (out to its radius in the first 0.4 s, then a steady ring), squashing what it meets
           if (!p) break;
-          const k = 1 - q.life / q.maxLife;
+          const k = Math.min(1, (q.maxLife - q.life) / 0.4);
           const R = q.d[1]! + (q.d[2]! - q.d[1]!) * k;
           q.d[0]! += (q.d[3]! / Math.max(60, R)) * dt;
           q.x = p.x + Math.cos(q.d[0]!) * R;
