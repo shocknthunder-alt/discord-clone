@@ -1259,8 +1259,9 @@ export const TEMPERS: Record<TemperId, { name: string; icon: string; desc: strin
   speed: { name: "Закалка: Крака", icon: "🏃", desc: "+3% бързина на движение", per: 0.03 },
 };
 export const TEMPER_IDS = Object.keys(TEMPERS) as TemperId[];
-/** stacks → effective stacks (each one is worth a bit less): 10 → 8, 20 → 13, 40 → 20 */
-export const temperEff = (n: number) => n / (1 + n / 40);
+/** stacks → effective stacks (each one is worth a bit less, never reaching 80 — Сила's ceiling = +400%, owner 2026-12-06;
+ *  was 40 = +200%): 10 → 9, 20 → 16, 40 → 27, 100 → 44, 1300 → 75 */
+export const temperEff = (n: number) => n / (1 + n / 80);
 
 /** 🔗 two specific weapons together wake a combo: both level 4+ = I, both level 8 (or evolved) = II */
 export type ComboId = "gorburya" | "chesanprase" | "svatba" | "zakuska" | "zhatva" | "haiduti" | "prolet" | "roy" | "gramkrik" | "ognenkazan";
