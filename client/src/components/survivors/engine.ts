@@ -301,8 +301,8 @@ const NO_HITS = new Set<number>([PK.cauldron, PK.jack, PK.scarecrow, PK.bigPot, 
 /** ⚔️ (2026-12-06) after this wave the heroes' damage grows with each wave: the hordes and bosses outgrew the builds */
 // (2026-12-06, owner: start earlier) from wave 10, was 20
 export const LATE_FROM = 10;
-/** w15 ×1.4, w20 ×1.9, w30 ×3.4, w40 ×5.5, w50 ×8.2 (bosses take +3%/wave more on top) */
-export const lateMight = (wave: number) => (wave <= LATE_FROM ? 1 : 1 + 0.06 * (wave - LATE_FROM) + 0.003 * (wave - LATE_FROM) ** 2);
+/** (owner: double it) w15 ×1.8, w20 ×2.8, w30 ×5.8, w40 ×10, w50 ×15.4 (bosses take +6%/wave more on top) */
+export const lateMight = (wave: number) => (wave <= LATE_FROM ? 1 : 1 + 0.12 * (wave - LATE_FROM) + 0.006 * (wave - LATE_FROM) ** 2);
 export const GK = { blue: 0, green: 1, red: 2, coin: 3, food: 4, magnet: 5, chest: 6, bomb: 7, bag: 8, relic: 9, item: 10, cons: 15, set: 16, shake: 17 } as const;
 /** 🎒 rarity of an item pickup (GK.item + 0..4, GK.set = the green set piece) */
 export const itemGemRarity = (k: number) => (k === GK.set ? 5 : k - GK.item);
@@ -1854,8 +1854,8 @@ export class World {
         crit = true;
       }
       if (p.st.slayer && (e.boss || e.elite)) d *= 1 + p.st.slayer;
-      // ⚔️ past wave 10 bosses grow faster than the hordes: +3% more against them a wave
-      if (e.boss && this.wave > LATE_FROM) d *= 1 + 0.03 * (this.wave - LATE_FROM);
+      // ⚔️ past wave 10 bosses grow faster than the hordes: +6% more against them a wave
+      if (e.boss && this.wave > LATE_FROM) d *= 1 + 0.06 * (this.wave - LATE_FROM);
       // ★ talent keystones
       const tg = p.gear;
       if (tg.tBoss && (e.boss || e.elite)) d *= 1 + tg.tBoss / 100;
