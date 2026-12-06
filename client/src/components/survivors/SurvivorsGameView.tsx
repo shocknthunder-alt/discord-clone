@@ -77,7 +77,7 @@ import { getSocket } from "../../socket/socket";
 import { useAuthStore } from "../../store/authStore";
 import { survMusic } from "../blocks/music";
 import { DIFF_MECHANICS, HORDE_FROM, PET_TEXT, hordeOver } from "./content";
-import { MYTHIC_FLAVOUR, SET_PIECE, SURV_SETS } from "./content";
+import { MYTHIC_FLAVOUR, SET_PIECE, SURV_SETS, TEMPER_MAX } from "./content";
 import { DIFF_NAMES, GEAR_STAT_TEXT, ITEM_FLAVOUR, ITEM_TEXT, KIND_TEXT, RARITY, SLOT_TEXT, diffText } from "./content";
 import { COMBO_SHORT, BOSS_ULT, BOSS_TOTEMS, ULT_DESC, weaponStats, WEAPON_RANGE, RANGE_TEXT, type WeaponId as WId } from "./content";
 
@@ -3081,7 +3081,7 @@ ${PASSIVES[id].desc}
                     );
                   })}
                   {(Object.entries(me_.tempers ?? {}) as [TemperId, number][]).map(([id, n]) => (
-                    <div key={id} className="sv-slot small temper" data-tip={`${TEMPERS[id].name} ×${n}\n${TEMPERS[id].desc} всяка (всяка следваща малко по-слаба)`}>
+                    <div key={id} className="sv-slot small temper" data-tip={`${TEMPERS[id].name} ${n}/${TEMPER_MAX}\n${TEMPERS[id].desc} всяка — до ${TEMPER_MAX} броя`}>
                       <i>{TEMPERS[id].icon}</i>
                       <span>{n}</span>
                     </div>
@@ -3348,7 +3348,7 @@ ${PASSIVES[id].desc}
                   <>
                     <b>{o.kind === "weapon" ? WEAPONS[o.id].name : o.kind === "passive" ? PASSIVES[o.id].name : o.kind === "temper" ? TEMPERS[o.id].name : offerTitle(o)}</b>
                     <span className={`sv-card-lvl ${(o.kind === "weapon" || o.kind === "passive") && o.lvl === 1 ? "new" : ""}`}>
-                      {o.kind === "weapon" || o.kind === "passive" ? (o.lvl === 1 ? "Ново!" : `Ниво ${o.lvl}`) : o.kind === "temper" ? `×${o.n}` : ""}
+                      {o.kind === "weapon" || o.kind === "passive" ? (o.lvl === 1 ? "Ново!" : `Ниво ${o.lvl}`) : o.kind === "temper" ? `${o.n}/${TEMPER_MAX}` : ""}
                     </span>
                     <small>
                       {o.kind === "weapon"
@@ -3358,7 +3358,7 @@ ${PASSIVES[id].desc}
                         : o.kind === "passive"
                           ? `${PASSIVES[o.id].desc} (за всяко ниво, до ${PASSIVES[o.id].max})`
                           : o.kind === "temper"
-                            ? `${TEMPERS[o.id].desc} (безкрайно, всяка следваща малко по-слаба)`
+                            ? `${TEMPERS[o.id].desc} (до ${TEMPER_MAX} броя — имаш ${o.n - 1}/${TEMPER_MAX})`
                             : o.kind === "gold"
                             ? "Нищо ново не остана — вземи злато."
                             : "Възстановява половината живот."}

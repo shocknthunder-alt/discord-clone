@@ -1251,17 +1251,18 @@ export const GIFT_MAX = 3;
 
 export type TemperId = "might" | "hp" | "haste" | "crit" | "area" | "speed";
 export const TEMPERS: Record<TemperId, { name: string; icon: string; desc: string; per: number }> = {
-  might: { name: "Закалка: Сила", icon: "💪", desc: "+5% щети", per: 0.05 },
-  hp: { name: "Закалка: Живот", icon: "❤️", desc: "+6% максимален живот", per: 0.06 },
-  haste: { name: "Закалка: Бързи ръце", icon: "⚡", desc: "⚡ оръжията стрелят 3% по-често", per: 0.03 },
-  crit: { name: "Закалка: Око", icon: "🎯", desc: "+3% шанс за критичен удар (двойни щети)", per: 0.03 },
-  area: { name: "Закалка: Размах", icon: "🌀", desc: "+5% размер на атаките", per: 0.05 },
-  speed: { name: "Закалка: Крака", icon: "🏃", desc: "+3% бързина на движение", per: 0.03 },
+  might: { name: "Закалка: Сила", icon: "💪", desc: "+4% щети", per: 0.04 },
+  hp: { name: "Закалка: Живот", icon: "❤️", desc: "+5% максимален живот", per: 0.05 },
+  haste: { name: "Закалка: Бързи ръце", icon: "⚡", desc: "⚡ оръжията стрелят 2,5% по-често", per: 0.025 },
+  crit: { name: "Закалка: Око", icon: "🎯", desc: "+2,5% шанс за критичен удар (двойни щети)", per: 0.025 },
+  area: { name: "Закалка: Размах", icon: "🌀", desc: "+4% размер на атаките", per: 0.04 },
+  speed: { name: "Закалка: Крака", icon: "🏃", desc: "+2,5% бързина на движение", per: 0.025 },
 };
 export const TEMPER_IDS = Object.keys(TEMPERS) as TemperId[];
-/** stacks → effective stacks (each one is worth a bit less, never reaching 80 — Сила's ceiling = +400%, owner 2026-12-06;
- *  was 40 = +200%): 10 → 9, 20 → 16, 40 → 27, 100 → 44, 1300 → 75 */
-export const temperEff = (n: number) => n / (1 + n / 80);
+/** (2026-12-06, owner) every temper counts the same, at most TEMPER_MAX of each kind: Сила 100 × 4% = +400%
+ *  (was endless with diminishing returns: 40 → +100%, never past +200%) */
+export const TEMPER_MAX = 100;
+export const temperEff = (n: number) => Math.min(TEMPER_MAX, n);
 
 /** 🔗 two specific weapons together wake a combo: both level 4+ = I, both level 8 (or evolved) = II */
 export type ComboId = "gorburya" | "chesanprase" | "svatba" | "zakuska" | "zhatva" | "haiduti" | "prolet" | "roy" | "gramkrik" | "ognenkazan";

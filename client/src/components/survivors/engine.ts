@@ -27,6 +27,7 @@ import {
   TIER_ROMAN,
   comboTier,
   temperEff,
+  TEMPER_MAX,
   type TemperId,
   type ComboId,
   RELIC_IDS,
@@ -6287,9 +6288,14 @@ export class World {
       for (let i = 0; i < n; i++) {
         const opts = this.candidates(p, true);
         if (!opts.length) {
-          const o = this.temperOffers(p, 1)[0]!;
-          this.apply(p, o);
-          texts.push(offerTitle(o));
+          const o = this.temperOffers(p, 1)[0];
+          if (o) {
+            this.apply(p, o);
+            texts.push(offerTitle(o));
+          } else {
+            this.gold += 10;
+            texts.push("+10 🪙");
+          }
           continue;
         }
         const o = pickOne(opts);
@@ -6593,7 +6599,7 @@ export class World {
 
   /** 🔨 temper cards (endless, a little less each): the ones you're building come more often */
   temperOffers(p: Player, n: number): Offer[] {
-    const pool = TEMPER_IDS.map((id) => ({ id, w: 1 + (p.tempers[id] ?? 0) * 0.12 }));
+    const pool = TEMPER_IDS.filter((id) => (p.tempers[id] ?? 0) < TEMPER_MAX).map((id) => ({ id, w: 1 + (p.tempers[id] ?? 0) * 0.12 }));
     const out: Offer[] = [];
     while (out.length < n && pool.length) {
       let r = Math.random() * pool.reduce((a, x) => a + x.w, 0);
@@ -6813,9 +6819,29 @@ export class World {
     this.offers.clear();
     this.picked.clear();
     for (const p of this.players) {
-      if (p.gone) this.picked.add(p.uid);
-      else this.offers.set(p.uid, this.makeOffers(p));
+      if (p.gone) {
+        this.picked.add(p.uid);
+        continue;
+      }
+      const offers = this.makeOffers(p);
+      // 🔨 (2026-12-06, owner) a full build: the temper is given at once, no cards, no pause
+      if (offers.every((o) => o.kind === "temper" || o.kind === "heal" || o.kind === "swap")) {
+        const t = offers.find((o) => o.kind === "temper");
+        if (t && t.kind === "temper") {
+          this.apply(p, t);
+          this.refreshStats(p);
+          this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 46), `🔨 ${TEMPERS[t.id].icon} ${TEMPERS[t.id].name.replace("Закалка: ", "")} ${p.tempers[t.id]}/${TEMPER_MAX}`, "#ffd34d"]);
+        } else {
+          // every temper is full: bread + a little gold
+          this.heal(p, p.maxHp * 0.3);
+          this.gold += 3;
+        }
+        this.picked.add(p.uid);
+        continue;
+      }
+      this.offers.set(p.uid, offers);
     }
+    this.checkPicks();
   }
 
   /** index = -1 → skip (a little gold instead); the merchant: buy (stays open) or -1 = leave */
@@ -6899,7 +6925,7 @@ export class World {
       p.gifts[o.id] = Math.min(GIFT_MAX, Math.max(p.gifts[o.id] ?? 0, o.lvl));
       this.checkBlessings(p);
     } else if (o.kind === "temper") {
-      p.tempers[o.id] = (p.tempers[o.id] ?? 0) + 1;
+      p.tempers[o.id] = Math.min(TEMPER_MAX, (p.tempers[o.id] ?? 0) + 1);
     } else if (o.kind === "swap") {
       const w = p.weapons.find((x) => x.id === o.from);
       if (w && this.gold >= o.cost && !p.weapons.some((x) => x.id === o.id)) {
@@ -6932,7 +6958,7 @@ export function offerTitle(o: Offer): string {
   if (o.kind === "gift") return `${GIFTS[o.id].icon} ${GIFTS[o.id].name}${o.lvl > 1 ? ` ${o.lvl}` : ""}`;
   if (o.kind === "weapon") return `${WEAPONS[o.id].name}${o.lvl > 1 ? ` ${o.lvl}` : ""}`;
   if (o.kind === "passive") return `${PASSIVES[o.id].icon} ${PASSIVES[o.id].name}${o.lvl > 1 ? ` ${o.lvl}` : ""}`;
-  if (o.kind === "temper") return `${TEMPERS[o.id].icon} ${TEMPERS[o.id].name} ×${o.n}`;
+  if (o.kind === "temper") return `${TEMPERS[o.id].icon} ${TEMPERS[o.id].name} ${o.n}/${TEMPER_MAX}`;
   if (o.kind === "swap") return `🔁 ${WEAPONS[o.from].name} → ${WEAPONS[o.id].name} ${o.lvl}`;
   if (o.kind === "buy") return offerTitle(o.what);
   if (o.kind === "chest") return "📦 Сандък";
