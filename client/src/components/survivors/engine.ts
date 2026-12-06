@@ -2960,8 +2960,12 @@ export class World {
   private dropGem(x: number, y: number, v: number) {
     if (v <= 0) return;
     if (this.bloodMoonT > 0) v *= 2;
-    if (this.gems.length >= MAX_GEMS) {
-      // fold it into the nearest XP gem instead of making a new one
+    // (2026-12-06, a friend past wave 20 saw no XP gems, only gold / items / food) the cap used to count EVERY pickup
+    // on the ground, so uncollected coins and food filled it and all new XP folded into one old gem far away.
+    // Now only XP gems count; a full set folds into the nearest one, close by when there is one.
+    let xpN = 0;
+    for (const q of this.gems) if (q.k <= GK.red) xpN++;
+    if (xpN >= MAX_GEMS || this.gems.length >= MAX_GEMS * 3) {
       let g: Gem | null = null;
       let bd = Infinity;
       for (const q of this.gems) {
@@ -2972,7 +2976,8 @@ export class World {
           g = q;
         }
       }
-      if (g) {
+      // a far one only when the ground is really full (else start a new gem here)
+      if (g && (bd < 260 * 260 || this.gems.length >= MAX_GEMS * 3)) {
         g.v += v;
         g.k = g.v >= 10 ? GK.red : g.v >= 3 ? GK.green : GK.blue;
         return;

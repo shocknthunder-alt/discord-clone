@@ -72,6 +72,7 @@ import {
   SURV_ITEM_KINDS,
   type SurvItemKind,
   type SurvGearSlot,
+  type SurvGearStat,
   type SurvItem,
   SURV_SEASON,
 } from "@discord-clone/shared";
@@ -252,6 +253,26 @@ export function FloatTip({ at, className, children }: { at: { x: number; top: nu
   );
 }
 
+/** 🔎 short names of the stats an item can roll (the bag filter) */
+const STAT_SHORT: Partial<Record<SurvGearStat, string>> = {
+  might: "💪 Щети",
+  heroWeapon: "🗡️ Оръжие на героя",
+  critDmg: "💥 Критични щети",
+  crit: "🎯 Шанс за критичен",
+  cooldown: "⚡ Скорост на оръжията",
+  area: "🌀 Размер на атаките",
+  amount: "➕ Снаряди",
+  skillDmg: "🔮 Сила на умението",
+  skillCd: "⏳ Презареждане на умението",
+  maxHp: "❤️ Живот",
+  armor: "🛡️ Броня",
+  regen: "🌿 Възстановяване",
+  speed: "👟 Бързина",
+  luck: "🍀 Късмет",
+  xp: "📖 Опит",
+  greed: "🪙 Злато",
+};
+
 export function SurvivorsGameView({ channelId }: { channelId: string }) {
   const me = useAuthStore((s) => s.user);
   const myId = me?.id ?? "";
@@ -263,6 +284,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   const [gearAll, setGearAll] = useState(false);
   /** 🎒 how the bag is sorted, whether the "worn by other heroes" part is open */
   const [bagSort, setBagSort] = useState<"rarity" | "level" | "slot">("rarity");
+  /** 🔎 (2026-12-06) show only items with this stat, strongest first */
+  const [bagStat, setBagStat] = useState<SurvGearStat | "">("");
   /** 🌳 the talent node under the mouse (its box is drawn fixed to the window, so nothing cuts it off) */
   const [tTip, setTTip] = useState<{ id: string; x: number; top: number; bottom: number } | null>(null);
   /** every [data-tip] in the game (HUD weapons, passives, relics…): one hover box fixed to the window */
@@ -2437,10 +2460,17 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         const kindOrder = (it: SurvItem) => SURV_ITEM_KINDS.indexOf((survItemBase(it.b)?.slot ?? "armor") as SurvItemKind);
         const order = (x: SurvItem, y: SurvItem) =>
           bagSort === "level" ? y.d - x.d || y.r - x.r : bagSort === "slot" ? kindOrder(x) - kindOrder(y) || y.r - x.r || y.d - x.d : y.r - x.r || y.d - x.d;
+        /** 🔎 the chosen stat's value on an item (upgrades folded in; 0 = doesn't have it) */
+        const statOf = (it: SurvItem) => (bagStat ? survItemStats(it).find(([k]) => k === bagStat)?.[1] ?? 0 : 0);
+        const hasStat = (it: SurvItem) => !bagStat || statOf(it) > 0;
+        const order2 = (x: SurvItem, y: SurvItem) => (bagStat ? statOf(y) - statOf(x) || order(x, y) : order(x, y));
         /** the bag: only what nobody wears */
-        const bag = [...all].filter((it) => !wornIds.has(it.id) && fitsHere(it)).sort(order);
+        const bag = [...all].filter((it) => !wornIds.has(it.id) && fitsHere(it) && hasStat(it)).sort(order2);
         /** worn by this hero's teammates in your account (other heroes) — they can be moved over */
-        const othersWorn = [...all].filter((it) => wornIds.has(it.id) && !Object.values(worn).includes(it.id) && fitsHere(it)).sort(order);
+        const othersWorn = [...all].filter((it) => wornIds.has(it.id) && !Object.values(worn).includes(it.id) && fitsHere(it) && hasStat(it)).sort(order2);
+        /** stats found on free items, with counts, for the filter */
+        const statCounts = new Map<SurvGearStat, number>();
+        for (const it of all) if (!wornIds.has(it.id)) for (const [k] of survItemStats(it)) if (STAT_SHORT[k]) statCounts.set(k, (statCounts.get(k) ?? 0) + 1);
         const freeCount = (sl: SurvGearSlot) => all.filter((it) => !wornIds.has(it.id) && survItemFits(it, gh, sl)).length;
         /** fill the empty slots with the best free piece (rarity, then item level) */
         const equipBest = async () => {
@@ -2609,12 +2639,20 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                 <div className="sv-equip-right">
                   <div className="sv-bag-head">
                     <h3>
-                      🎒 Торба <span className="sv-dim">{all.filter((i) => !wornIds.has(i.id)).length}/{SURV_INV_MAX} в торбата · {all.filter((i) => wornIds.has(i.id)).length} облечени</span>
+                      🎒 Торба <span className="sv-dim" title="Пълна торба не спира нищо: най-слабите свободни предмети (без подсилените и сетовите) се рециклират сами за прах">{all.filter((i) => !wornIds.has(i.id)).length}/{SURV_INV_MAX} в торбата · {all.filter((i) => wornIds.has(i.id)).length} облечени</span>
                     </h3>
                     <select className="sv-sort" value={bagSort} onChange={(e) => setBagSort(e.target.value as "rarity" | "level" | "slot")} title="Подредба">
                       <option value="rarity">↓ по рядкост</option>
                       <option value="level">↓ по ниво</option>
                       <option value="slot">↓ по вид</option>
+                    </select>
+                    <select className={`sv-sort ${bagStat ? "on" : ""}`} value={bagStat} onChange={(e) => setBagStat(e.target.value as SurvGearStat | "")} title="Покажи само предмети с този показател (най-силните първи)">
+                      <option value="">🔎 всички показатели</option>
+                      {(Object.keys(STAT_SHORT) as SurvGearStat[]).filter((k) => statCounts.has(k) || k === bagStat).map((k) => (
+                        <option key={k} value={k}>
+                          {STAT_SHORT[k]} ({statCounts.get(k) ?? 0})
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div className="sv-bag-tools">

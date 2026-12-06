@@ -647,6 +647,10 @@ Owner pronouns unknown: use they/them.
   `survUpCost` = [150,300,600,1200,2500,2500][r] × (u+1)² × (1+0.1d), POST `/survivors/upgrade` {item}, button in the item popover.
   ⚔️ `lateMight(wave)` (engine, `LATE_FROM` 10): hero might × (1 + 0.12·(w−10) + 0.006·(w−10)²), refreshed every wave; bosses take
   +6%/wave past 10 more.
+  Bag filter 🔎 (`bagStat`, `STAT_SHORT` in SurvivorsGameView: only items with that stat, strongest first). Full bag never refuses:
+  shared `survTrimBag(items, gear, max)` recycles the weakest FREE items for dust (upgraded / set last) on run save AND on craft.
+  XP gems: `MAX_GEMS` 260 counts only XP gems now (coins/food on the ground filled it late game → all XP folded into one far gem);
+  folds into the nearest within 260 px, anywhere only past 780 pickups in all.
 - Шмиркленд bosses: from wave 4 (`BOSS_FROM`) in endless AND missions (boss rush = every wave).
 - 🟢 Шмиркленд SET ITEMS (2026-12-06, owner): rarity 5 "Сет" (#3fdc5a, `SURV_RARITY_SET`), weight = mythic/2; mythic ✧ powers are
   dead too now (`isDeadPower` = all unique powers; mythics keep only stats). A set piece is bound to the run's hero (`SurvItem.h`,

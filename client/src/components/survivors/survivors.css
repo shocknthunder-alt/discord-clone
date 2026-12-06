@@ -3331,3 +3331,5 @@
 /* ⬆️ upgraded item (2026-12-06) */
 .poe-up { color: #ffd76a; text-shadow: 0 0 6px rgba(255, 200, 80, 0.6); }
 .poe-cell .poe-cell-up { position: absolute; right: 2px; top: 1px; font-size: 10px; font-weight: 700; color: #ffd76a; text-shadow: 0 0 3px #000; pointer-events: none; }
+/* 🔎 bag stat filter (2026-12-06) */
+.sv-sort.on { border-color: #ffd76a; color: #ffd76a; }

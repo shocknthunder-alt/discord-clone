@@ -251,6 +251,27 @@ export const SURV_ITEMS_HARD = SURV_INV_MAX + 10 * 12;
 /** ids worn by any hero */
 export const survWornIds = (gear: Partial<Record<string, Partial<Record<string, string>>>> | undefined) =>
   new Set(Object.values(gear ?? {}).flatMap((g) => Object.values(g ?? {}) as string[]));
+/** ♻️ a full bag makes room by itself: the weakest FREE item goes first (common before magic …, lower difficulty first,
+ *  upgraded ⬆️ and set 🟢 pieces last). Returns the kept items and the dust for what went. (2026-12-06, owner) */
+export function survTrimBag(items: SurvItem[], gear: Partial<Record<string, Partial<Record<string, string>>>> | undefined, max = SURV_INV_MAX) {
+  const worn = survWornIds(gear);
+  const kept = [...items];
+  let dust = 0;
+  let free = kept.filter((i) => !worn.has(i.id)).length;
+  const weak = (it: SurvItem) => ((it.u ?? 0) > 0 ? 1e6 : 0) + it.r * 1000 + it.d * 10 + survItemStats(it).length;
+  while (free > max) {
+    let k = -1;
+    kept.forEach((it, i) => {
+      if (worn.has(it.id)) return;
+      if (k < 0 || weak(it) < weak(kept[k]!)) k = i;
+    });
+    if (k < 0) break;
+    dust += survSalvageDust(kept[k]!);
+    kept.splice(k, 1);
+    free--;
+  }
+  return { items: kept, dust };
+}
 /** how many items sit in the bag (not worn) */
 export const survFreeCount = (items: SurvItem[] | undefined, gear: Partial<Record<string, Partial<Record<string, string>>>> | undefined) => {
   const w = survWornIds(gear);

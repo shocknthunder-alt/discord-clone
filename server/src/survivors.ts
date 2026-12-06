@@ -47,10 +47,9 @@ import {
   SURV_DIFF_MAX,
   SURV_GEAR_SLOTS,
   SURV_INV_MAX,
-  survFreeCount,
+  survTrimBag,
   survUpCost,
   SURV_UP_MAX,
-  survWornIds,
   cleanSurvItems,
   survDiffGold,
   survDiffOpen,
@@ -434,20 +433,10 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
     const it = survRollDrop(Math.random, hero, r, diff, newItemId());
     if (it) newItems.push(it);
   }
-  const items = [...(before.items ?? []), ...newItems];
-  let salvaged = 0;
-  // a full bag (free items only, 2026-12-06): the weakest unworn item is broken down for dust
-  const worn = survWornIds(before.gear);
-  while (items.filter((i) => !worn.has(i.id)).length > SURV_INV_MAX) {
-    let k = -1;
-    items.forEach((it, i) => {
-      if (worn.has(it.id)) return;
-      if (k < 0 || it.r < items[k]!.r || (it.r === items[k]!.r && it.d < items[k]!.d)) k = i;
-    });
-    if (k < 0) break;
-    salvaged += survSalvageDust(items[k]!);
-    items.splice(k, 1);
-  }
+  // a full bag (free items only, 2026-12-06): the weakest unworn items are broken down for dust
+  const trimmed = survTrimBag([...(before.items ?? []), ...newItems], before.gear);
+  const items = trimmed.items;
+  const salvaged = trimmed.dust;
   const missionsWon = Object.values(missions).filter((n) => (n ?? 0) > 0).length;
   const stats: SurvStats = {
     bestSeconds: Math.max(before.stats.bestSeconds, seconds),
@@ -588,16 +577,18 @@ survivorsRouter.post("/text-channels/:channelId/survivors/craft", async (req, re
   const diff = Math.max(0, ...Object.values(p.diffs ?? {}).map((d) => d ?? 0));
   const goldCost = survCraftGold(tier, diff);
   if (withGold ? p.gold < goldCost : (p.dust ?? 0) < info.cost) return res.status(400).json({ error: withGold ? "Not enough gold" : "Not enough dust" });
-  if (survFreeCount(p.items, p.gear) >= SURV_INV_MAX) return res.status(400).json({ error: "Bag full" });
   const item = survRollCraft(Math.random, hero, kind, tier, diff, newItemId());
   if (!item) return res.status(400).json({ error: "Bad craft" });
+  // a full bag no longer refuses (2026-12-06): the weakest free item makes room (never the new one)
+  const room = survTrimBag(p.items ?? [], p.gear, SURV_INV_MAX - 1);
+  const items = [...room.items, item];
   if (withGold) {
     const done = await prisma.survivorProfile.updateMany({
       where: { userId, gold: { gte: goldCost } },
-      data: { gold: { decrement: goldCost }, extra: extraOf(p, { items: [...(p.items ?? []), item] }) },
+      data: { gold: { decrement: goldCost }, extra: extraOf(p, { items, dust: (p.dust ?? 0) + room.dust }) },
     });
     if (!done.count) return res.status(400).json({ error: "Not enough gold" });
-  } else await prisma.survivorProfile.update({ where: { userId }, data: { extra: extraOf(p, { items: [...(p.items ?? []), item], dust: (p.dust ?? 0) - info.cost }) } });
+  } else await prisma.survivorProfile.update({ where: { userId }, data: { extra: extraOf(p, { items, dust: (p.dust ?? 0) - info.cost + room.dust }) } });
   res.json({ item, ...(await lists(ch.serverId, userId)) });
 });
 
