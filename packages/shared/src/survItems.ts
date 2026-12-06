@@ -400,14 +400,16 @@ export const isSurvPet = (v: unknown): v is SurvPetId => typeof v === "string" &
 // (2026-12-01) twice as much dust
 export const survSalvageDust = (item: SurvItem) => Math.round([2, 6, 16, 40, 120, 150][item.r]! * (1 + 0.1 * item.d));
 /** crafting: pick a kind of thing, pay dust, get one of a random rarity (better tiers cost more) */
-export const SURV_CRAFT: { cost: number; weights: [number, number, number, number, number] }[] = [
+export const SURV_CRAFT: { cost: number; weights: number[] }[] = [
   // (2026-11-30) three times cheaper, (2026-12-01) twice as dear again
   { cost: 16, weights: [56, 33, 10, 1, 0] },
   { cost: 48, weights: [0, 58, 37, 5, 0] },
   { cost: 120, weights: [0, 0, 70, 25, 5] },
+  // 🟢 (2026-12-06, owner) the set forge: always a set piece of the chosen hero
+  { cost: 400, weights: [0, 0, 0, 0, 0, 1] },
 ];
 /** 🏪 (2026-12-02) the same forging paid with gold (a sink for long-time players): dearer for higher item levels */
-export const survCraftGold = (tier: number, diff: number) => Math.round([600, 1800, 5000][tier]! * (1 + 0.2 * Math.max(0, diff)));
+export const survCraftGold = (tier: number, diff: number) => Math.round([600, 1800, 5000, 15000][tier]! * (1 + 0.2 * Math.max(0, diff)));
 export const SURV_ITEM_KINDS: SurvItemKind[] = ["weapon", "helmet", "shoulders", "armor", "gloves", "pants", "boots", "amulet", "ring"];
 export function survRollCraft(rand: () => number, hero: SurvHeroId, kind: SurvItemKind, tier: number, diff: number, id: string): SurvItem | null {
   const t = SURV_CRAFT[tier];
@@ -417,11 +419,11 @@ export function survRollCraft(rand: () => number, hero: SurvHeroId, kind: SurvIt
   if (!base) return null;
   let x = rand() * t.weights.reduce((a, b) => a + b, 0);
   let r = 0;
-  for (; r < SURV_RARITY_MAX; r++) {
+  for (; r < t.weights.length - 1; r++) {
     x -= t.weights[r]!;
     if (x <= 0) break;
   }
-  return survRollItem(rand, base.id, r, diff, id);
+  return survRollItem(rand, base.id, r, diff, id, hero);
 }
 
 /* ───────────── 🌳 talents per hero (2026-12-02): hero XP from games → points in a branching tree ───────────── */

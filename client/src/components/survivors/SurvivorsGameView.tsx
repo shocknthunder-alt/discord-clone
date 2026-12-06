@@ -77,7 +77,7 @@ import { getSocket } from "../../socket/socket";
 import { useAuthStore } from "../../store/authStore";
 import { survMusic } from "../blocks/music";
 import { DIFF_MECHANICS, HORDE_FROM, PET_TEXT, hordeOver } from "./content";
-import { MYTHIC_FLAVOUR, SET_PIECE, SURV_SETS, TEMPER_MAX } from "./content";
+import { MYTHIC_FLAVOUR, SET_PIECE, SURV_SETS, temperCapText, temperCount } from "./content";
 import { DIFF_NAMES, GEAR_STAT_TEXT, ITEM_FLAVOUR, ITEM_TEXT, KIND_TEXT, RARITY, SLOT_TEXT, diffText } from "./content";
 import { COMBO_SHORT, BOSS_ULT, BOSS_TOTEMS, ULT_DESC, weaponStats, WEAPON_RANGE, RANGE_TEXT, type WeaponId as WId } from "./content";
 
@@ -1524,7 +1524,10 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       .catch(() => setError("Не стига златото."));
   };
   /** ♻️ break items into ✨ dust */
-  const salvage = (items: SurvItem[]) => {
+  const salvage = (all: SurvItem[]) => {
+    // never a worn item (marked earlier and put on since, or a stale popover)
+    const worn = new Set(Object.values(profile?.gear ?? {}).flatMap((g) => Object.values(g ?? {})));
+    const items = all.filter((it) => !worn.has(it.id));
     if (!items.length) return;
     const dust = items.reduce((a, it) => a + survSalvageDust(it), 0);
     const rare = items.filter((it) => it.r >= 2).length;
@@ -2487,7 +2490,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
           );
         };
         const pop = popItem ? all.find((x) => x.id === popItem.id) : undefined;
-        const recItems = all.filter((it) => recSel.includes(it.id));
+        const recItems = all.filter((it) => recSel.includes(it.id) && !wornIds.has(it.id));
         const markRarity = (r: number) => {
           const ids = all.filter((it) => it.r === r && !wornIds.has(it.id)).map((it) => it.id);
           const allOn = ids.length > 0 && ids.every((id) => recSel.includes(id));
@@ -2758,7 +2761,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                       const can = have >= price;
                       return (
                         <div key={i} className={`sv-tier ${can ? "" : "poor"}`}>
-                          <b>{["🔨 Обикновено", "⚒️ Майсторско", "👑 Царско"][i]} коване</b>
+                          <b>{["🔨 Обикновено", "⚒️ Майсторско", "👑 Царско", "🟢 Сетово"][i]} коване</b>
+                          {i === 3 && <small className="sv-dim">винаги сетова част за {HEROES[gh].name}</small>}
                           <div className="sv-chance-bar">
                             {t.weights.map((w, r) => (w ? <i key={r} style={{ width: `${(w / sum) * 100}%`, background: RARITY[r]!.color }} title={`${RARITY[r]!.name} ${Math.round((w / sum) * 100)}%`} /> : null))}
                           </div>
@@ -3107,7 +3111,7 @@ ${PASSIVES[id].desc}
                     );
                   })}
                   {(Object.entries(me_.tempers ?? {}) as [TemperId, number][]).map(([id, n]) => (
-                    <div key={id} className="sv-slot small temper" data-tip={`${TEMPERS[id].name} ${n}/${TEMPER_MAX}\n${TEMPERS[id].desc} всяка — до ${TEMPER_MAX} броя`}>
+                    <div key={id} className="sv-slot small temper" data-tip={`${TEMPERS[id].name} ${temperCount(id, n)}\n${TEMPERS[id].desc} всяка (${temperCapText(id, n)})`}>
                       <i>{TEMPERS[id].icon}</i>
                       <span>{n}</span>
                     </div>
@@ -3374,7 +3378,7 @@ ${PASSIVES[id].desc}
                   <>
                     <b>{o.kind === "weapon" ? WEAPONS[o.id].name : o.kind === "passive" ? PASSIVES[o.id].name : o.kind === "temper" ? TEMPERS[o.id].name : offerTitle(o)}</b>
                     <span className={`sv-card-lvl ${(o.kind === "weapon" || o.kind === "passive") && o.lvl === 1 ? "new" : ""}`}>
-                      {o.kind === "weapon" || o.kind === "passive" ? (o.lvl === 1 ? "Ново!" : `Ниво ${o.lvl}`) : o.kind === "temper" ? `${o.n}/${TEMPER_MAX}` : ""}
+                      {o.kind === "weapon" || o.kind === "passive" ? (o.lvl === 1 ? "Ново!" : `Ниво ${o.lvl}`) : o.kind === "temper" ? temperCount(o.id, o.n) : ""}
                     </span>
                     <small>
                       {o.kind === "weapon"
@@ -3384,7 +3388,7 @@ ${PASSIVES[id].desc}
                         : o.kind === "passive"
                           ? `${PASSIVES[o.id].desc} (за всяко ниво, до ${PASSIVES[o.id].max})`
                           : o.kind === "temper"
-                            ? `${TEMPERS[o.id].desc} (до ${TEMPER_MAX} броя — имаш ${o.n - 1}/${TEMPER_MAX})`
+                            ? `${TEMPERS[o.id].desc} (${temperCapText(o.id, o.n - 1)})`
                             : o.kind === "gold"
                             ? "Нищо ново не остана — вземи злато."
                             : "Възстановява половината живот."}

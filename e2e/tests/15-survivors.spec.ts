@@ -527,7 +527,7 @@ test.describe("🧟 Шмиркленд", () => {
     await b.page.screenshot({ path: "explore/surv-recycle.png" });
     // ⚒️ the forge
     await b.page.locator(".sv-gear-tabs button", { hasText: "Ковачница" }).click();
-    await expect(b.page.locator(".sv-forge .sv-tier")).toHaveCount(3);
+    await expect(b.page.locator(".sv-forge .sv-tier")).toHaveCount(4);
     await b.page.screenshot({ path: "explore/surv-craft.png" });
     // pay with dust or gold: a choice of its own, the prices follow it
     await b.page.locator(".sv-forge-pay button", { hasText: "Злато" }).click();

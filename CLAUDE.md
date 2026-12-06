@@ -271,7 +271,7 @@ Owner pronouns unknown: use they/them.
   the game ends): pickup `GK.relic` 9 (v = `RELIC_IDS` index, light pillar + 💎 arrow in render.ts), whoever touches it, EVERY
   player gets their own (`takeRelic`, FX.chest popup); `Player.relics`, effects in statsOf / hurt / hurtPlayer / dashEnd /
   `stepRelics`; damage index -4 = relics; net player index 27. Card "Пропусни" = `pick(-1)` (+3 gold).
-  🔨 TEMPERS (`TEMPERS`, net index 28; 2026-12-06 owner: linear, at most `TEMPER_MAX` 100 of each, Сила 4% → +400%): a full build
+  🔨 TEMPERS (`TEMPERS`, net index 28; 2026-12-06 owner: linear, at most `TEMPER_MAX` 100 of each — but Сила (4% each) has NO cap since 2026-12-06: `temperCap`/`temperEff(n, id)`/`temperCount`): a full build
   (all offers temper / heal / swap) gets a random temper AUTOMATICALLY in `openOffers` (no cards, no pause; all full = heal + 3 gold);
   a chest with nothing to give = 1 temper. 🔗 COMBOS = pairs of specific WEAPONS (`COMBOS`, `comboTier(weapons)`:
   both lvl 4+ = I, both 8/evolved = II; computed from weapons so guests need nothing extra): on-hit in `comboHit` (by
@@ -651,7 +651,10 @@ Owner pronouns unknown: use they/them.
   `Player.ss` = host state, `RPlayer.sv` (net player index 34) = what the renderer draws: ring under the feet (4), emblem + sparkles
   (6), signatures (10, `setGround`/`setOver` in render.ts), Стоян's rage bar, Митьо's 🥤×N, Киро's echo. Sprites: set pieces take the
   set's main/accent colours (`SET_HERO`, `colOf`/`trimOf`), 6+ pieces add `SET_BACK`/`SET_FRONT` costume bits. Gear tab: tooltip +
-  under the doll `setBox` (lit tiers). Boom kind 8 = party colours.
+  under the doll `setBox` (lit tiers). Boom kind 8 = party colours. 🟢 Сетово коване = `SURV_CRAFT[3]` (400 dust / 15 000 gold ×diff, always
+  a set piece for the chosen hero). Pets Шаро / Вихър also fetch mythic (14), set (16) items and shakes (17). Same day: bosses never heal
+  (drain spell only hurts, "tireless" regen skips bosses), Блатник hp 140 → 60, the gold shop's `magnet` key = 🎯 Ловец на босове
+  (+8% vs bosses/elites per level; pick-up range came from it before).
 - 📋 Perf report (2026-12-05, friend PS: Ryzen 5 5600G + RX 6600, game + voice choppy): ⚙️ → "Копирай отчет"
   (`survivors/perfReport.ts` `PerfMeter`: frame / step / draw / 3D ms of the last 10 s, long tasks, WebGL renderer,
   `micHealth()`, game audio, stream encoder, verdict). Audio health = `audioClock()` in micProcessing.ts (Chrome

@@ -27,7 +27,8 @@ import {
   TIER_ROMAN,
   comboTier,
   temperEff,
-  TEMPER_MAX,
+  temperCap,
+  temperCount,
   type TemperId,
   type ComboId,
   RELIC_IDS,
@@ -1120,12 +1121,13 @@ export class World {
       cooldown: (h.cooldown ?? 0) + (m.haste ?? 0) * 0.03 + (m.gHaste ?? 0) * 0.01 + pv("kafe") * 0.08,
       amount: pv("brojenitsa"),
       speed: 1 + (h.speed ?? 0) + (m.speed ?? 0) * 0.05 + pv("galoshi") * 0.1,
-      magnet: 1 + (h.magnet ?? 0) + (m.magnet ?? 0) * 0.2 + pv("rozovo") * 0.3,
+      magnet: 1 + (h.magnet ?? 0) + pv("rozovo") * 0.3,
       luck: (h.luck ?? 0) + (m.luck ?? 0) * 0.1 + (m.gLuck ?? 0) * 0.03 + pv("detelina") * 0.1,
       duration: 1 + pv("chasovnik") * 0.1,
       projSpeed: 1 + pv("chasovnik") * 0.1,
       xp: 1 + (m.wisdom ?? 0) * 0.05 + (m.gWisdom ?? 0) * 0.02 + pv("sirene") * 0.1,
-      slayer: pv("lukanka") * 0.15,
+      // 🎯 the gold shop's "magnet" key is Ловец на босове now (2026-12-06)
+      slayer: pv("lukanka") * 0.15 + (m.magnet ?? 0) * 0.08,
       greed: pv("med") * 0.25,
       crit: 0,
     };
@@ -1172,7 +1174,7 @@ export class World {
     // +projectiles: from the weapon only (survGearStats), by the difficulty it dropped at
     s.amount += Math.min(4, gr("amount"));
     // 🔨 tempers
-    const te = (id: TemperId) => temperEff(p.tempers?.[id] ?? 0) * TEMPERS[id].per;
+    const te = (id: TemperId) => temperEff(p.tempers?.[id] ?? 0, id) * TEMPERS[id].per;
     s.might += te("might");
     s.maxHp *= 1 + te("hp");
     s.cooldown += te("haste");
@@ -3631,7 +3633,7 @@ export class World {
       // elite affixes
       if (e.affix >= 0) {
         const af = AFFIXES[e.affix] as AffixId;
-        if (af === "tireless") e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.03 * dt);
+        if (af === "tireless" && !e.boss) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.03 * dt);
         if (af === "leader") {
           e.ai2 -= dt;
           if (e.ai2 <= 0) {
@@ -4689,14 +4691,13 @@ export class World {
         return false;
       }
       case "drain": {
-        // a red beam: hurts you and heals it
+        // a red beam: hurts you (2026-12-06, owner: it no longer heals the boss)
         let best: Player | null = null;
         for (const p of this.alive) if (dist2(p.x, p.y, e.x, e.y) < 460 * 460 && (!best || dist2(p.x, p.y, e.x, e.y) < dist2(best.x, best.y, e.x, e.y))) best = p;
         if (!best) return false;
         this.fx.push([FX.bolt, Math.round(e.x), Math.round(e.y), Math.round(best.x), Math.round(best.y)]);
         this.fx.push([FX.boom, Math.round(best.x), Math.round(best.y), 50, 7]);
         this.hurtPlayer(best, e.dmg * 0.9, `${this.nameOf(e)} — изсмукване`);
-        e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.03);
         return false;
       }
       case "trail":
@@ -6599,7 +6600,7 @@ export class World {
 
   /** 🔨 temper cards (endless, a little less each): the ones you're building come more often */
   temperOffers(p: Player, n: number): Offer[] {
-    const pool = TEMPER_IDS.filter((id) => (p.tempers[id] ?? 0) < TEMPER_MAX).map((id) => ({ id, w: 1 + (p.tempers[id] ?? 0) * 0.12 }));
+    const pool = TEMPER_IDS.filter((id) => (p.tempers[id] ?? 0) < temperCap(id)).map((id) => ({ id, w: 1 + (p.tempers[id] ?? 0) * 0.12 }));
     const out: Offer[] = [];
     while (out.length < n && pool.length) {
       let r = Math.random() * pool.reduce((a, x) => a + x.w, 0);
@@ -6830,7 +6831,7 @@ export class World {
         if (t && t.kind === "temper") {
           this.apply(p, t);
           this.refreshStats(p);
-          this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 46), `🔨 ${TEMPERS[t.id].icon} ${TEMPERS[t.id].name.replace("Закалка: ", "")} ${p.tempers[t.id]}/${TEMPER_MAX}`, "#ffd34d"]);
+          this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 46), `🔨 ${TEMPERS[t.id].icon} ${TEMPERS[t.id].name.replace("Закалка: ", "")} ${temperCount(t.id, p.tempers[t.id] ?? 0)}`, "#ffd34d"]);
         } else {
           // every temper is full: bread + a little gold
           this.heal(p, p.maxHp * 0.3);
@@ -6925,7 +6926,7 @@ export class World {
       p.gifts[o.id] = Math.min(GIFT_MAX, Math.max(p.gifts[o.id] ?? 0, o.lvl));
       this.checkBlessings(p);
     } else if (o.kind === "temper") {
-      p.tempers[o.id] = Math.min(TEMPER_MAX, (p.tempers[o.id] ?? 0) + 1);
+      p.tempers[o.id] = Math.min(temperCap(o.id), (p.tempers[o.id] ?? 0) + 1);
     } else if (o.kind === "swap") {
       const w = p.weapons.find((x) => x.id === o.from);
       if (w && this.gold >= o.cost && !p.weapons.some((x) => x.id === o.id)) {
@@ -6958,7 +6959,7 @@ export function offerTitle(o: Offer): string {
   if (o.kind === "gift") return `${GIFTS[o.id].icon} ${GIFTS[o.id].name}${o.lvl > 1 ? ` ${o.lvl}` : ""}`;
   if (o.kind === "weapon") return `${WEAPONS[o.id].name}${o.lvl > 1 ? ` ${o.lvl}` : ""}`;
   if (o.kind === "passive") return `${PASSIVES[o.id].icon} ${PASSIVES[o.id].name}${o.lvl > 1 ? ` ${o.lvl}` : ""}`;
-  if (o.kind === "temper") return `${TEMPERS[o.id].icon} ${TEMPERS[o.id].name} ${o.n}/${TEMPER_MAX}`;
+  if (o.kind === "temper") return `${TEMPERS[o.id].icon} ${TEMPERS[o.id].name} ${temperCount(o.id, o.n)}`;
   if (o.kind === "swap") return `🔁 ${WEAPONS[o.from].name} → ${WEAPONS[o.id].name} ${o.lvl}`;
   if (o.kind === "buy") return offerTitle(o.what);
   if (o.kind === "chest") return "📦 Сандък";

@@ -528,7 +528,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   yuda: { id: "yuda", name: "Юда", hp: 26, speed: 78, dmg: 9, r: 12, xp: 3, from: 7, ranged: true, ghost: true },
   werewolf: { id: "werewolf", name: "Върколак", hp: 46, speed: 112, dmg: 13, r: 14, xp: 4, from: 8 },
   witch: { id: "witch", name: "Вещица", hp: 32, speed: 58, dmg: 9, r: 12, xp: 4, from: 9, ranged: true },
-  blatnik: { id: "blatnik", name: "Блатник", hp: 140, speed: 42, dmg: 18, r: 22, xp: 8, from: 11 },
+  blatnik: { id: "blatnik", name: "Блатник", hp: 60, speed: 42, dmg: 18, r: 22, xp: 8, from: 11 },
   kuker: { id: "kuker", name: "Кукер", hp: 50, speed: 56, dmg: 11, r: 15, xp: 3, from: 999 },
   pot: { id: "pot", name: "Стомна", hp: 1, speed: 0, dmg: 0, r: 12, xp: 0, from: 999 },
   skeleton: { id: "skeleton", name: "Скелет", hp: 22, speed: 62, dmg: 9, r: 12, xp: 2, from: 3 },
@@ -1262,7 +1262,13 @@ export const TEMPER_IDS = Object.keys(TEMPERS) as TemperId[];
 /** (2026-12-06, owner) every temper counts the same, at most TEMPER_MAX of each kind: Сила 100 × 4% = +400%
  *  (was endless with diminishing returns: 40 → +100%, never past +200%) */
 export const TEMPER_MAX = 100;
-export const temperEff = (n: number) => Math.min(TEMPER_MAX, n);
+/** (2026-12-06, owner, later) Сила (damage) has no cap at all; the others stop at TEMPER_MAX */
+export const temperCap = (id: TemperId) => (id === "might" ? Infinity : TEMPER_MAX);
+export const temperEff = (n: number, id: TemperId) => Math.min(temperCap(id), n);
+/** "37/100", or just "137" for Сила */
+export const temperCount = (id: TemperId, n: number) => (id === "might" ? String(n) : `${n}/${TEMPER_MAX}`);
+/** what the temper's card says about the cap */
+export const temperCapText = (id: TemperId, have: number) => (id === "might" ? `без лимит — имаш ${have}` : `до ${TEMPER_MAX} броя — имаш ${have}/${TEMPER_MAX}`);
 
 /** 🔗 two specific weapons together wake a combo: both level 4+ = I, both level 8 (or evolved) = II */
 export type ComboId = "gorburya" | "chesanprase" | "svatba" | "zakuska" | "zhatva" | "haiduti" | "prolet" | "roy" | "gramkrik" | "ognenkazan";
@@ -1362,8 +1368,8 @@ export const TALENT_KEY_NAME: Record<SurvHeroId, Record<"w" | "s" | "d", { name:
 export const PET_PICKS: Record<string, number[]> = {
   svraka: [0, 1, 2],
   kotarak: [3, 8],
-  sharo: [4, 6, 9, 10, 11, 12, 13],
-  zmeyche: [0, 1, 2, 3, 4, 6, 8, 9, 10, 11, 12, 13],
+  sharo: [4, 6, 9, 10, 11, 12, 13, 14, 16, 17],
+  zmeyche: [0, 1, 2, 3, 4, 6, 8, 9, 10, 11, 12, 13, 14, 16, 17],
 };
 
 /** 🔥 after level 25 the hordes grow stronger every level — and drop more items */
@@ -1544,7 +1550,8 @@ export const META_TEXT: Record<SurvMetaKey, { name: string; icon: string; per: s
   armor: { name: "Броня", icon: "🛡️", per: "+1 броня на ниво (всеки удар по теб е с 1 по-слаб)" },
   regen: { name: "Възстановяване", icon: "💚", per: "+0.2 живот в секунда на ниво" },
   speed: { name: "Бързина", icon: "👟", per: "+5% бързина на движение на ниво" },
-  magnet: { name: "Магнит", icon: "🧲", per: "+20% обхват за вдигане на кристали и злато на ниво" },
+  // (2026-12-06, owner) was 🧲 Магнит (+20% pick-up range) — the pets do that now; the key stays so bought levels carry over
+  magnet: { name: "Ловец на босове", icon: "🎯", per: "+8% щети срещу босове и елитни на ниво" },
   wisdom: { name: "Мъдрост", icon: "📖", per: "+5% опит на ниво" },
   luck: { name: "Късмет", icon: "🍀", per: "+10% късмет на ниво (критични удари, по-добри сандъци и предмети)" },
   haste: { name: "Сръчност", icon: "⚡", per: "⚡ оръжията стрелят 3% по-често на ниво (не е умението на героя)" },
