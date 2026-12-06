@@ -1707,6 +1707,12 @@ export class World {
       }
       if (this.waveT > 3) this.endWave();
     } else if (this.waveT >= WAVE_SECONDS) this.endWave();
+    // ⚡ (2026-12-06, owner) the whole wave is out and dead → the next one starts now, no waiting for the clock
+    else if (this.waveLeft <= 0 && this.waveElites <= 0 && this.waveT > 5 && !this.enemies.some((e) => !e.dead && !e.stay && e.type !== "pot" && e.type !== "altar" && e.type !== "runchest")) {
+      const ps = this.alive.length ? this.alive : this.players;
+      this.fx.push([FX.text, Math.round(ps[0]?.x ?? 0), Math.round((ps[0]?.y ?? 0) - 110), "⚡ Вълната е изчистена!", "#9be36b"]);
+      this.endWave();
+    }
   }
 
   private endWave() {

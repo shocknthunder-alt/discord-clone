@@ -651,6 +651,8 @@ Owner pronouns unknown: use they/them.
   shared `survTrimBag(items, gear, max)` recycles the weakest FREE items for dust (upgraded / set last) on run save AND on craft.
   XP gems: `MAX_GEMS` 260 counts only XP gems now (coins/food on the ground filled it late game → all XP folded into one far gem);
   folds into the nearest within 260 px, anywhere only past 780 pickups in all.
+  ⚡ A non-boss wave ends early once everything is spawned (waveLeft 0, waveElites 0, waveT > 5) and no hostile enemy lives
+  (pots / altars / `stay` / runchest don't count) — banner "Вълната е изчистена!".
 - Шмиркленд bosses: from wave 4 (`BOSS_FROM`) in endless AND missions (boss rush = every wave).
 - 🟢 Шмиркленд SET ITEMS (2026-12-06, owner): rarity 5 "Сет" (#3fdc5a, `SURV_RARITY_SET`), weight = mythic/2; mythic ✧ powers are
   dead too now (`isDeadPower` = all unique powers; mythics keep only stats). A set piece is bound to the run's hero (`SurvItem.h`,
