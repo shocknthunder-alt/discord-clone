@@ -398,7 +398,7 @@ const SKIN_TINT: Partial<Record<SurvSkinId, string>> = {
 /* ───────────── 🎭 skins = whole costumes (2026-11-27) ───────────── */
 
 /** how high each hero's hat / hair goes above the head's centre (for crowns, hoods, wreaths) */
-const HAT_TOP: Record<SurvHeroId, number> = { peyo: -20, tseko: -12, nikola: -12, gitsa: -12.6, strahil: -10.5, vela: -11, gosho: -17, mitko: -11, stana: -13 };
+const HAT_TOP: Record<SurvHeroId, number> = { peyo: -20, tseko: -12, nikola: -12, gitsa: -12.6, strahil: -10.5, vela: -11, gosho: -17, mitko: -11, stana: -13, uti: -27 };
 
 function feetY(r: Rig) {
   return Math.max(r.bFoot.y, r.fFoot.y) + 1;
@@ -941,6 +941,66 @@ function drawHero(c: Ctx, hero: SurvHeroId, frame: number, skin: SurvSkinId = "c
       const jy = r.fHand.y + 1;
       rr(c, jx - 5, jy - 1, 10, 2.2, 0.8, "#b9bec4", OUT, 0.7);
       for (const x of [-7.5, 5]) rr(c, jx + x, jy - 4.5, 2.6, 9, 0.8, "#2d3036", OUT, 0.8);
+      break;
+    }
+    case "uti": {
+      // Ути the chef: a round belly in a white double-breasted chef's jacket, dark trousers, black clogs, a red
+      // neckerchief, a kitchen towel at the hip, a big grey beard, a tall puffy toque and a ladle in the hand
+      const r = body(c, { skin: L.skin, shirt: L.body, pants: "#2c2c31", boots: "#17171a", sw: 12, hip: 10, limb: 1.28 }, frame);
+      const s = r.sh;
+      const h = r.hip;
+      // the belly, pushing the jacket forward
+      const bx = h.x + 5;
+      const by = (s.y + h.y) / 2 + 2.5;
+      const belly: number[] = [];
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        belly.push(bx + Math.cos(a) * 12.5, by + Math.sin(a) * 10.6);
+      }
+      shaded(c, belly, L.body, bx + 4, by - 3, 13, 11);
+      c.beginPath();
+      c.ellipse(bx, by, 12.5, 10.6, 0, 0.15 * Math.PI, 0.85 * Math.PI);
+      c.strokeStyle = "rgba(120,110,100,0.35)";
+      c.lineWidth = 0.9;
+      c.stroke();
+      // double row of buttons following the belly
+      for (let i = 0; i < 5; i++) {
+        const y = s.y + 3 + i * 3.6;
+        const bulge = Math.sin((i / 4) * Math.PI) * 5;
+        ell(c, s.x + 1 + bulge, y, 0.95, 0.95, L.trim);
+        ell(c, s.x + 5.5 + bulge, y, 0.95, 0.95, L.trim);
+      }
+      // the towel tucked at the hip: white with blue stripes
+      rr(c, h.x - 9.5, h.y - 3, 4.6, 10, 0.8, "#f1ece0", OUT, 0.7);
+      line(c, [h.x - 9.5, h.y + 2, h.x - 4.9, h.y + 2], "#3a6fd0", 0.9);
+      line(c, [h.x - 9.5, h.y + 4.5, h.x - 4.9, h.y + 4.5], "#3a6fd0", 0.9);
+      // a high collar + the red neckerchief
+      rr(c, s.x - 5, s.y - 2.5, 11, 2.6, 0.8, tone(L.body, 0.92), OUT, 0.6);
+      poly(c, [s.x - 2.5, s.y - 0.5, s.x + 4.5, s.y - 0.5, s.x + 1, s.y + 5.5], "#c8202a", OUT, 0.7);
+      head(c, r, L.skin, { brow: "#6e6862" });
+      // a big full grey beard + moustache
+      hair(c, [-6.4, -1, -6, 5.5, -2, 10.8, 3.5, 11.6, 8.4, 8, 9.6, 2.4, 8.6, 0.6, 6, 3.6, 2, 4.8, -2.2, 3.4, -4.6, -1.5], "#7d7771", r);
+      line(c, at(r, [-1.5, 6, 0, 9.5]), "rgba(255,255,255,0.28)", 0.8);
+      line(c, at(r, [3, 7, 4.2, 10.4]), "rgba(255,255,255,0.28)", 0.8);
+      line(c, at(r, [6.5, 5.5, 7.4, 8.4]), "rgba(255,255,255,0.22)", 0.8);
+      hair(c, [1.2, 2.8, 4.8, 1.4, 9.2, 2.4, 9.8, 4.4, 5.6, 3.6, 1.8, 4.6], "#5f5953", r);
+      // the toque: a pleated band + a big puffy top
+      shaded(c, at(r, [-7.6, -6, 8.2, -6, 8.4, -11.2, -7.8, -11.2]), "#f3f1eb", r.head.x, r.head.y - 8.5, 8, 3);
+      for (let x = -5.5; x <= 7; x += 2.5) line(c, at(r, [x, -6.4, x, -11]), "rgba(140,130,120,0.4)", 0.6);
+      for (const [x, y, rx, ry] of [
+        [-5, -15.5, 5.6, 5.4],
+        [6.2, -15.5, 5.4, 5.2],
+        [0.6, -20, 7.4, 7],
+      ] as [number, number, number, number][])
+        ell(c, r.head.x + x, r.head.y + y, rx, ry, "#ffffff", "rgba(120,110,100,0.7)", 0.8);
+      ell(c, r.head.x - 1.5, r.head.y - 22, 3, 2, "rgba(255,255,255,0.9)");
+      // the front arm in the white sleeve, holding the ladle
+      tube(c, { x: s.x + 10, y: s.y + 1.5 }, r.fElbow, 3.4, 3, L.body);
+      tube(c, r.fElbow, r.fHand, 3, 2.6, L.body);
+      tube(c, r.fHand, { x: r.fHand.x + 0.6, y: r.fHand.y + 1.6 }, 2.6, 2.4, L.skin);
+      line(c, [r.fHand.x + 0.5, r.fHand.y + 3, r.fHand.x + 3, r.fHand.y - 13], "#c4cad0", 1.6);
+      ell(c, r.fHand.x + 3.6, r.fHand.y - 15.5, 3.6, 2.6, "#d9dee2", OUT, 0.8);
+      ell(c, r.fHand.x + 3.8, r.fHand.y - 16, 2.3, 1.4, "#c06a3a");
       break;
     }
     case "stana": {
@@ -3083,6 +3143,145 @@ PROJ_DRAW[PK.barbell] = {
     }
   },
 };
+// 🥄 Ути's ladle (spins in flight)
+PROJ_DRAW[PK.ladle] = {
+  w: 44,
+  h: 22,
+  draw: (c) => {
+    line(c, [-17, 0, 5, 0], "#2a2c30", 4);
+    line(c, [-17, 0, 5, 0], "#c9cfd5", 2.4);
+    line(c, [-16, -0.7, 3, -0.7], "rgba(255,255,255,0.7)", 0.8);
+    ell(c, -17, 0, 2, 2, "#8a9096", OUT, 0.8);
+    ell(c, 11, 0, 7.5, 6.5, "#d7dce1", OUT, 1.1);
+    ell(c, 11.5, -0.3, 5.4, 4.4, "#b06030");
+    ell(c, 10, -1.6, 1.6, 1, "rgba(255,230,200,0.8)");
+    ell(c, 13, 1.2, 1.8, 1.2, "#5fa83a");
+  },
+};
+// 🍲 the huge pot of pork with sauerkraut (upright): legs, fire, steam, cabbage + pork on top
+PROJ_DRAW[PK.bigPot] = {
+  w: 116,
+  h: 116,
+  draw: (c) => {
+    // fire under it
+    for (let i = 0; i < 7; i++) {
+      const x = -20 + i * 6.6;
+      const hgt = 9 + ((i * 5) % 7);
+      c.beginPath();
+      c.moveTo(x - 4, 40);
+      c.quadraticCurveTo(x - 3, 40 - hgt, x, 40 - hgt - 4);
+      c.quadraticCurveTo(x + 3, 40 - hgt, x + 4, 40);
+      c.closePath();
+      const g = c.createLinearGradient(0, 40, 0, 40 - hgt - 4);
+      g.addColorStop(0, "#ff5a1a");
+      g.addColorStop(0.7, "#ffb21a");
+      g.addColorStop(1, "rgba(255,240,150,0.2)");
+      c.fillStyle = g;
+      c.fill();
+    }
+    line(c, [-24, 44, -18, 28], "#2a2a2c", 3);
+    line(c, [24, 44, 18, 28], "#2a2a2c", 3);
+    // the pot: a dark round belly with a shine
+    c.beginPath();
+    c.moveTo(-34, -10);
+    c.bezierCurveTo(-38, 22, -20, 36, 0, 36);
+    c.bezierCurveTo(20, 36, 38, 22, 34, -10);
+    c.closePath();
+    const pg = c.createLinearGradient(-34, 0, 34, 0);
+    pg.addColorStop(0, "#151517");
+    pg.addColorStop(0.3, "#4a4a50");
+    pg.addColorStop(0.55, "#2a2a2e");
+    pg.addColorStop(1, "#0e0e10");
+    c.fillStyle = pg;
+    c.fill();
+    c.strokeStyle = "#050506";
+    c.lineWidth = 1.6;
+    c.stroke();
+    line(c, [-22, 0, -24, 18], "rgba(255,255,255,0.18)", 3);
+    // handles
+    for (const d of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(d * 37, -4, 6, 5, 0, 0, Math.PI * 2);
+      c.strokeStyle = "#1a1a1c";
+      c.lineWidth = 3;
+      c.stroke();
+    }
+    // the rim + the stew
+    ell(c, 0, -10, 35, 9, "#3a3a40", "#060607", 1.6);
+    ell(c, 0, -10, 31, 7, "#a8541f");
+    ell(c, -6, -11.5, 18, 3.4, "rgba(255,180,90,0.35)");
+    // sauerkraut strands + pork chunks
+    for (let i = 0; i < 9; i++) {
+      const x = -24 + i * 6;
+      const y = -10 + Math.sin(i * 1.7) * 3;
+      c.beginPath();
+      c.moveTo(x - 3, y);
+      c.quadraticCurveTo(x, y - 3, x + 4, y + 0.5);
+      c.strokeStyle = i % 2 ? "#e9e2a8" : "#cfd88a";
+      c.lineWidth = 1.6;
+      c.stroke();
+    }
+    for (const [x, y] of [
+      [-16, -9],
+      [-3, -12],
+      [10, -9],
+      [20, -11.5],
+    ]) {
+      rr(c, x! - 3.5, y! - 2.5, 7, 5, 1.6, "#c9744a", "#5a2a14", 0.8);
+      line(c, [x! - 3, y! - 1.2, x! + 3, y! - 1.2], "#f2e2cc", 1.1);
+    }
+    for (const [x, y] of [
+      [-9, -12],
+      [4, -8],
+      [15, -13],
+    ])
+      ell(c, x!, y!, 3.4, 2, "#6fae3a", "#2f5a1a", 0.6);
+    // steam
+    for (const x of [-14, 0, 14]) {
+      c.beginPath();
+      c.moveTo(x, -18);
+      c.bezierCurveTo(x - 6, -26, x + 6, -32, x, -42);
+      c.strokeStyle = "rgba(245,245,245,0.55)";
+      c.lineWidth = 3;
+      c.stroke();
+    }
+  },
+};
+// 🥬 a cabbage leaf (sauerkraut) flying out of the pot
+PROJ_DRAW[PK.cabbage] = {
+  w: 28,
+  h: 24,
+  draw: (c) => {
+    c.beginPath();
+    c.moveTo(-10, 2);
+    c.bezierCurveTo(-11, -8, 4, -11, 10, -4);
+    c.bezierCurveTo(12, 3, 4, 9, -4, 8);
+    c.bezierCurveTo(-8, 7, -10, 5, -10, 2);
+    c.closePath();
+    const g = c.createRadialGradient(-2, -2, 1, 0, 0, 12);
+    g.addColorStop(0, "#f2f0b0");
+    g.addColorStop(1, "#9cc04a");
+    c.fillStyle = g;
+    c.fill();
+    c.strokeStyle = "#4a6a1e";
+    c.lineWidth = 1;
+    c.stroke();
+    line(c, [-8, 3, 7, -3], "rgba(255,255,230,0.85)", 1.2);
+    for (const t of [-4, 0, 4]) line(c, [t - 1, 1, t + 1.5, -5], "rgba(255,255,230,0.55)", 0.7);
+  },
+};
+// 🥩 a chunk of pork: seared, with a strip of fat
+PROJ_DRAW[PK.pork] = {
+  w: 26,
+  h: 22,
+  draw: (c) => {
+    rr(c, -8, -6.5, 16, 13, 4, "#b8613a", "#4a1e0e", 1.1);
+    rr(c, -6, -4.5, 12, 4, 2, "#e8a07a");
+    line(c, [-7, 2, 7, 1], "#f6e6cc", 2);
+    ell(c, 3, -3, 1.6, 1, "rgba(255,240,220,0.8)");
+    ell(c, -3, 4, 2, 1, "#7a3418");
+  },
+};
 // 🥨 one half of Крали Марко's mustache, flying round him: thick at the root (left), curling up at the tip (right)
 PROJ_DRAW[PK.mustache] = {
   w: 104,
@@ -3886,7 +4085,7 @@ const iconCache = new Map<string, string>();
 export function weaponIcon(id: string): string {
   const hit = iconCache.get(id);
   if (hit) return hit;
-  const kind = { tebeshir: PK.chalk, tsarvul: PK.tsarvul, prase: PK.pig, kobilitsa: PK.kob, banitsa: PK.banitsa, rakia: PK.bottle, martenitsa: PK.mart, bradva: PK.axe, kazan: PK.cauldron, krik: PK.dumbbell, plashilo: PK.scarecrow }[id];
+  const kind = { cherpak: PK.ladle, tebeshir: PK.chalk, tsarvul: PK.tsarvul, prase: PK.pig, kobilitsa: PK.kob, banitsa: PK.banitsa, rakia: PK.bottle, martenitsa: PK.mart, bradva: PK.axe, kazan: PK.cauldron, krik: PK.dumbbell, plashilo: PK.scarecrow }[id];
   const cv = document.createElement("canvas");
   cv.width = 64;
   cv.height = 64;

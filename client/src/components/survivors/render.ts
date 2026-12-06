@@ -91,11 +91,15 @@ const PROJ_BASE: Record<number, number> = {
   [PK.dumbbell]: 12,
   [PK.barbell]: 34,
   [PK.mustache]: 44,
+  [PK.ladle]: 13,
+  [PK.cabbage]: 10,
+  [PK.pork]: 10,
+  [PK.bigPot]: 36,
 };
 /** drawn upright (not turned with the flight direction) */
-const UPRIGHT = new Set<number>([PK.cauldron, PK.scarecrow, PK.jack, PK.note]);
+const UPRIGHT = new Set<number>([PK.cauldron, PK.scarecrow, PK.jack, PK.note, PK.bigPot]);
 /** spinning things leave a blurred trail */
-const SPIN_TRAIL = new Set<number>([PK.kob, PK.axe, PK.bigAxe, PK.tsarvul, PK.bigTsarvul, PK.banitsa, PK.bigBanitsa, PK.dumbbell]);
+const SPIN_TRAIL = new Set<number>([PK.kob, PK.axe, PK.bigAxe, PK.tsarvul, PK.bigTsarvul, PK.banitsa, PK.bigBanitsa, PK.dumbbell, PK.ladle]);
 /** turned left/right only */
 const SIDEWAYS = new Set<number>([PK.pig, PK.boar, PK.sheep]);
 /** the enemies' attacks: drawn last, on top, with a dark halo + a red edge */
@@ -510,6 +514,13 @@ export class Renderer {
         this.flash = { col: "255,170,80", t: 0.4, max: 0.4 };
         this.ring(x, y, 20, 360, 0.8, "255,180,80", 6);
         this.burst(x, y - 10, 40, ["#ffd27a", "#fff6c0", "#ff9a3a"], 220, 1.2, 3, 160);
+        break;
+      case "uti":
+        // the pot lands: a warm flash, a ring of steam, cabbage + pork everywhere
+        this.shake = 0.5;
+        this.flash = { col: "255,200,140", t: 0.35, max: 0.35 };
+        this.ring(x, y, 20, 300, 0.7, "255,230,200", 7);
+        this.burst(x, y - 10, 46, ["#cfd88a", "#9cc04a", "#c9744a", "#f2e2cc", "#ffffff"], 320, 1.1, 3.5, 90);
         break;
       case "stana":
         this.flash = { col: "150,255,150", t: 0.4, max: 0.4 };

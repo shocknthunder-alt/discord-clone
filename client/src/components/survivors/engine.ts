@@ -203,8 +203,17 @@ export const PK = {
   barbell: 34,
   /** Крали Марко's mustache, spun round him as two blades */
   mustache: 35,
+  /** 🥄 Ути's ladle: thrown at the nearest, spins through everyone */
+  ladle: 36,
+  /** Ути's skill: the huge pot of pork with sauerkraut walking beside him */
+  bigPot: 37,
+  /** …and what it sprays: cabbage leaves / chunks of pork */
+  cabbage: 38,
+  pork: 39,
 } as const;
 
+/** 🔄 Дядо Добри digs for other wares at most this many times a visit */
+export const RESTOCK_MAX = 3;
 /** the mimic's tongue reach, the pull spell's circle */
 const TONGUE = 380;
 const PULL_R = 430;
@@ -252,7 +261,7 @@ const MUSTACHE_WIND = 0.7;
 /** seconds a boss's poison puddle only warns before it starts to hurt */
 const POISON_ARM = 1;
 /** our things that never hit anything themselves */
-const NO_HITS = new Set<number>([PK.cauldron, PK.jack, PK.scarecrow]);
+const NO_HITS = new Set<number>([PK.cauldron, PK.jack, PK.scarecrow, PK.bigPot]);
 
 /** gem kinds */
 export const GK = { blue: 0, green: 1, red: 2, coin: 3, food: 4, magnet: 5, chest: 6, bomb: 7, bag: 8, relic: 9, item: 10, cons: 15 } as const;
@@ -3042,6 +3051,18 @@ export class World {
         this.refreshStats(p);
         this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 160, 5]);
         break;
+      case "uti": {
+        // 🍲 a huge pot of pork with sauerkraut lands beside him (the lid bangs everyone near) and sprays for 7 s
+        this.explode(p, p.x, p.y, 170 * Math.min(1.6, p.st.area), this.skillDmg(p, 60), 3, -1, 0.5);
+        this.addProj(p, PK.bigPot, p.x - 62, p.y + 6, 0, 0, {
+          dmg: this.skillDmg(p, 26),
+          pierce: 2,
+          life: 7,
+          r: 36,
+          d: [0, Math.random() * Math.PI * 2, 0],
+        });
+        break;
+      }
       case "stana":
         p.buffs.herbs = 8;
         this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), Math.round(270 * p.st.area), 6]);
@@ -4971,6 +4992,26 @@ export class World {
           }
           break;
         }
+        case "cherpak": {
+          // 🥄 thrown straight at the nearest enemies, spinning through everyone on the way
+          const sp = s.speed * p.st.projSpeed;
+          const used = new Set<number>();
+          for (let i = 0; i < amount; i++) {
+            const t = this.nearest(p.x, p.y, 640, used);
+            if (t) used.add(t.id);
+            const a = t ? Math.atan2(t.y - p.y, t.x - p.x) : face + (i - (amount - 1) / 2) * 0.35;
+            this.addProj(p, PK.ladle, p.x, p.y - 8, Math.cos(a) * sp, Math.sin(a) * sp, {
+              dmg: dmg * (w.evo ? 1.3 : 1),
+              pierce: w.evo ? 999 : s.pierce,
+              life: s.dur * p.st.duration,
+              r: (w.evo ? 19 : 13) * area,
+              knock: 55,
+              d: [w.evo ? 1 : 0],
+              weapon: wi,
+            });
+          }
+          break;
+        }
         case "pishtov": {
           // aims at the nearest enemy (it used to shoot only where you walk); several bullets go to the next nearest ones
           const dirs = w.evo ? 8 : 1;
@@ -5395,6 +5436,54 @@ export class World {
           q.a += dt * 7;
           break;
         }
+        case PK.ladle:
+          q.x += q.vx * dt;
+          q.y += q.vy * dt;
+          q.a += dt * 17;
+          break;
+        case PK.cabbage:
+        case PK.pork:
+          q.x += q.vx * dt;
+          q.y += q.vy * dt;
+          q.vx *= 1 - dt * 0.6;
+          q.vy *= 1 - dt * 0.6;
+          q.a += dt * (q.kind === PK.cabbage ? 9 : 13);
+          break;
+        case PK.bigPot: {
+          // 🍲 walks beside Ути and sprays cabbage + pork all round on a turning spiral; at the end it tips over
+          if (!p) {
+            q.dead = true;
+            continue;
+          }
+          const side = p.face < 0 ? -1 : 1;
+          q.x += (p.x - side * 62 - q.x) * Math.min(1, dt * 5);
+          q.y += (p.y + 6 - q.y) * Math.min(1, dt * 5);
+          q.d[0]! -= dt;
+          const shot = (a: number, sp: number) =>
+            this.addProj(p, Math.random() < 0.55 ? PK.cabbage : PK.pork, q.x, q.y - 26, Math.cos(a) * sp, Math.sin(a) * sp, {
+              dmg: q.dmg,
+              pierce: q.pierce,
+              life: 1.15,
+              r: 10 * Math.min(1.6, p.st.area),
+              knock: 70,
+              hitCd: 999,
+            });
+          if (q.d[0]! <= 0) {
+            q.d[0] = 0.085;
+            q.d[1] = q.d[1]! + 0.5;
+            const sp = 470 * Math.min(1.5, p.st.projSpeed);
+            shot(q.d[1]!, sp);
+            shot(q.d[1]! + Math.PI, sp);
+            shot(Math.random() * Math.PI * 2, sp * rand(0.7, 1.1));
+          }
+          if (q.life <= dt && q.d[2] === 0) {
+            // tips over: a flood of hot stew all round
+            q.d[2] = 1;
+            for (let i = 0; i < 28; i++) shot((i / 28) * Math.PI * 2, 560);
+            this.explode(p, q.x, q.y, 230 * Math.min(1.6, p.st.area), q.dmg * 3, 3, -1, 0.6);
+          }
+          continue;
+        }
         case PK.barbell:
           q.x += q.vx * dt;
           q.y += q.vy * dt;
@@ -5510,6 +5599,8 @@ export class World {
         this.hurt(e, q.dmg, p ?? null, kx, ky, q.knock, q.crit, q.weapon);
         if (q.stun) this.stun(e, q.stun);
         if (q.slow) e.slowT = Math.max(e.slowT, q.slow);
+        // 🥄 the golden ladle splashes hot stew round every one it hits (not on every hit of a crowd: 1 in 2)
+        if (q.kind === PK.ladle && q.d[0] && p && Math.random() < 0.5) this.explode(p, e.x, e.y, 55 * p.st.area, q.dmg * 0.35, 3, q.weapon);
         if (q.kind === PK.chalk || q.kind === PK.mart) {
           // 🖍️ chalk / 🧶 martenitsa: bounce on to the nearest enemy not hit yet
           if (q.kind === PK.chalk && q.d[0] && p) this.explode(p, e.x, e.y, 40 * p.st.area, q.dmg * 0.4, 1, q.weapon);
@@ -5985,7 +6076,11 @@ export class World {
   }
 
   /** 🛒 / ⚖️ a card round that isn't a level-up (waits if cards are already out) */
+  /** 🔄 how many times each player had Дядо Добри dig for other wares this visit (2026-12-06: it was free to abuse) */
+  private restocks = new Map<string, number>();
+
   openSpecial(kind: "shop" | "deal") {
+    if (kind === "shop") this.restocks.clear();
     if (this.choosing) {
       this.specials.push(kind);
       return;
@@ -6026,7 +6121,9 @@ export class World {
       return true;
     }).sort(() => Math.random() - 0.5);
     const out: Offer[] = ok.slice(0, 4).map((id) => ({ kind: "ware" as const, id, cost: Math.round(price[id]) }));
-    out.push({ kind: "restock", cost: Math.round(15 + 3 * w) });
+    // at most RESTOCK_MAX times a visit, each one 75% dearer than the one before
+    const n = this.restocks.get(p.uid) ?? 0;
+    if (n < RESTOCK_MAX) out.push({ kind: "restock", cost: Math.round((15 + 3 * w) * 1.75 ** n) });
     return out;
   }
 
@@ -6201,6 +6298,7 @@ export class World {
         this.gold -= offerCost(o);
         if (o.kind === "restock") {
           // other wares on the cart (the price is paid, the list is new)
+          this.restocks.set(uid, (this.restocks.get(uid) ?? 0) + 1);
           this.offers.set(uid, this.shopOffers(p));
           this.shopVer++;
           return;

@@ -12,7 +12,7 @@ export const SURV_MAX_PLAYERS = 4;
 
 /* ───────────── heroes ───────────── */
 
-export type SurvHeroId = "peyo" | "tseko" | "nikola" | "gitsa" | "strahil" | "vela" | "gosho" | "mitko" | "stana";
+export type SurvHeroId = "peyo" | "tseko" | "nikola" | "gitsa" | "strahil" | "vela" | "gosho" | "mitko" | "stana" | "uti";
 
 /** stat = reached in any single game (or a running total, see SurvStats) */
 export type SurvUnlock =
@@ -35,6 +35,7 @@ export const SURV_HEROES: SurvHeroInfo[] = [
   { id: "gosho", unlock: { kind: "stat", stat: "bestSeconds", value: 900 } },
   { id: "mitko", unlock: { kind: "stat", stat: "kills", value: 5000 } },
   { id: "stana", unlock: { kind: "gold", cost: 1500 } },
+  { id: "uti", unlock: { kind: "gold", cost: 2000 } },
 ];
 
 /** Running totals / bests kept per person (SurvivorProfile.stats). */

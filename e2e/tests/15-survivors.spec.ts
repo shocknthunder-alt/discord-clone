@@ -37,8 +37,8 @@ test.describe("🧟 Шмиркленд", () => {
     await openServer(a.page, server.name);
     await openTextChannel(a.page, "шмиркленд");
     await expect(a.page.locator(".sv-menu")).toContainText("Шмиркленд");
-    await expect(a.page.locator(".sv-hero")).toHaveCount(9);
-    await expect(a.page.locator(".sv-hero.locked")).toHaveCount(6);
+    await expect(a.page.locator(".sv-hero")).toHaveCount(10);
+    await expect(a.page.locator(".sv-hero.locked")).toHaveCount(7);
     await a.page.locator(".sv-menu").screenshot({ path: "explore/surv-menu.png" });
 
     // a curse → the gold multiplier goes up
@@ -538,7 +538,7 @@ test.describe("🧟 Шмиркленд", () => {
     await b.page.locator(".sv-gear-tabs button", { hasText: "Екипировка" }).click();
     // 📖 the guide: every combo and evolution
     await b.page.locator(".sv-tabs button", { hasText: "Наръчник" }).click();
-    await expect(b.page.locator(".sv-guide-card")).toHaveCount(10 + 18);
+    await expect(b.page.locator(".sv-guide-card")).toHaveCount(10 + 19);
     await b.page.screenshot({ path: "explore/surv-guide.png" });
     await b.page.locator(".sv-guide-card", { hasText: "Тебешири в три цвята" }).scrollIntoViewIfNeeded();
     await b.page.screenshot({ path: "explore/surv-guide2.png" });

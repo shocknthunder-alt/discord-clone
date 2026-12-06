@@ -23,7 +23,8 @@ export type WeaponId =
   | "kazan"
   | "krik"
   | "plashilo"
-  | "tebeshir";
+  | "tebeshir"
+  | "cherpak";
 export type PassiveId =
   | "salata"
   | "boza"
@@ -214,6 +215,14 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     ups: [{ dur: 1 }, { dmg: 3 }, { area: 0.25 }, { cd: 1.5 }, { amount: 1 }, { dur: 2 }, { dmg: 5 }],
     evo: { passive: "chasovnik", name: "Страшилище", desc: "Накрая избухва в огромна експлозия." },
   },
+  cherpak: {
+    id: "cherpak",
+    name: "Черпак",
+    desc: "Мята черпака право в най-близкия враг — върти се и минава през всички по пътя.",
+    base: { dmg: 16, cd: 1.1, amount: 1, area: 1, speed: 600, pierce: 4, dur: 1.3 },
+    ups: [{ dmg: 5 }, { pierce: 2 }, { amount: 1 }, { dmg: 7 }, { cd: 0.2 }, { amount: 1 }, { dmg: 10, pierce: 3 }],
+    evo: { passive: "salata", name: "Златният черпак", desc: "Огромен златен черпак минава през всичко, а всеки удар пръска гореща чорба наоколо." },
+  },
 };
 
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
@@ -229,6 +238,7 @@ export const WEAPON_ELEMENT: Partial<Record<WeaponId, Element>> = {
   tesla: "lightning",
   pishtov: "lightning",
   tebeshir: "lightning",
+  cherpak: "water",
   chesan: "poison",
   kosher: "poison",
   martenitsa: "poison",
@@ -242,7 +252,7 @@ export const ELEMENT_TEXT: Record<Element, string> = {
 };
 export const WEAPON_RANGE: Record<WeaponId, "melee" | "ranged" | "mid"> = {
   sarp: "melee", gaida: "melee", chesan: "melee", kobilitsa: "melee", krik: "melee",
-  kaval: "ranged", kosher: "ranged", martenitsa: "ranged", tesla: "ranged", pishtov: "ranged", tebeshir: "ranged", tsarvul: "ranged",
+  kaval: "ranged", kosher: "ranged", martenitsa: "ranged", tesla: "ranged", pishtov: "ranged", tebeshir: "ranged", tsarvul: "ranged", cherpak: "mid",
   prase: "mid", banitsa: "mid", rakia: "mid", bradva: "mid", kazan: "mid", plashilo: "mid",
 };
 export const RANGE_TEXT = { melee: "⚔️ Близък бой — силни удари", ranged: "🏹 Отдалеч — много, но по-слаби удари", mid: "💥 Хвърля се — среден обхват" } as const;
@@ -424,6 +434,16 @@ export const HEROES: Record<SurvHeroId, HeroDef> = {
     stats: { regen: 0.3, luck: 0.1 },
     skill: { name: "Чумна отвара", desc: "8 секунди облак от отвара трови всичко около теб и лекува дружината; всеки отровен враг, който падне в него, се пръсва и разнася чумата нататък.", cd: 20, quote: "Баба знае билката — пий и мри!" },
     look: { body: "#3c5a3a", trim: "#e8d9a8", hat: "#5f8a3a", skin: "#e8c2a0" },
+  },
+  uti: {
+    id: "uti",
+    name: "Ути Бъчваров",
+    title: "Шеф готвачът",
+    weapon: "cherpak",
+    bonus: "+25% живот, +0.3 живот в секунда, −5% бързина",
+    stats: { maxHp: 0.25, regen: 0.3, speed: -0.05 },
+    skill: { name: "Свинско със зеле", desc: "Вдига огромен казан със свинско със зеле, който 7 секунди върви до него и пръска зеле и мръвки на всички страни; накрая се обръща и залива всичко наоколо.", cd: 20, quote: "Внимание, горещо! Свинско със зеле за всички!" },
+    look: { body: "#f6f4ef", trim: "#1d1d20", hat: "#ffffff", skin: "#e8b791" },
   },
 };
 
@@ -830,6 +850,8 @@ export const ITEM_TEXT: Record<string, { name: string; icon: string }> = {
   hidrokrik: { name: "Чугунена гира", icon: "🏋️" },
   klyuch: { name: "Гаечен ключ", icon: "🔩" },
   hurka: { name: "Знахарска хурка", icon: "🪄" },
+  zlatencherpak: { name: "Златен черпак", icon: "🥄" },
+  satar: { name: "Сатър", icon: "🔪" },
   bilki: { name: "Торба билки", icon: "🌿" },
   kozhuh: { name: "Кожух", icon: "🧥" },
   elek: { name: "Шит елек", icon: "🦺" },
@@ -1212,6 +1234,7 @@ export const TALENT_KEY_NAME: Record<SurvHeroId, Record<"w" | "s" | "d", { name:
   vela: { w: { name: "Самодивски поглед", icon: "👁️" }, s: { name: "Вихрено хоро", icon: "💃" }, d: { name: "Росен скок", icon: "💧" } },
   gosho: { w: { name: "Кукерски тропот", icon: "🔔" }, s: { name: "Маската", icon: "👹" }, d: { name: "Ракийка", icon: "🍶" } },
   mitko: { w: { name: "Последна серия", icon: "🏋️" }, s: { name: "Протеин", icon: "🥤" }, d: { name: "Без болка няма растеж", icon: "💢" } },
+  uti: { w: { name: "Майсторски замах", icon: "🥄" }, s: { name: "Тайната рецепта", icon: "🍲" }, d: { name: "Пълен корем", icon: "🍖" } },
   stana: { w: { name: "Отровно жило", icon: "🐝" }, s: { name: "Лековита отвара", icon: "🧪" }, d: { name: "Деветте билки", icon: "🌿" } },
 };
 /** what each pet fetches (gem kinds; 10..13 = items) */

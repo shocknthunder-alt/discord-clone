@@ -1742,16 +1742,34 @@
   flex: 1;
   min-width: 240px;
 }
+/* (2026-12-06, owner) the rarity shows at a glance: a frame + glow + a strip in its colour, not only on hover */
 .poe-cell {
   position: relative;
   width: 56px;
   height: 56px;
   padding: 3px;
-  border: 1px solid #1c2030;
-  background: radial-gradient(circle, color-mix(in srgb, var(--rc) 14%, #0c1020), #0a0d18 75%);
+  border: 2px solid color-mix(in srgb, var(--rc) 75%, #000);
+  background: radial-gradient(circle, color-mix(in srgb, var(--rc) 32%, #0c1020), #0a0d18 80%);
+  box-shadow: inset 0 0 8px color-mix(in srgb, var(--rc) 30%, transparent);
+}
+.poe-cell::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--rc);
+  opacity: 0.9;
 }
 .poe-cell.r0 {
+  border-color: #3a3f4a;
   background: #0c1020;
+  box-shadow: none;
+}
+.poe-cell.r0::after {
+  opacity: 0.35;
 }
 .poe-cell img {
   width: 100%;
@@ -1761,10 +1779,7 @@
 .poe-cell:hover,
 .poe-cell.on {
   border-color: var(--rc);
-  box-shadow: inset 0 0 10px color-mix(in srgb, var(--rc) 45%, transparent);
-}
-.poe-cell.worn {
-  background: radial-gradient(circle, rgba(60, 140, 60, 0.35), #0a0d18 75%);
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--rc) 60%, transparent), 0 0 8px color-mix(in srgb, var(--rc) 50%, transparent);
 }
 .poe-worn {
   position: absolute;

@@ -93,7 +93,7 @@ import { DEAL_TEXT, ELEMENT_TEXT, PET_TRICK, TALENT_KEY_NAME, TALENT_STAT, WEAPO
 import { ACH_TEXT, BOSS_MOVE_DESC, BOSS_ORDER, BOSS_SPELLS, SKIN_TEXT, BOSS_WAVE_EVERY, CURSE_TEXT, ENEMIES, HEROES, HERO_IDS, META_TEXT, PASSIVES, WAVE_SECONDS, WEAPONS, WEAPON_IDS, fmtTime, weaponUpText, type EnemyId, type PassiveId, type WeaponId } from "./content";
 import { SlotIcon } from "./SlotIcon";
 import { DayDial } from "./DayDial";
-import { BASE_SPEED, CONS, FX, MERCHANT_NAME, WARE_TEXT, dayCycle, World, isBossWave, isBossWaveIn, offerTitle, offerCost, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
+import { BASE_SPEED, CONS, FX, MERCHANT_NAME, WARE_TEXT, dayCycle, World, isBossWave, isBossWaveIn, offerTitle, offerCost, RESTOCK_MAX, type Fx, type Input, type MissionView, type Offer, type RView } from "./engine";
 import { SNAP_HZ, decodeSnapshot, encodeSnapshot, lerpView, type GuestInput, type GuestMsg, type HostMsg, type NetPlayer, type Snapshot } from "./net";
 import { Renderer } from "./render";
 import { QuestPanel, type QuestAims } from "./QuestPanel";
@@ -3257,7 +3257,7 @@ ${PASSIVES[id].desc}
                   <>
                     <span className="sv-card-emoji">🔄</span>
                     <b>Друга стока</b>
-                    <small>„Чакай да бръкна по-надълбоко в каруцата…“ — нови 4 неща.</small>
+                    <small>„Чакай да бръкна по-надълбоко в каруцата…“ — нови 4 неща. Най-много {RESTOCK_MAX} пъти, всеки път по-скъпо.</small>
                     <span className="sv-card-price">🪙 {o.cost}</span>
                   </>
                 ) : o.kind === "chest" || o.kind === "reroll" || o.kind === "banish" ? (

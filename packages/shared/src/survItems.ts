@@ -167,6 +167,8 @@ export const SURV_ITEM_BASES: SurvItemBase[] = [
   { id: "klyuch", slot: "weapon", hero: "mitko", main: "might" },
   { id: "hurka", slot: "weapon", hero: "stana", main: "heroWeapon" },
   { id: "bilki", slot: "weapon", hero: "stana", main: "regen" },
+  { id: "zlatencherpak", slot: "weapon", hero: "uti", main: "heroWeapon" },
+  { id: "satar", slot: "weapon", hero: "uti", main: "maxHp" },
   // armour (anyone)
   { id: "kozhuh", slot: "armor", main: "maxHp" },
   { id: "elek", slot: "armor", main: "armor" },
@@ -464,6 +466,7 @@ const TREES: Record<SurvHeroId, TreeSpec> = {
   vela: { w: ["heroWeapon", "cooldown", "speed", "amount", ["tFirst", 35]], s: ["skillCd", "area", "skillDmg", "skillCd", ["tSkillRush", 6]], d: ["speed", "magnet", "regen", "maxHp", ["tDashNova", 50]], x: ["luck", "xp"] },
   gosho: { w: ["heroWeapon", "area", "cooldown", "area", ["tBoss", 25]], s: ["skillDmg", "skillCd", "armor", "skillDmg", ["tSkillShield", 4]], d: ["armor", "maxHp", "regen", "armor", ["tKillHeal", 3]], x: ["might", "maxHp"] },
   mitko: { w: ["heroWeapon", "might", "crit", "might", ["tCrit", 60]], s: ["skillDmg", "skillCd", "might", "skillCd", ["tSkillHeal", 30]], d: ["maxHp", "armor", "regen", "maxHp", ["tLowHp", 40]], x: ["speed", "area"] },
+  uti: { w: ["heroWeapon", "amount", "area", "heroWeapon", ["tBoss", 25]], s: ["skillDmg", "skillCd", "area", "skillDmg", ["tSkillHeal", 30]], d: ["maxHp", "regen", "armor", "maxHp", ["tKillHeal", 4]], x: ["greed", "might"] },
   stana: { w: ["heroWeapon", "area", "cooldown", "heroWeapon", ["tFirst", 30]], s: ["skillDmg", "skillCd", "area", "skillDmg", ["tSkillHeal", 25]], d: ["regen", "maxHp", "luck", "regen", ["tRevive", 40]], x: ["xp", "greed"] },
 };
 const treeCache = new Map<SurvHeroId, SurvTalentNode[]>();

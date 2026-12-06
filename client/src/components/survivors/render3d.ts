@@ -165,6 +165,7 @@ const HERO3D: Record<SurvHeroId, Hero3D> = {
   vela: { model: "mage", scale: 0.95, show: ["1H_Wand", "Mage_Cape"], cells: (l) => ({ ...mageCells(l), 1: l.hat, 9: l.trim }), skillAnim: "Spellcast_Shoot" },
   gosho: { model: "barbarian", scale: 1.1, show: ["Barbarian_Hat", "Barbarian_Cape"], cells: (l) => ({ ...barbCells(l), 7: shade(l.body, 1.4), 1: "#3a3028" }), skillAnim: "Taunt" },
   mitko: { model: "barbarian", scale: 1.15, show: [], cells: (l) => ({ ...barbCells(l), 9: l.skin, 1: l.hat }), skillAnim: "Cheer" },
+  uti: { model: "barbarian", scale: 1.16, show: [], extra: [["barbarian", "Mug"]], cells: (l) => ({ ...barbCells(l), 1: "#7d7771", 7: "#ffffff", 9: "#2c2c31" }), skillAnim: "Spellcast_Summon" },
   stana: { model: "rogue_hooded", scale: 0.95, show: ["Rogue_Cape"], extra: [["mage", "2H_Staff"]], cells: rogueCells, skillAnim: "Spellcast_Summon" },
 };
 
