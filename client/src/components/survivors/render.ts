@@ -1,6 +1,6 @@
 import type { SurvHeroId, SurvMapId } from "@discord-clone/shared";
-import { AFFIXES, AFFIX_TEXT, COMBO_IDS, ENEMIES, ENEMY_IDS, HEROES, RARITY, type EnemyId } from "./content";
-import { BROOM_LEN, FX, GK, HEROES_ORDER, HOE_LEN, MK, PK, type Fx, type RPlayer, type RView } from "./engine";
+import { SURV_SETS, AFFIXES, AFFIX_TEXT, COMBO_IDS, ENEMIES, ENEMY_IDS, HEROES, RARITY, type EnemyId } from "./content";
+import { isItemGem, itemGemRarity, BROOM_LEN, FX, GK, HEROES_ORDER, HOE_LEN, MK, PK, type Fx, type RPlayer, type RView } from "./engine";
 import { drawMerchant } from "./merchant";
 import { decorSprite, enemySize, enemySprite, garlicSprite, groundTile, heroSprite, petSprite, pickupSprite, projSprite, shrineSprite } from "./sprites";
 
@@ -69,8 +69,10 @@ const DIE_COL: Partial<Record<EnemyId, string>> = {
   yuda: "#b9d8ff",
   pot: "#b5652e",
 };
-const BOOM_COL = ["#ffd36b", "#ffe9a8", "#ffffff", "#ff8a2a", "#cfe9ff", "#b89a6a", "#8cff4a", "#c4122a"];
-const BOOM_FILL = ["255,210,80", "255,230,150", "255,255,255", "255,140,60", "220,240,255", "190,160,110", "140,255,80", "200,20,40"];
+const BOOM_COL = ["#ffd36b", "#ffe9a8", "#ffffff", "#ff8a2a", "#cfe9ff", "#b89a6a", "#8cff4a", "#c4122a", "#ff5fd2"];
+/** kind 8 = a party burst (Киро's bass, Гошо's fireworks): the sparks take random colours */
+const PARTY = ["#ff5fd2", "#2ef2ff", "#ffe27a", "#7dff8f", "#ff7a3a", "#a87aff"];
+const BOOM_FILL = ["255,210,80", "255,230,150", "255,255,255", "255,140,60", "220,240,255", "190,160,110", "140,255,80", "200,20,40", "200,90,255"];
 /** the size each projectile picture was drawn for (bigger r = a bigger "area" stat) */
 const PROJ_BASE: Record<number, number> = {
   [PK.chalk]: 8,
@@ -95,13 +97,18 @@ const PROJ_BASE: Record<number, number> = {
   [PK.cabbage]: 10,
   [PK.pork]: 10,
   [PK.bigPot]: 36,
+  [PK.ghostDog]: 16,
+  [PK.spark]: 9,
+  [PK.soul]: 10,
 };
 /** drawn upright (not turned with the flight direction) */
-const UPRIGHT = new Set<number>([PK.cauldron, PK.scarecrow, PK.jack, PK.note, PK.bigPot]);
+const UPRIGHT = new Set<number>([PK.cauldron, PK.scarecrow, PK.jack, PK.note, PK.bigPot, PK.soul]);
 /** spinning things leave a blurred trail */
 const SPIN_TRAIL = new Set<number>([PK.kob, PK.axe, PK.bigAxe, PK.tsarvul, PK.bigTsarvul, PK.banitsa, PK.bigBanitsa, PK.dumbbell, PK.ladle]);
 /** turned left/right only */
 const SIDEWAYS = new Set<number>([PK.pig, PK.boar, PK.sheep]);
+/** drawn upright and mirrored by the way they run (q.a = 0 right / π left) */
+const RUNNERS = new Set<number>([PK.ghostDog]);
 /** the enemies' attacks: drawn last, on top, with a dark halo + a red edge */
 const FOE = new Set<number>([PK.eball, PK.ebolt, PK.batshot, PK.rock, PK.tornado, PK.poison, PK.mustache]);
 
@@ -277,7 +284,7 @@ export class Renderer {
           for (let i = 0; i < (f[4] === 2 ? 40 : 10); i++) {
             const a = Math.random() * Math.PI * 2;
             const s = 60 + Math.random() * 200;
-            this.particles.push({ x: f[1] as number, y: f[2] as number, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5, max: 0.5, col: BOOM_COL[f[4] as number] ?? "#fff", size: 2 + Math.random() * 3 });
+            this.particles.push({ x: f[1] as number, y: f[2] as number, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5, max: 0.5, col: f[4] === 8 ? PARTY[i % PARTY.length]! : BOOM_COL[f[4] as number] ?? "#fff", size: 2 + Math.random() * 3 });
           }
           break;
         case FX.text:
@@ -422,6 +429,241 @@ export class Renderer {
 
   /** 💬 speech bubbles over heroes (their skill line) */
   private bubbles: { pi: number; text: string; t: number }[] = [];
+  /* ───────── 🟢 set looks (2026-12-06): 4 pieces = a ring under the feet, 6 = emblem + sparkles, 10 = the hero's signature ───────── */
+
+  private puff(x: number, y: number, vx: number, vy: number, col: string, size: number, life = 0.8) {
+    this.particles.push({ x, y, vx, vy, life, max: life, col, size });
+  }
+
+  /** on the ground, under the actors */
+  private setGround(c: CanvasRenderingContext2D, p: RPlayer, dt: number) {
+    const sv = p.sv!;
+    const set = SURV_SETS[p.hero];
+    const t = this.clock;
+    c.save();
+    // the ring under the feet, breathing
+    const br = 1 + Math.sin(t * 4) * 0.06;
+    c.beginPath();
+    c.ellipse(p.x, p.y + 4, 34 * br, 12 * br, 0, 0, Math.PI * 2);
+    c.fillStyle = set.glow + "22";
+    c.fill();
+    c.strokeStyle = set.glow;
+    c.globalAlpha = 0.75;
+    c.lineWidth = 2.2;
+    c.stroke();
+    if (sv.n >= 6) {
+      // a second, turning dashed ring
+      c.setLineDash([6, 7]);
+      c.lineDashOffset = -t * 30;
+      c.beginPath();
+      c.ellipse(p.x, p.y + 4, 46, 16, 0, 0, Math.PI * 2);
+      c.strokeStyle = set.accent;
+      c.globalAlpha = 0.55;
+      c.lineWidth = 1.6;
+      c.stroke();
+      c.setLineDash([]);
+    }
+    c.globalAlpha = 1;
+    if (sv.n >= 10) {
+      switch (p.hero) {
+        case "tseko": {
+          // 🕺 a dance floor of glowing tiles under him
+          const cols = ["#ff5fd2", "#2ef2ff", "#ffe27a", "#7a2cff", "#7dff8f"];
+          for (let i = -3; i <= 3; i++)
+            for (let j = -1; j <= 1; j++) {
+              const k = Math.floor(t * 4 + i * 3 + j * 7);
+              c.globalAlpha = 0.18 + 0.22 * ((k % 3) / 2);
+              c.fillStyle = cols[((k % cols.length) + cols.length) % cols.length]!;
+              c.fillRect(p.x + i * 22 - 10, p.y + 4 + j * 14 - 6, 20, 12);
+            }
+          c.globalAlpha = 1;
+          break;
+        }
+        case "vela": {
+          // 🌨️ the eternal snow: a frosty circle
+          const R = 260;
+          const g = c.createRadialGradient(p.x, p.y, 30, p.x, p.y, R);
+          g.addColorStop(0, "rgba(200,240,255,0.05)");
+          g.addColorStop(0.8, "rgba(180,230,255,0.14)");
+          g.addColorStop(1, "rgba(180,230,255,0)");
+          c.fillStyle = g;
+          c.beginPath();
+          c.ellipse(p.x, p.y, R, R * 0.85, 0, 0, Math.PI * 2);
+          c.fill();
+          c.strokeStyle = "rgba(220,245,255,0.35)";
+          c.setLineDash([3, 9]);
+          c.lineWidth = 2;
+          c.stroke();
+          c.setLineDash([]);
+          break;
+        }
+        case "strahil":
+          if (sv.fury > 0) {
+            // 🔥 the fury: a red blaze round him
+            const g = c.createRadialGradient(p.x, p.y, 10, p.x, p.y, 120);
+            g.addColorStop(0, "rgba(255,60,30,0.35)");
+            g.addColorStop(1, "rgba(255,40,20,0)");
+            c.fillStyle = g;
+            c.beginPath();
+            c.ellipse(p.x, p.y, 120, 100, 0, 0, Math.PI * 2);
+            c.fill();
+          }
+          break;
+        case "stana": {
+          // ☠️ green mist creeping round her feet
+          for (let i = 0; i < 6; i++) {
+            const a = t * 0.6 + i * 1.05;
+            c.globalAlpha = 0.16;
+            c.fillStyle = "#5cff7a";
+            c.beginPath();
+            c.ellipse(p.x + Math.cos(a) * 46, p.y + 6 + Math.sin(a) * 16, 26, 10, 0, 0, Math.PI * 2);
+            c.fill();
+          }
+          c.globalAlpha = 1;
+          break;
+        }
+        case "gitsa":
+        case "uti": {
+          const g = c.createRadialGradient(p.x, p.y, 6, p.x, p.y, 80);
+          g.addColorStop(0, "rgba(255,215,90,0.28)");
+          g.addColorStop(1, "rgba(255,215,90,0)");
+          c.fillStyle = g;
+          c.beginPath();
+          c.ellipse(p.x, p.y + 2, 80, 34, 0, 0, Math.PI * 2);
+          c.fill();
+          break;
+        }
+      }
+    }
+    // 👥 Киро's echo breaking where he started
+    if (p.hero === "tseko" && sv.et > 0) {
+      const sp = heroSprite("tseko", 8, 2, Math.floor(t * 8) % 2 === 0, p.skin, p.look);
+      c.save();
+      c.globalAlpha = 0.45 * Math.min(1, sv.et);
+      c.translate(sv.ex, sv.ey - 14);
+      c.rotate(Math.PI + Math.sin(t * 20) * 0.3);
+      c.drawImage(sp, -sp.width / 4, -sp.height / 4, sp.width / 2, sp.height / 2);
+      c.restore();
+      c.beginPath();
+      c.ellipse(sv.ex, sv.ey, 150 * (0.8 + 0.2 * Math.sin(t * 6)), 120, 0, 0, Math.PI * 2);
+      c.strokeStyle = "rgba(192,75,255,0.45)";
+      c.lineWidth = 3;
+      c.stroke();
+    }
+    c.restore();
+    void dt;
+  }
+
+  /** over the actors: emblem, sparkles, bars, signatures */
+  private setOver(c: CanvasRenderingContext2D, p: RPlayer, dt: number) {
+    const sv = p.sv!;
+    const set = SURV_SETS[p.hero];
+    const t = this.clock;
+    const low = this.lowFx;
+    const rate = (n: number) => !low && Math.random() < n * dt;
+    c.save();
+    if (sv.n >= 6) {
+      // the emblem over the head + sparkles rising
+      const y = p.y - 74 + Math.sin(t * 3) * 3;
+      const g = c.createRadialGradient(p.x, y, 1, p.x, y, 16);
+      g.addColorStop(0, set.glow + "aa");
+      g.addColorStop(1, set.glow + "00");
+      c.fillStyle = g;
+      c.fillRect(p.x - 16, y - 16, 32, 32);
+      c.font = "15px system-ui, sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(set.emblem, p.x, y);
+      if (rate(10)) this.puff(p.x + (Math.random() - 0.5) * 34, p.y - 10 - Math.random() * 30, (Math.random() - 0.5) * 10, -40 - Math.random() * 30, Math.random() < 0.5 ? set.glow : set.accent, 1.6 + Math.random() * 1.6, 0.9);
+    }
+    if (sv.n >= 10) {
+      switch (p.hero) {
+        case "peyo":
+          if (rate(6)) this.puff(p.x + (Math.random() - 0.5) * 40, p.y - 20, (Math.random() - 0.5) * 30, -25, "#fffaf0", 3, 1);
+          break;
+        case "tseko":
+          if (rate(5)) this.puff(p.x + (Math.random() - 0.5) * 50, p.y - 30, (Math.random() - 0.5) * 50, -60, PARTY[Math.floor(Math.random() * PARTY.length)]!, 2.6, 0.8);
+          if (sv.drop > 0) {
+            c.font = "bold 12px system-ui, sans-serif";
+            c.textAlign = "center";
+            c.fillStyle = "#2ef2ff";
+            c.fillText("🔊 DROP " + Math.ceil(sv.drop), p.x, p.y + 30);
+          }
+          break;
+        case "nikola":
+          // ⚡ lightning crawling round his legs (he floats a little on it)
+          if (!low && Math.random() < dt * 8) {
+            const a = Math.random() * Math.PI * 2;
+            this.bolts.push({ pts: [p.x + Math.cos(a) * 6, p.y - 8, p.x + Math.cos(a) * 18, p.y + 2, p.x + Math.cos(a) * 26, p.y + 8], life: 0.12 });
+          }
+          break;
+        case "gitsa":
+          if (rate(7)) this.puff(p.x + (Math.random() - 0.5) * 30, p.y - 30, (Math.random() - 0.5) * 12, -35, "rgba(255,240,200,0.8)", 4, 1.1);
+          break;
+        case "strahil":
+          if (rate(sv.fury > 0 ? 30 : 6)) this.puff(p.x + (Math.random() - 0.5) * 30, p.y - 36, (Math.random() - 0.5) * 20, -45, sv.fury > 0 ? "#ff4a3a" : "rgba(220,200,200,0.7)", 3.5, 0.9);
+          break;
+        case "vela":
+          // ❄️ snow falling round her
+          if (!low) for (let i = 0; i < 2; i++) if (Math.random() < dt * 12) this.puff(p.x + (Math.random() - 0.5) * 480, p.y - 180 + Math.random() * 120, -8, 55, "#ffffff", 2 + Math.random() * 1.5, 2.2);
+          break;
+        case "gosho":
+          // ✦ glints off the mask's mirrors
+          if (Math.floor(t * 3) % 2 === 0) {
+            const k = (t * 3) % 1;
+            c.globalAlpha = 1 - k;
+            c.fillStyle = "#ffffff";
+            const gx = p.x + Math.sin(t * 1.7) * 10;
+            const gy = p.y - 52;
+            c.beginPath();
+            c.moveTo(gx, gy - 6 - k * 4);
+            c.lineTo(gx + 1.5, gy);
+            c.lineTo(gx, gy + 6 + k * 4);
+            c.lineTo(gx - 1.5, gy);
+            c.closePath();
+            c.moveTo(gx - 6 - k * 4, gy);
+            c.lineTo(gx, gy + 1.5);
+            c.lineTo(gx + 6 + k * 4, gy);
+            c.lineTo(gx, gy - 1.5);
+            c.fill();
+            c.globalAlpha = 1;
+          }
+          break;
+        case "mitko":
+          // 💦 shine and sweat
+          if (rate(4)) this.puff(p.x + (Math.random() - 0.5) * 24, p.y - 40, (Math.random() - 0.5) * 30, 20, "#bfe6ff", 2, 0.7);
+          break;
+        case "stana":
+          if (rate(6)) this.puff(p.x + (Math.random() - 0.5) * 60, p.y - 10, (Math.random() - 0.5) * 16, -30, "rgba(120,255,140,0.75)", 3, 1.3);
+          break;
+        case "uti":
+          if (rate(6)) this.puff(p.x + (Math.random() - 0.5) * 40, p.y - 50, (Math.random() - 0.5) * 16, -30, Math.random() < 0.4 ? "#ffe27a" : "rgba(255,245,220,0.7)", 2.6, 1.2);
+          break;
+      }
+    }
+    // bars: Стоян's rage, Митьо's shakes
+    if (p.hero === "strahil") {
+      const w = 40;
+      const k = sv.fury > 0 ? 1 : sv.rage / 100;
+      c.fillStyle = "rgba(0,0,0,0.6)";
+      c.fillRect(p.x - w / 2 - 1, p.y + 16, w + 2, 5);
+      c.fillStyle = sv.fury > 0 ? (Math.floor(t * 8) % 2 ? "#ff2a1a" : "#ffb03a") : k >= 1 ? "#ff3b2f" : "#b0302a";
+      c.fillRect(p.x - w / 2, p.y + 17, w * k, 3);
+      if (sv.fury > 0) {
+        c.font = "bold 11px system-ui, sans-serif";
+        c.textAlign = "center";
+        c.fillStyle = "#ffdf8a";
+        c.fillText("🪓 " + Math.ceil(sv.fury), p.x, p.y + 32);
+      }
+    } else if (p.hero === "mitko" && sv.n >= 10 && sv.stacks > 0) {
+      c.font = "bold 11px system-ui, sans-serif";
+      c.textAlign = "center";
+      c.fillStyle = sv.stacks >= 10 ? "#ffb04a" : "#ffe2b0";
+      c.fillText("🥤×" + sv.stacks, p.x, p.y + 28);
+    }
+    c.restore();
+  }
+
   private drawBubbles(c: CanvasRenderingContext2D, players: RPlayer[], dt: number, three: boolean) {
     if (!this.bubbles.length) return;
     c.save();
@@ -1198,11 +1440,11 @@ export class Renderer {
 
     // 💎 relics: a pillar of light (also over the 3D layer)
     for (const g of v.gems) {
-      const item = g.k >= GK.item && g.k <= GK.item + 4;
-      if ((g.k !== GK.relic && !(item && g.k >= GK.item + 1)) || !onScreen(g.x, g.y, 40)) continue;
+      const item = isItemGem(g.k);
+      if ((g.k !== GK.relic && !(item && g.k !== GK.item)) || !onScreen(g.x, g.y, 40)) continue;
       if (item) {
         // 🎒 a magic+ item: a short pillar in its rarity colour
-        const col = ["", "136,136,255", "255,255,119", "224,120,44", "255,61,127"][g.k - GK.item]!;
+        const col = ["", "136,136,255", "255,255,119", "224,120,44", "255,61,127", "63,220,90"][itemGemRarity(g.k)]!;
         const h = 90 + Math.sin(this.clock * 3 + g.x) * 8;
         const gr = c.createLinearGradient(0, g.y - h, 0, g.y);
         gr.addColorStop(0, `rgba(${col},0)`);
@@ -1259,7 +1501,7 @@ export class Renderer {
     for (const p of v.players) {
       if (p.dead) continue;
       if (p.herbs) {
-        const R = 230;
+        const R = 230 * ((p.sv?.n ?? 0) >= 6 && p.hero === "stana" ? 2 : 1);
         const g = c.createRadialGradient(p.x, p.y, 20, p.x, p.y, R);
         g.addColorStop(0, "rgba(120,200,60,0.05)");
         g.addColorStop(0.75, "rgba(110,190,50,0.16)");
@@ -1283,6 +1525,7 @@ export class Renderer {
         }
         c.globalAlpha = 1;
       }
+      if ((p.sv?.n ?? 0) >= 4) this.setGround(c, p, dt);
       if (p.skillT > 0 && p.hero === "strahil") {
         // a dusty whirl + two big axes spinning round him
         const R = 175;
@@ -1517,7 +1760,7 @@ export class Renderer {
         c.restore();
         if (!this.lowFx && Math.random() < 0.15) this.particles.push({ x: q.x, y: q.y, vx: (Math.random() - 0.5) * 30, vy: -30, life: 0.4, max: 0.4, col: `hsl(${hue},90%,75%)`, size: 2 });
       }
-      const sp = projSprite(q.kind, SIDEWAYS.has(q.kind) ? frame : q.kind === PK.bee ? Math.floor(this.clock * 30 + q.id) % 2 : 0);
+      const sp = projSprite(q.kind, SIDEWAYS.has(q.kind) ? frame : q.kind === PK.bee ? Math.floor(this.clock * 30 + q.id) % 2 : q.kind === PK.ghostDog ? Math.floor(this.clock * 12 + q.id) % 4 : 0);
       if (!sp) continue;
       const base = PROJ_BASE[q.kind];
       // drawn at most twice its size (a huge area made pigs fill the screen and cost a lot to draw; the hit stays as big)
@@ -1542,7 +1785,7 @@ export class Renderer {
       }
       c.save();
       c.translate(q.x, q.y);
-      if (SIDEWAYS.has(q.kind)) {
+      if (SIDEWAYS.has(q.kind) || RUNNERS.has(q.kind)) {
         if (Math.cos(q.a) < 0) c.scale(-1, 1);
       } else if (!UPRIGHT.has(q.kind)) c.rotate(q.a);
       if (q.kind === PK.note) {
@@ -1806,7 +2049,7 @@ export class Renderer {
               }
             } else if (!T && (!blink || p.hurtT > 0)) {
               // 💪 Митьо pumped up: twice as big, feet on the same spot
-              const k = p.skillT > 0 && p.hero === "mitko" ? 2 : 1;
+              const k = p.skillT > 0 && p.hero === "mitko" ? 2 : p.hero === "mitko" && p.sv ? 1 + 0.05 * Math.min(10, p.sv.stacks) : 1;
               const w = (sp.width / 2) * k;
               const h = (sp.height / 2) * k;
               c.drawImage(sp, p.x - w / 2, p.y - 14 + sp.height / 4 - h, w, h);
@@ -1854,6 +2097,8 @@ export class Renderer {
     }
     actors.sort((a, b) => a.y - b.y);
     for (const a of actors) a.draw();
+    // 🟢 sets: emblem, particles, rage / protein bars, the 10-piece signatures
+    for (const p of v.players) if ((p.sv?.n ?? 0) >= 4 && !p.dead && !(p as { gone?: boolean }).gone && onScreen(p.x, p.y, 200)) this.setOver(c, p, dt);
 
     this.drawBubbles(c, v.players, dt, !!T);
 
@@ -2298,21 +2543,21 @@ export class Renderer {
     for (const e of v.enemies) if (e.type === "runchest") plain(e.x, e.y, "#ffd34d", "📦");
     for (const g of v.gems) if (g.k === GK.chest) arrow(g.x, g.y, "#ffd34d", "📦");
     for (const g of v.gems) if (g.k === GK.relic) arrow(g.x, g.y, "#c890ff", "💎");
-    for (const g of v.gems) if (g.k >= GK.item && g.k <= GK.item + 4) arrow(g.x, g.y, RARITY[g.k - GK.item]!.color, "🎒");
+    for (const g of v.gems) if (isItemGem(g.k)) arrow(g.x, g.y, RARITY[itemGemRarity(g.k)]!.color, "🎒");
     // 🏷️ loot labels over items on the ground (a dark box, the rarity's colour)
     c.save();
     c.font = "bold 11px Georgia, 'Times New Roman', serif";
     c.textAlign = "center";
     c.textBaseline = "middle";
     for (const g of v.gems) {
-      if (g.k < GK.item || g.k > GK.item + 4) continue;
-      const r = g.k - GK.item;
+      if (!isItemGem(g.k)) continue;
+      const r = itemGemRarity(g.k);
       const sx = (g.x - x0) * z;
       const sy = (g.y - 20 - y0) * z;
       if (sx < -80 || sy < -20 || sx > this.w + 80 || sy > this.h + 20) continue;
-      const txt = `${RARITY[r]!.name} предмет`;
+      const txt = r === 5 ? "🟢 Сет предмет" : `${RARITY[r]!.name} предмет`;
       const w = c.measureText(txt).width + 12;
-      c.fillStyle = r === 4 ? "rgba(40,4,16,0.9)" : r === 3 ? "rgba(30,14,4,0.88)" : "rgba(0,0,0,0.78)";
+      c.fillStyle = r === 5 ? "rgba(4,30,10,0.9)" : r === 4 ? "rgba(40,4,16,0.9)" : r === 3 ? "rgba(30,14,4,0.88)" : "rgba(0,0,0,0.78)";
       c.fillRect(sx - w / 2, sy - 8, w, 16);
       c.strokeStyle = RARITY[r]!.color;
       c.lineWidth = r >= 3 ? 2 : 1;

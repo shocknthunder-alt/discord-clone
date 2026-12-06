@@ -62,6 +62,8 @@ import {
   survLookKey,
   isUniquePower,
   isDeadPower,
+  isSetPiece,
+  SURV_SET_TIERS,
   survMythicValue,
   SURV_CRAFT,
   SURV_ITEM_KINDS,
@@ -75,7 +77,7 @@ import { getSocket } from "../../socket/socket";
 import { useAuthStore } from "../../store/authStore";
 import { survMusic } from "../blocks/music";
 import { DIFF_MECHANICS, HORDE_FROM, PET_TEXT, hordeOver } from "./content";
-import { MYTHIC_FLAVOUR } from "./content";
+import { MYTHIC_FLAVOUR, SET_PIECE, SURV_SETS } from "./content";
 import { DIFF_NAMES, GEAR_STAT_TEXT, ITEM_FLAVOUR, ITEM_TEXT, KIND_TEXT, RARITY, SLOT_TEXT, diffText } from "./content";
 import { COMBO_SHORT, BOSS_ULT, BOSS_TOTEMS, ULT_DESC, weaponStats, WEAPON_RANGE, RANGE_TEXT, type WeaponId as WId } from "./content";
 
@@ -1545,21 +1547,44 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         setCrafted(r.data.item);
       })
       .catch((e: { response?: { data?: { error?: string } } }) => setError(e.response?.data?.error === "Bag full" ? "Торбата е пълна." : gold ? "Не стига златото." : "Не стига прахът."));
+  /** 🟢 how many pieces of their set a hero wears */
+  const setWorn = (h: SurvHeroId) => {
+    const ids = new Set(Object.values(profile?.gear?.[h] ?? {}));
+    return (profile?.items ?? []).filter((it) => ids.has(it.id) && isSetPiece(it, h)).length;
+  };
+  /** 🟢 a set's bonuses, the ones you have lit */
+  const setBox = (h: SurvHeroId) => {
+    const s = SURV_SETS[h];
+    const n = setWorn(h);
+    return (
+      <div className="poe-set" style={{ ["--sc" as string]: s.glow }}>
+        <div className="poe-set-head">
+          {s.emblem} {s.name} <small>({n}/10)</small>
+        </div>
+        {SURV_SET_TIERS.map((k, i) => (
+          <div key={k} className={`poe-set-row ${n >= k ? "on" : ""} ${k === 10 ? "ten" : ""}`}>
+            <b>{k}:</b> {s.bonus[i]}
+          </div>
+        ))}
+      </div>
+    );
+  };
   /** an item the way the classic loot games show it: coloured header, properties, blue mods */
   const itemView = (it: SurvItem, extra?: React.ReactNode, vs?: SurvItem) => {
     const b = survItemBase(it.b);
     const t = ITEM_TEXT[it.b] ?? { name: it.b, icon: "❔" };
     const kind = b?.slot ?? "armor";
+    const set = it.r === 5 && it.h ? SURV_SETS[it.h] : null;
     return (
       <div key={it.id} className={`poe-tip r${it.r}`} style={{ ["--rc" as string]: RARITY[it.r]!.color }}>
         <div className="poe-head">
-          <b>{t.name}</b>
+          <b>{set ? `${SET_PIECE[kind] ?? t.name} ${set.of}` : t.name}</b>
           {it.r >= 2 && <span>{KIND_TEXT[kind]}</span>}
         </div>
         <div className="poe-body">
           <div className="poe-prop">
             {RARITY[it.r]!.name} {KIND_TEXT[kind]?.toLowerCase()}
-            {b?.hero ? <em> · само за {HEROES[b.hero].name}</em> : null}
+            {b?.hero || it.h ? <em> · само за {HEROES[(b?.hero ?? it.h)!].name}</em> : null}
           </div>
           <div className="poe-prop">
             Ниво на предмета: <b>{1 + it.d * 8 + it.r * 2}</b>
@@ -1571,7 +1596,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
               {GEAR_STAT_TEXT[k]?.(survMythicValue(k, v)) ?? k}
             </div>
           ))}
-          {it.r >= 3 && (
+          {set && it.h && setBox(it.h)}
+          {it.r >= 3 && it.r !== 5 && (
             <>
               <div className="poe-sep" />
               <div className="poe-flavour">{it.r === 4 ? MYTHIC_FLAVOUR : ITEM_FLAVOUR[kind]}</div>
@@ -2524,6 +2550,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
                     </div>
                     <div className="sv-doll-col">{(["amulet", "ring1", "ring2", "pants", "boots"] as SurvGearSlot[]).map(slotBox)}</div>
                   </div>
+                  {setWorn(gh) > 0 ? setBox(gh) : <small className="sv-dim sv-set-hint">🟢 Сет предметите на {HEROES[gh].name} („{SURV_SETS[gh].name}“) падат зелени — рядко, само докато играеш с този герой.</small>}
                   <div className="sv-gear-total">
                     {Object.keys(total).length ? (
                       <>

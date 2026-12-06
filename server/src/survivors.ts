@@ -420,7 +420,7 @@ survivorsRouter.post("/text-channels/:channelId/survivors/run", async (req, res)
   // the rarest first: past the cap the COMMON ones are dropped (it used to keep the first ones picked up, so the
   // mythics of a long endless game, found late, vanished — 2026-11-30)
   const lootAll = (Array.isArray(b.loot) ? (b.loot as unknown[]) : [])
-    .filter((x): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 4)
+    .filter((x): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 5)
     .sort((x, y) => y - x);
   // 🌱 a run from an older season (an unsaved one kept by the client) brings no items
   const loot = b.season === SURV_SEASON ? lootAll.slice(0, survLootCap(bosses, seconds, won)) : [];

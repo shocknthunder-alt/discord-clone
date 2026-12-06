@@ -3292,3 +3292,33 @@
 .sv-perf-ok {
   color: #7be08a !important;
 }
+
+/* 🟢 set items (2026-12-06): green, softly glowing; the set's bonuses in the tooltip / under the doll */
+.poe-cell.r5,
+.sv-doll-slot.r5 {
+  animation: sv-set-glow 2.4s ease-in-out infinite;
+}
+@keyframes sv-set-glow {
+  0%, 100% { box-shadow: 0 0 4px rgba(63, 220, 90, 0.45), inset 0 0 6px rgba(63, 220, 90, 0.25); }
+  50% { box-shadow: 0 0 12px rgba(63, 220, 90, 0.9), inset 0 0 10px rgba(63, 220, 90, 0.45); }
+}
+.poe-tip.r5 { box-shadow: 0 0 14px rgba(63, 220, 90, 0.35); }
+.poe-set {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--sc, #3fdc5a) 55%, transparent);
+  border-radius: 6px;
+  background: rgba(10, 30, 14, 0.6);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+}
+.poe-set-head { color: #3fdc5a; font-weight: 700; margin-bottom: 3px; }
+.poe-set-head small { color: #9fc8a4; font-weight: 400; }
+.poe-set-row { color: #6f7f72; }
+.poe-set-row b { color: #8a9a8c; margin-right: 2px; }
+.poe-set-row.on { color: #c8ffd0; }
+.poe-set-row.on b { color: #3fdc5a; }
+.poe-set-row.ten.on { color: #fff3b0; text-shadow: 0 0 6px var(--sc, #3fdc5a); }
+.sv-gear > div > .poe-set,
+.sv-set-hint { display: block; margin: 6px auto 0; max-width: 520px; }

@@ -1,6 +1,6 @@
 import type { SurvHeroId, SurvMapId, SurvSkinId } from "@discord-clone/shared";
 import { survItemBase } from "@discord-clone/shared";
-import { HEROES, MAPS, type EnemyId } from "./content";
+import { HEROES, MAPS, SURV_SETS, type EnemyId } from "./content";
 import { GK, PK } from "./engine";
 
 // 🧟 Шмиркленд — every picture is drawn here with canvas paths (our own folk-tale look, no image files)
@@ -252,8 +252,8 @@ interface Body {
 /** Draws the body and returns where the joints ended up (for hats, tools…). */
 function body(c: Ctx, b: Body, frame: number, before?: (r: Rig) => void): Rig {
   // 👕 worn trousers / boots change the colours
-  if (LOOK?.pants) b = { ...b, pants: GEAR_COL[LOOK.pants.b] ?? b.pants, skirt: b.skirt };
-  if (LOOK?.boots) b = { ...b, boots: GEAR_COL[LOOK.boots.b] ?? b.boots };
+  if (LOOK?.pants) b = { ...b, pants: colOf(LOOK.pants) ?? b.pants, skirt: b.skirt };
+  if (LOOK?.boots) b = { ...b, boots: colOf(LOOK.boots) ?? b.boots };
   const r = rig(frame, b.sw, b.armOut ?? 0);
   const L = b.limb ?? 1;
   const sleeve = b.sleeve ?? b.coat?.color ?? b.shirt;
@@ -1026,7 +1026,15 @@ function drawHero(c: Ctx, hero: SurvHeroId, frame: number, skin: SurvSkinId = "c
 type GearPiece = { b: string; r: number };
 type GearLook = Partial<Record<string, GearPiece>>;
 /** rarity trims: magic blue, rare yellow, unique orange (like the item names) */
-const TRIM = ["", "#8f8fff", "#ffe066", "#e0782c", "#ff3d7f"];
+const TRIM = ["", "#8f8fff", "#ffe066", "#e0782c", "#ff3d7f", "#3fdc5a"];
+/** 🟢 whose set the hero being drawn wears (set pieces take that set's colours) */
+let SET_HERO: SurvHeroId | null = null;
+function trimOf(r: number) {
+  return r === 5 && SET_HERO ? SURV_SETS[SET_HERO].accent : TRIM[r]!;
+}
+function colOf(p: GearPiece): string | undefined {
+  return p.r === 5 && SET_HERO ? SURV_SETS[SET_HERO].main : GEAR_COL[p.b];
+}
 /** the main colour of each piece */
 const GEAR_COL: Record<string, string> = {
   kalpak: "#2a2420",
@@ -1070,13 +1078,21 @@ function parseLook(key: string): GearLook {
 let LOOK: GearLook | null = null;
 
 function trimLine(c: Ctx, p: GearPiece, pts: number[], w = 1.1) {
-  if (p.r > 0) line(c, pts, TRIM[p.r]!, w);
+  if (p.r > 0) line(c, pts, trimOf(p.r), w);
 }
 /** a unique piece glows a little */
 function withGlow(c: Ctx, p: GearPiece, fn: () => void) {
   if (p.r < 3) return fn();
+  if (p.r === 5) {
+    c.save();
+    c.shadowColor = SET_HERO ? SURV_SETS[SET_HERO].glow : "#3fdc5a";
+    c.shadowBlur = 6;
+    fn();
+    c.restore();
+    return;
+  }
   c.save();
-  c.shadowColor = TRIM[p.r]!;
+  c.shadowColor = trimOf(p.r);
   c.shadowBlur = 5;
   fn();
   c.restore();
@@ -1100,7 +1116,7 @@ function gearFront(c: Ctx, hero: SurvHeroId, frame: number, look: GearLook) {
   // 👖 trousers details (the colour came through body())
   const pa = look.pants;
   if (pa) {
-    const col = GEAR_COL[pa.b] ?? "#333";
+    const col = colOf(pa) ?? "#333";
     withGlow(c, pa, () => {
       if (pa.b === "shalvari") {
         tube(c, { x: h.x + 2, y: h.y }, r.fKnee, 4.4, 4.2, col);
@@ -1114,7 +1130,7 @@ function gearFront(c: Ctx, hero: SurvHeroId, frame: number, look: GearLook) {
   // 🥾 boots details
   const bo = look.boots;
   if (bo) {
-    const col = GEAR_COL[bo.b] ?? "#222";
+    const col = colOf(bo) ?? "#222";
     withGlow(c, bo, () => {
       for (const f of [r.fFoot]) {
         if (bo.b === "botushi") {
@@ -1132,7 +1148,7 @@ function gearFront(c: Ctx, hero: SurvHeroId, frame: number, look: GearLook) {
   // 🧥 chest
   const ar = look.armor;
   if (ar) {
-    const col = GEAR_COL[ar.b] ?? "#555";
+    const col = colOf(ar) ?? "#555";
     withGlow(c, ar, () => {
       if (ar.b === "poyas") {
         line(c, [s.x - 9, h.y - 1.5, s.x + 9.5, h.y - 2], col, 4.2);
@@ -1162,7 +1178,7 @@ function gearFront(c: Ctx, hero: SurvHeroId, frame: number, look: GearLook) {
   // 📿 amulet
   const am = look.amulet;
   if (am) {
-    const col = GEAR_COL[am.b] ?? "#3a7aff";
+    const col = colOf(am) ?? "#3a7aff";
     withGlow(c, am, () => {
       line(c, [s.x - 3.5, s.y - 1, s.x + 1, s.y + 4.5, s.x + 5, s.y - 1], "#c8a050", 0.7);
       if (am.b === "monista") for (let i = -2; i <= 2; i++) ell(c, s.x + 1 + i * 1.8, s.y + 3.6 - Math.abs(i) * 0.9, 1, 1, col, "#7a5a10", 0.4);
@@ -1173,7 +1189,7 @@ function gearFront(c: Ctx, hero: SurvHeroId, frame: number, look: GearLook) {
   // 🦺 shoulders (the far one goes behind the body)
   const sd = look.shoulders;
   if (sd) {
-    const col = GEAR_COL[sd.b] ?? "#666";
+    const col = colOf(sd) ?? "#666";
     const pad = (px: number, py: number, k: number) => {
       if (sd.b === "pelerina") {
         shaded(c, [px - 5, py - 1.5, px + 5, py - 2, px + 4, py + 5, px - 4.5, py + 4.5], tone(col, k), px, py + 1, 5, 5);
@@ -1195,21 +1211,21 @@ function gearFront(c: Ctx, hero: SurvHeroId, frame: number, look: GearLook) {
   const gl = look.gloves;
   const ring = look.ring1 ?? look.ring2;
   if (gl) {
-    const col = GEAR_COL[gl.b] ?? "#553";
+    const col = colOf(gl) ?? "#553";
     const glove = (hand: P, elbow: P, k: number) => {
       tube(c, { x: hand.x + (elbow.x - hand.x) * 0.35, y: hand.y + (elbow.y - hand.y) * 0.35 }, { x: hand.x + 0.4, y: hand.y + 1.4 }, 2.6, 2.4, tone(col, k));
-      if (gl.r > 0) line(c, [hand.x + (elbow.x - hand.x) * 0.35 - 2.4, hand.y + (elbow.y - hand.y) * 0.35, hand.x + (elbow.x - hand.x) * 0.35 + 2.4, hand.y + (elbow.y - hand.y) * 0.35], TRIM[gl.r]!, 1);
+      if (gl.r > 0) line(c, [hand.x + (elbow.x - hand.x) * 0.35 - 2.4, hand.y + (elbow.y - hand.y) * 0.35, hand.x + (elbow.x - hand.x) * 0.35 + 2.4, hand.y + (elbow.y - hand.y) * 0.35], trimOf(gl.r), 1);
     };
     withGlow(c, gl, () => {
       behind(c, () => glove(r.bHand, r.bElbow, 0.7));
       glove(r.fHand, r.fElbow, 1);
     });
   }
-  if (ring) ell(c, r.fHand.x + 1, r.fHand.y + 0.6, 0.9, 0.9, ring.r > 0 ? TRIM[ring.r]! : "#f2c230");
+  if (ring) ell(c, r.fHand.x + 1, r.fHand.y + 0.6, 0.9, 0.9, ring.r > 0 ? trimOf(ring.r) : "#f2c230");
   // 🪖 head
   const he = look.helmet;
   if (he) {
-    const col = GEAR_COL[he.b] ?? "#333";
+    const col = colOf(he) ?? "#333";
     withGlow(c, he, () => {
       if (he.b === "kalpak") {
         const t = Math.min(top, y - 17);
@@ -1234,8 +1250,8 @@ function gearFront(c: Ctx, hero: SurvHeroId, frame: number, look: GearLook) {
   // ⚔️ a rare+ weapon: sparks in the hand
   const we = look.weapon;
   if (we && we.r >= 2) {
-    ell(c, r.fHand.x + 1.5, r.fHand.y - 2, 1.4, 1.4, TRIM[we.r]!);
-    ell(c, r.fHand.x - 1.2, r.fHand.y - 4.2, 0.8, 0.8, TRIM[we.r]!);
+    ell(c, r.fHand.x + 1.5, r.fHand.y - 2, 1.4, 1.4, trimOf(we.r));
+    ell(c, r.fHand.x - 1.2, r.fHand.y - 4.2, 0.8, 0.8, trimOf(we.r));
   }
 }
 
@@ -1254,6 +1270,105 @@ interface HeroCostume {
 const at = (frame: number, hero: SurvHeroId) => {
   const r = rig(frame, 10);
   return { r, s: r.sh, h: r.hip, x: r.head.x, y: r.head.y, top: r.head.y + HAT_TOP[hero] };
+};
+/** 🟢 set costumes (6+ pieces): drawn behind / over the hero */
+const SET_BACK: Partial<Record<SurvHeroId, (c: Ctx, f: number) => void>> = {
+  nikola: (c, f) => {
+    // a Tesla coil on his back: copper windings, a steel ball, a spark
+    const { s } = at(f, "nikola");
+    rr(c, s.x - 11, s.y - 10, 6, 22, 1.5, "#b8682a", OUT, 0.8);
+    for (let i = 0; i < 6; i++) line(c, [s.x - 11, s.y - 8 + i * 3.4, s.x - 5, s.y - 7 + i * 3.4], "#e89a50", 0.8);
+    ell(c, s.x - 8, s.y - 13, 4.4, 4.4, "#c8d4e0", OUT, 0.8);
+    line(c, [s.x - 8, s.y - 17, s.x - 6, s.y - 21, s.x - 9, s.y - 23, s.x - 7, s.y - 27], "#9fe8ff", 1);
+  },
+  tseko: (c, f) => {
+    // a vinyl disc on his back
+    const { s } = at(f, "tseko");
+    ell(c, s.x - 7, s.y + 4, 9, 9, "#141418", OUT, 0.8);
+    ell(c, s.x - 7, s.y + 4, 6, 6, "#232330");
+    ell(c, s.x - 7, s.y + 4, 2.4, 2.4, "#2ef2ff");
+  },
+  stana: (c, f) => {
+    // a black cloak
+    const { s, h } = at(f, "stana");
+    shaded(c, [s.x - 9, s.y - 2, s.x + 9, s.y - 2, h.x + 12, h.y + 20, h.x - 12, h.y + 20], "#151518", s.x, h.y, 10, 18);
+  },
+};
+const SET_FRONT: Partial<Record<SurvHeroId, (c: Ctx, hero: SurvHeroId, f: number) => void>> = {
+  peyo: (c, hero, f) => {
+    // a white shaggy sheepskin + bells on the belt
+    const { s, h } = at(f, hero);
+    shaded(c, [s.x - 9.5, s.y - 1, s.x + 9.5, s.y - 1, h.x + 9, h.y + 4, h.x - 9, h.y + 4], "#f2ecdc", s.x, (s.y + h.y) / 2, 9, 12);
+    for (let i = 0; i < 7; i++) ell(c, s.x - 7 + (i % 4) * 4.6, s.y + 3 + Math.floor(i / 4) * 6, 2, 1.6, "#ffffff", "rgba(150,130,100,0.7)", 0.5);
+    for (const bx of [-5, 0, 5]) ell(c, h.x + bx, h.y + 4.5, 1.6, 1.8, "#e2b23a", OUT, 0.5);
+  },
+  tseko: (c, hero, f) => {
+    // headphones + glowing sneakers
+    const { r, x, y } = at(f, hero);
+    c.beginPath();
+    c.arc(x, y - 1, 8.5, Math.PI * 1.05, Math.PI * 1.95);
+    c.strokeStyle = "#1a1a22";
+    c.lineWidth = 2;
+    c.stroke();
+    rr(c, x - 10, y - 3, 4, 6, 1.6, "#7a2cff", OUT, 0.7);
+    rr(c, x + 6, y - 3, 4, 6, 1.6, "#7a2cff", OUT, 0.7);
+    for (const ft of [r.fFoot, r.bFoot]) ell(c, ft.x + 1, ft.y, 4, 1.8, "#2ef2ff", "#ffffff", 0.6);
+  },
+  nikola: (c, hero, f) => {
+    // sparks crawling down his legs
+    const { r } = at(f, hero);
+    for (const [k, ft] of [[r.fKnee, r.fFoot], [r.bKnee, r.bFoot]] as const) line(c, [k.x, k.y, k.x + 2, (k.y + ft.y) / 2, ft.x - 1, ft.y - 1], "#9fe8ff", 0.9);
+  },
+  gitsa: (c, hero, f) => {
+    // a golden apron + a golden rolling pin
+    const { r, s, h } = at(f, hero);
+    shaded(c, [s.x - 5, s.y + 3, s.x + 5, s.y + 3, h.x + 7, h.y + 9, h.x - 7, h.y + 9], "#e8b030", s.x, h.y, 7, 10);
+    line(c, [s.x - 5, s.y + 3, s.x + 5, s.y + 3], "#fff1b0", 1);
+    line(c, [r.fHand.x - 6, r.fHand.y + 2, r.fHand.x + 6, r.fHand.y - 2], "#c8901a", 3.4);
+    line(c, [r.fHand.x - 5, r.fHand.y + 1.2, r.fHand.x + 5, r.fHand.y - 2.4], "#ffe27a", 1.2);
+  },
+  strahil: (c, hero, f) => {
+    // burning red eyes + spiked shoulders
+    const { s, x, y } = at(f, hero);
+    ell(c, x + 2.5, y - 2.5, 1.4, 1, "#ff2a1a");
+    ell(c, x + 6.5, y - 2.5, 1.4, 1, "#ff2a1a");
+    for (const sx of [-8, 8]) poly(c, [s.x + sx - 3, s.y, s.x + sx + 3, s.y, s.x + sx, s.y - 6], "#c8c8d0", OUT, 0.6);
+  },
+  vela: (c, hero, f) => {
+    // an ice crown
+    const { x, top } = at(f, hero);
+    poly(c, [x - 7, top + 2, x - 6, top - 5, x - 3, top - 1, x, top - 8, x + 3, top - 1, x + 6, top - 5, x + 7, top + 2], "#cff4ff", "#6ac8ff", 0.8);
+    ell(c, x, top - 1, 1.3, 1.3, "#ffffff");
+  },
+  gosho: (c, hero, f) => {
+    // a survakar's mask: coloured threads and little mirrors
+    const { x, top } = at(f, hero);
+    const cols = ["#ff3d3d", "#ffd34d", "#3dcf5a", "#3d8aff", "#ff5fa2"];
+    for (let i = 0; i < 9; i++) line(c, [x - 8 + i * 2, top + 2, x - 10 + i * 2.5, top - 9 - (i % 3) * 2], cols[i % 5]!, 1.4);
+    for (const mx of [-5, 0, 5]) ell(c, x + mx, top - 2, 1.7, 1.7, "#e8f4ff", "#8a8a8a", 0.5);
+  },
+  mitko: (c, hero, f) => {
+    // an orange headband + a shaker on the belt
+    const { h, x, y } = at(f, hero);
+    line(c, [x - 7, y - 6, x + 8, y - 6], "#ff8a1f", 2);
+    rr(c, h.x + 5, h.y - 4, 4, 8, 1, "#ff8a1f", OUT, 0.6);
+    rr(c, h.x + 5, h.y - 6, 4, 2.4, 0.6, "#1a1a1e");
+  },
+  stana: (c, hero, f) => {
+    // the plague doctor's beak mask + a black hood
+    const { x, y } = at(f, hero);
+    poly(c, [x - 8, y - 2, x - 6, y - 10, x + 2, y - 12, x + 8, y - 8, x + 8, y - 4], "#151518", OUT, 0.6);
+    poly(c, [x + 4, y - 2, x + 15, y + 3, x + 4, y + 2], "#d8cdb0", OUT, 0.7);
+    ell(c, x + 4, y - 3, 1.8, 1.8, "#5cff7a", OUT, 0.5);
+  },
+  uti: (c, hero, f) => {
+    // a golden toque + a black apron
+    const { s, h, x, top } = at(f, hero);
+    shaded(c, [s.x - 6, s.y + 4, s.x + 6, s.y + 4, h.x + 8, h.y + 10, h.x - 8, h.y + 10], "#141418", s.x, h.y, 8, 10);
+    ell(c, x, top - 4, 7.5, 5, "#ffd76a", OUT, 0.7);
+    line(c, [x - 6, top + 1, x + 6, top + 1], "#b8901a", 1.4);
+    poly(c, [x, top - 7, x + 0.8, top - 5, x + 2.6, top - 5, x + 1.2, top - 4, x + 1.8, top - 2, x, top - 3, x - 1.8, top - 2, x - 1.2, top - 4, x - 2.6, top - 5, x - 0.8, top - 5], "#fff6c0");
+  },
 };
 const COSTUMES: Partial<Record<SurvSkinId, HeroCostume>> = {
   disco: {
@@ -1510,10 +1625,16 @@ export function heroSprite(hero: SurvHeroId, frame: number, v: number, flip: boo
     c.translate(0, 8);
     const gear = lk ? parseLook(lk) : null;
     LOOK = gear;
+    SET_HERO = hero;
+    // 🟢 6+ set pieces: the set's own costume bits
+    const setN = gear ? Object.values(gear).filter((g) => g?.r === 5).length : 0;
+    if (setN >= 6) SET_BACK[hero]?.(c, frame);
     costumeBack(c, hero, frame, skin);
     drawHero(c, hero, frame, skin);
     LOOK = null;
     if (gear) gearFront(c, hero, frame, gear);
+    if (setN >= 6) SET_FRONT[hero]?.(c, hero, frame);
+    SET_HERO = null;
     costumeFront(c, hero, frame, skin);
     COSTUMES[skin]?.front?.(c, hero, frame);
     const tint = SKIN_TINT[skin] ?? COSTUMES[skin]?.tint;
@@ -3158,6 +3279,59 @@ PROJ_DRAW[PK.ladle] = {
     ell(c, 13, 1.2, 1.8, 1.2, "#5fa83a");
   },
 };
+// 🐕 Бай Шмирко's ghost sheepdog (set 10): a pale see-through dog, running frames
+PROJ_DRAW[PK.ghostDog] = {
+  w: 46,
+  h: 34,
+
+  draw: (c, f) => {
+    const run = Math.sin((f / 4) * Math.PI * 2);
+    c.globalAlpha = 0.85;
+    const gl = c.createRadialGradient(0, 2, 2, 0, 2, 22);
+    gl.addColorStop(0, "rgba(190,230,255,0.45)");
+    gl.addColorStop(1, "rgba(190,230,255,0)");
+    c.fillStyle = gl;
+    c.fillRect(-23, -17, 46, 34);
+    for (const [lx, ph] of [[-8, 0], [-4, Math.PI], [5, Math.PI], [9, 0]] as const) line(c, [lx, 4, lx + Math.sin(ph + (f / 4) * Math.PI * 2) * 3, 11], "#d8ecff", 2.2);
+    ell(c, 0, 1 + run * 0.6, 12, 6.5, "#e8f4ff", "rgba(90,140,200,0.8)", 0.9);
+    line(c, [-11, 0, -17, -5 + run * 2, -19, -3 + run * 2], "#e8f4ff", 2.4);
+    ell(c, 12, -4, 6, 5, "#f2f8ff", "rgba(90,140,200,0.8)", 0.9);
+    poly(c, [9, -8, 11, -13, 13, -8], "#c8dcf2", "rgba(90,140,200,0.8)", 0.6);
+    ell(c, 17, -3, 2.6, 2, "#c8dcf2");
+    ell(c, 13.5, -5, 1.1, 1.1, "#4ab8ff");
+    c.globalAlpha = 1;
+  },
+};
+// ✨ Гошо's spark (set 4)
+PROJ_DRAW[PK.spark] = {
+  w: 18,
+  h: 18,
+  draw: (c) => {
+    const gl = c.createRadialGradient(0, 0, 0, 0, 0, 9);
+    gl.addColorStop(0, "rgba(255,250,200,1)");
+    gl.addColorStop(0.4, "rgba(255,180,60,0.9)");
+    gl.addColorStop(1, "rgba(255,80,40,0)");
+    c.fillStyle = gl;
+    c.fillRect(-9, -9, 18, 18);
+    poly(c, [0, -6, 1.4, -1.4, 6, 0, 1.4, 1.4, 0, 6, -1.4, 1.4, -6, 0, -1.4, -1.4], "#fffbe0");
+  },
+};
+// 👻 Стана's plague soul (set 10): a green wisp with a face
+PROJ_DRAW[PK.soul] = {
+  w: 28,
+  h: 34,
+  draw: (c) => {
+    const gl = c.createRadialGradient(0, -2, 1, 0, -2, 14);
+    gl.addColorStop(0, "rgba(160,255,170,0.95)");
+    gl.addColorStop(1, "rgba(60,220,90,0)");
+    c.fillStyle = gl;
+    c.fillRect(-14, -17, 28, 34);
+    poly(c, [-6, -2, -5, -9, 0, -12, 5, -9, 6, -2, 4, 8, 2, 4, 0, 10, -2, 4, -4, 8], "rgba(120,255,140,0.75)", "rgba(20,120,40,0.8)", 0.7);
+    ell(c, -2.2, -5, 1.3, 1.6, "#0a2a10");
+    ell(c, 2.2, -5, 1.3, 1.6, "#0a2a10");
+    ell(c, 0, -1, 1.2, 1.4, "#0a2a10");
+  },
+};
 // 🍲 the huge pot of pork with sauerkraut (upright): legs, fire, steam, cabbage + pork on top
 PROJ_DRAW[PK.bigPot] = {
   w: 116,
@@ -3523,6 +3697,34 @@ const PICK_DRAW: Record<number, { w: number; h: number; draw: Draw }> = {
       poly(c, [-4, -4, 4, -4, 6, -9, 0, -6, -6, -9], "#a07c52", OUT, 1);
       line(c, [-8, 0, 8, 0], "#e0782c", 2.4);
       ell(c, 0, 0, 2.6, 2.6, "#e0782c", "#5a2a08", 1);
+    },
+  },
+  [GK.set]: {
+    w: 34,
+    h: 34,
+    draw: (c) => {
+      // 🟢 a set piece: a dark bundle in a green glow, a four-leaf knot
+      const gl = c.createRadialGradient(0, 2, 1, 0, 2, 17);
+      gl.addColorStop(0, "#3fdc5aee");
+      gl.addColorStop(1, "#3fdc5a00");
+      c.fillStyle = gl;
+      c.fillRect(-17, -15, 34, 32);
+      ell(c, 0, 4, 9, 8, "#1e3a22", OUT);
+      poly(c, [-4, -4, 4, -4, 6, -9, 0, -6, -6, -9], "#2a5a30", OUT, 1);
+      line(c, [-8, 0, 8, 0], "#3fdc5a", 2.4);
+      for (const [dx, dy] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) ell(c, dx!, dy!, 1.8, 1.8, "#7dff8f", "#1a6a2a", 0.5);
+    },
+  },
+  [GK.shake]: {
+    w: 24,
+    h: 30,
+    draw: (c) => {
+      // 🥤 a protein shaker
+      rr(c, -5, -6, 10, 16, 2, "#ff8a1f", OUT, 1);
+      rr(c, -5, -10, 10, 4, 1, "#1a1a1e", OUT, 1);
+      rr(c, -1.5, -13, 3, 3, 0.8, "#1a1a1e");
+      rr(c, -3.5, 0, 7, 5, 1, "#fff2e0");
+      line(c, [-3, -4, -3, 7], "rgba(255,255,255,0.45)", 1);
     },
   },
   [GK.bomb]: {
@@ -4212,6 +4414,13 @@ export function itemIcon(baseId: string, rarity: number): string {
   const c = cv.getContext("2d")!;
   const col = GEAR_COL[baseId] ?? "#8a7a60";
   const trim = TRIM[rarity] || "#c8a050";
+  if (rarity === 5) {
+    const gl = c.createRadialGradient(32, 32, 4, 32, 32, 32);
+    gl.addColorStop(0, "rgba(63,220,90,0.35)");
+    gl.addColorStop(1, "rgba(63,220,90,0)");
+    c.fillStyle = gl;
+    c.fillRect(0, 0, 64, 64);
+  }
   // weapons: the hero's own weapon picture (the rarity shows in the frame around it)
   if (base?.slot === "weapon" && base.hero) return weaponIcon(HEROES[base.hero].weapon);
   c.translate(32, 32);

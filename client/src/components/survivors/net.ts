@@ -178,6 +178,8 @@ export function encodeSnapshot(w: World, fx: Fx[], withGems: boolean): Wire {
     // 💀 the recap only when it matters (down, or the game is over)
     x.dead || w.over ? { k: x.recap.killer, l: x.recap.last, b: Object.entries(x.recap.by).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([s, d]) => [s, Math.round(d)]) } : 0,
     x.bag ?? [],
+    // 🟢 set view (index 34)
+    x.sv ? [x.sv.n, x.sv.rage, Math.round(x.sv.fury * 10), x.sv.stacks, Math.round(x.sv.drop * 10), Math.round(x.sv.ex - ox), Math.round(x.sv.ey - oy), Math.round(x.sv.et * 10)] : 0,
   ]);
 
   // effects: cap the floating numbers, they're the bulk
@@ -300,6 +302,7 @@ export function decodeSnapshot(raw: unknown, prevGems: RGem[]): Snapshot | null 
       recap: a[32] && typeof a[32] === "object" ? { killer: String((a[32] as { k?: unknown }).k ?? ""), last: ((a[32] as { l?: unknown[] }).l ?? []) as { s: string; d: number; t: number }[], by: Object.fromEntries(((a[32] as { b?: [string, number][] }).b ?? []) as [string, number][]) } : undefined,
       pet: Array.isArray(a[31]) && typeof a[31][0] === "string" ? { k: a[31][0] as string, x: (a[31][1] as number) + ox, y: (a[31][2] as number) + oy, face: (a[31][3] as number) || 1 } : null,
       tempers: Object.fromEntries(((a[28] as number[][] | undefined) ?? []).map(([id, n]) => [TEMPER_IDS[id!]!, n!]).filter(([id]) => id)),
+      sv: Array.isArray(a[34]) && a[34].length >= 8 ? { n: a[34][0] as number, rage: a[34][1] as number, fury: (a[34][2] as number) / 10, stacks: a[34][3] as number, drop: (a[34][4] as number) / 10, ex: (a[34][5] as number) + ox, ey: (a[34][6] as number) + oy, et: (a[34][7] as number) / 10 } : undefined,
       bag: Array.isArray(a[33]) ? (a[33] as unknown[]).filter((k): k is number => typeof k === "number").slice(0, 3) : [],
     } as NetPlayer & { gone: boolean; shield: boolean };
   });

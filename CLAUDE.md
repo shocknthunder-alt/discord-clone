@@ -641,6 +641,16 @@ Owner pronouns unknown: use they/them.
   pesoglavets = Рекс Едноокия (ids unchanged; relics renamed too). Pet zmeyche = 🌪️ Вихър (own storm-dragon drawing, 4 wing frames).
   Pets: with nothing of their own kinds around they fetch XP crystals too, patrol round you, and show "🐾 +N".
 - Шмиркленд bosses: from wave 4 (`BOSS_FROM`) in endless AND missions (boss rush = every wave).
+- 🟢 Шмиркленд SET ITEMS (2026-12-06, owner): rarity 5 "Сет" (#3fdc5a, `SURV_RARITY_SET`), weight = mythic/2; mythic ✧ powers are
+  dead too now (`isDeadPower` = all unique powers; mythics keep only stats). A set piece is bound to the run's hero (`SurvItem.h`,
+  server rolls it with the hero, `survItemFits` checks it); `survGearStats` counts worn pieces into gear stat `setN` (≤ 10, rides in
+  co-op gear). Texts / colours / emblem per hero = `SURV_SETS` in content.ts (bonuses at `SURV_SET_TIERS` 2/4/6/10; Митьо = set "Протеин",
+  the owner's B pick). Engine: `setOn`, `setWeapon` (weapon numbers), `setKill`, `stepSets` (timers), `stepDog` (PK.ghostDog 40),
+  `sparks` (PK.spark 41), `stepSoul` (PK.soul 42), `drinkShake` (GK.shake 17); set drops = GK.set 16 (`isItemGem`/`itemGemRarity`).
+  `Player.ss` = host state, `RPlayer.sv` (net player index 34) = what the renderer draws: ring under the feet (4), emblem + sparkles
+  (6), signatures (10, `setGround`/`setOver` in render.ts), Стоян's rage bar, Митьо's 🥤×N, Киро's echo. Sprites: set pieces take the
+  set's main/accent colours (`SET_HERO`, `colOf`/`trimOf`), 6+ pieces add `SET_BACK`/`SET_FRONT` costume bits. Gear tab: tooltip +
+  under the doll `setBox` (lit tiers). Boom kind 8 = party colours.
 - 📋 Perf report (2026-12-05, friend PS: Ryzen 5 5600G + RX 6600, game + voice choppy): ⚙️ → "Копирай отчет"
   (`survivors/perfReport.ts` `PerfMeter`: frame / step / draw / 3D ms of the last 10 s, long tasks, WebGL renderer,
   `micHealth()`, game audio, stream encoder, verdict). Audio health = `audioClock()` in micProcessing.ts (Chrome

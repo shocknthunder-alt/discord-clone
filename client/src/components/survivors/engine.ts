@@ -60,6 +60,7 @@ import {
   WEAPONS,
   WEAPON_IDS,
   weaponStats,
+  type WStats,
   type AffixId,
   type BlessingId,
   type EnemyId,
@@ -104,7 +105,34 @@ export interface RPlayer {
   skin?: SurvSkinId;
   /** 🧶 Мокош's veil is up (takes the next hit) */
   veil?: boolean;
+  /** 🟢 set: pieces worn, Стоян's rage 0..100 + fury s, Митьо's shakes, Киро's drop s + echo (x, y, s left) */
+  sv?: SetView;
 }
+export interface SetView {
+  n: number;
+  rage: number;
+  fury: number;
+  stacks: number;
+  drop: number;
+  ex: number;
+  ey: number;
+  et: number;
+}
+/** 🟢 the set's working state (host side) */
+export interface SetState {
+  t1: number;
+  t2: number;
+  rage: number;
+  rageIdle: number;
+  fury: number;
+  stacks: number;
+  chalk: number;
+  stormLeft: number;
+  drop: number;
+  echo: { x: number; y: number; t: number } | null;
+  shards: { x: number; y: number }[];
+}
+const newSetState = (): SetState => ({ t1: 4, t2: 8, rage: 0, rageIdle: 0, fury: 0, stacks: 0, chalk: 0, stormLeft: 0, drop: 0, echo: null, shards: [] });
 export interface REnemy {
   id: number;
   type: EnemyId;
@@ -210,6 +238,10 @@ export const PK = {
   /** …and what it sprays: cabbage leaves / chunks of pork */
   cabbage: 38,
   pork: 39,
+  /** 🟢 sets: Бай Шмирко's ghost sheepdogs, Гошо's sparks, Стана's plague souls */
+  ghostDog: 40,
+  spark: 41,
+  soul: 42,
 } as const;
 
 /** 🔄 Дядо Добри digs for other wares at most this many times a visit */
@@ -261,10 +293,12 @@ const MUSTACHE_WIND = 0.7;
 /** seconds a boss's poison puddle only warns before it starts to hurt */
 const POISON_ARM = 1;
 /** our things that never hit anything themselves */
-const NO_HITS = new Set<number>([PK.cauldron, PK.jack, PK.scarecrow, PK.bigPot]);
+const NO_HITS = new Set<number>([PK.cauldron, PK.jack, PK.scarecrow, PK.bigPot, PK.ghostDog, PK.soul]);
 
 /** gem kinds */
-export const GK = { blue: 0, green: 1, red: 2, coin: 3, food: 4, magnet: 5, chest: 6, bomb: 7, bag: 8, relic: 9, item: 10, cons: 15 } as const;
+export const GK = { blue: 0, green: 1, red: 2, coin: 3, food: 4, magnet: 5, chest: 6, bomb: 7, bag: 8, relic: 9, item: 10, cons: 15, set: 16, shake: 17 } as const;
+/** 🎒 rarity of an item pickup (GK.item + 0..4, GK.set = the green set piece) */
+export const itemGemRarity = (k: number) => (k === GK.set ? 5 : k - GK.item);
 /** 🎒 things you carry and use with R (up to 3): v of a GK.cons pickup */
 export const CONS = [
   { icon: "💣", name: "Бомба", desc: "голям взрив около теб + зашеметява" },
@@ -273,7 +307,7 @@ export const CONS = [
 ] as const;
 export const CONS_MAX = 3;
 /** 🎒 an item pickup is k = GK.item + rarity (10..13) */
-export const isItemGem = (k: number) => k >= GK.item && k <= GK.item + 4;
+export const isItemGem = (k: number) => (k >= GK.item && k <= GK.item + 4) || k === GK.set;
 /** map marks */
 export const MK = { shrine: 0, treasure: 1, hail: 2, charge: 3, leap: 4, nova: 5, acid: 6, portal: 7, tongue: 8, safe: 9, target: 10, share: 11, lane: 12, deal: 13, fire: 14, jar: 15, brine: 16, hoe: 17, broom: 18, merchant: 19, wisp: 20 } as const;
 /** 🛒 the merchant every 5th wave: Дядо Добри drives his cart up to you (2026-12-03, owner) */
@@ -452,6 +486,8 @@ export interface Player extends RPlayer {
   /** 📜 +damage against kinds of enemy, 🐾 the pet's level + its trick timer */
   slay: Record<string, number>;
   petLvl: number;
+  /** 🟢 set bonuses' state */
+  ss: SetState;
   /** 🐾 things fetched since the last "+N" over the pet */
   petGot: number;
   petShowT: number;
@@ -998,6 +1034,7 @@ export class World {
         slay: s.slay ?? {},
         petLvl: Math.max(1, Math.min(5, s.petLvl ?? 1)),
         petGot: 0,
+        ss: newSetState(),
         petShowT: 0,
         petAbT: 6,
         swaps: 0,
@@ -1176,6 +1213,9 @@ export class World {
       s.speed *= 1.3;
     }
     if (p.buffs.speed > 0) s.speed *= 1.4;
+    // 🟢 Митьо's set: +15% hp; every shake +5% damage
+    if (p.hero === "mitko" && (p.gear.setN ?? 0) >= 2) s.maxHp *= 1.15;
+    if (p.hero === "mitko" && p.ss?.stacks) s.might *= 1 + 0.05 * p.ss.stacks;
     // 📏 area can't grow silly: past +50% only 40% of it counts, at most +80%
     if (s.area > 1.5) s.area = Math.min(1.8, 1.5 + (s.area - 1.5) * 0.4);
     s.maxHp = Math.round(s.maxHp);
@@ -1191,6 +1231,7 @@ export class World {
     const g = p.weapons.find((w) => w.id === "chesan");
     p.auraR = g ? 140 * Math.min(2.2, weaponStats("chesan", g.lvl).area * p.st.area) * (g.evo ? 1.4 : 1) : 0;
     p.auraEvo = !!g?.evo;
+    if (p.hero === "stana" && this.setOn(p, 2)) p.auraR *= 1.25;
   }
 
   /* ───────── difficulty (by wave) ───────── */
@@ -1849,6 +1890,11 @@ export class World {
       }
     }
     if (this.shatterT > 0 && e.frozenT > 0) d *= 2;
+    if (p && p.gear.setN) {
+      // 🟢 Вела: frozen ones take +50%; Стоян in his fury hits ×3
+      if (p.hero === "vela" && e.frozenT > 0 && this.setOn(p, 4)) d *= 1.5;
+      if (p.hero === "strahil" && p.ss.fury > 0) d *= 3;
+    }
     // 🔥💧⚡☣️ elements: the weapon's element + what the enemy already has = a reaction
     const el = p && wi >= 0 ? WEAPON_ELEMENT[WEAPON_IDS[wi]!] : undefined;
     if (el && p && e.type !== "pot" && e.type !== "altar") d = this.react(e, el, d, p, wi);
@@ -1999,6 +2045,421 @@ export class World {
 
   /** ✧ mythic powers (2026-12-02): all of them go off together once every 15 s, none too strong.
    *  (Legendary ✦ powers are gone: survGearStats leaves them out.) */
+  /* ───────── 🟢 SET ITEMS (2026-12-06, owner): one green set per hero, bonuses at 2 / 4 / 6 / 10 pieces ───────── */
+
+  /** wears at least n pieces of their set (the pieces only fit their own hero) */
+  private setOn(p: Player, n: number) {
+    return (p.gear.setN ?? 0) >= n;
+  }
+
+  /** set bonuses that change the hero's own weapon numbers (on a copy) */
+  private setWeapon(p: Player, id: WeaponId, s: WStats): WStats {
+    const n = p.gear.setN ?? 0;
+    if (n < 2 || id !== HEROES[p.hero].weapon) return s;
+    const o = { ...s };
+    switch (p.hero) {
+      case "peyo":
+        o.dmg *= 1.3;
+        if (n >= 4) o.amount += 1;
+        break;
+      case "tseko":
+        o.amount += 1;
+        break;
+      case "nikola":
+        o.pierce += 1;
+        break;
+      case "gitsa":
+      case "gosho":
+        o.area *= 1.2;
+        break;
+      case "stana":
+        o.area *= 1.25;
+        break;
+      case "strahil":
+        o.dmg *= 1.25;
+        // full rage: huge axes; in the fury they fly faster too
+        if (n >= 6 && (p.ss.rage >= 100 || p.ss.fury > 0)) {
+          o.area *= 1.7;
+          o.dmg *= 1.3;
+        }
+        if (p.ss.fury > 0) o.cd *= 0.6;
+        break;
+      case "uti":
+        o.pierce += 2;
+        if (n >= 4) o.amount += 1;
+        break;
+    }
+    return o;
+  }
+
+  /** an enemy fell: rage, healing drops, shards, souls */
+  private setKill(e: Enemy, p: Player | null) {
+    // ☠️ ЧЕРНАТА СМЪРТ: whoever dies of Стана's poison flies on as a green soul
+    if (e.poisonT > 0 && e.poisonBy >= 0) {
+      const st = this.players[e.poisonBy];
+      if (st && !st.dead && st.hero === "stana" && this.setOn(st, 10) && this.projs.filter((q) => q.kind === PK.soul && !q.dead).length < 40) {
+        this.addProj(st, PK.soul, e.x, e.y - 10, rand(-60, 60), -120, { dmg: this.skillDmg(st, 35), pierce: 0, life: 3, r: 10, d: [-1, 0] });
+      }
+    }
+    if (!p || !p.gear.setN) return;
+    switch (p.hero) {
+      case "gitsa":
+        // 🥧 a banitsa that heals
+        if (this.setOn(p, 4) && Math.random() < 0.04) this.gems.push({ x: e.x, y: e.y, k: GK.food, v: 0, mag: false, sp: 0 });
+        break;
+      case "mitko":
+        // 🥤 a protein shake
+        if (this.setOn(p, 4) && Math.random() < 0.035) this.gems.push({ x: e.x, y: e.y, k: GK.shake, v: 0, mag: false, sp: 0 });
+        break;
+      case "strahil":
+        if (p.ss.fury > 0) p.ss.fury = Math.min(20, p.ss.fury + 0.35);
+        else if (this.setOn(p, 4)) {
+          const was = p.ss.rage;
+          p.ss.rage = Math.min(100, p.ss.rage + (e.boss ? 30 : e.elite ? 8 : 2));
+          p.ss.rageIdle = 0;
+          if (was < 100 && p.ss.rage >= 100) this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 56), "😡 ЯРОСТ!", "#ff4a3a"]);
+        }
+        break;
+      case "vela":
+        // ❄️ ВЕЧНА ЗИМА: frozen ones shatter into ice that freezes the next ones
+        if (e.frozenT > 0 && this.setOn(p, 10) && p.ss.shards.length < 40) p.ss.shards.push({ x: e.x, y: e.y });
+        break;
+    }
+  }
+
+  /** set timers: dogs, the bass, the endless banitsa, rage, snow, bells, protein, poison, dishes */
+  private stepSets(p: Player, dt: number) {
+    const n = p.gear.setN ?? 0;
+    const s = p.ss;
+    if (n < 4) {
+      if (p.sv) p.sv = undefined;
+      return;
+    }
+    const pi = this.players.indexOf(p);
+    s.t1 -= dt;
+    s.t2 -= dt;
+    switch (p.hero) {
+      case "peyo":
+        // 🐕 Кучетата пазачи
+        if (n >= 10 && s.t1 <= 0) {
+          s.t1 = 1;
+          for (let i = 0; i < 2; i++) {
+            if (this.projs.some((q) => !q.dead && q.owner === pi && q.kind === PK.ghostDog && q.d[0] === i)) continue;
+            this.addProj(p, PK.ghostDog, p.x + (i ? 50 : -50), p.y + 20, 0, 0, { dmg: 0, pierce: 999, life: 1e9, r: 16, d: [i, 0, 0, 0, 0.5, -1] });
+          }
+        }
+        break;
+      case "tseko": {
+        // 🔊 a bass pulse every 8 s
+        if (s.t1 <= 0) {
+          s.t1 = 8;
+          const R = 230 * Math.min(1.6, p.st.area);
+          this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), Math.round(R), 8]);
+          for (const e of this.within(p.x, p.y, R)) this.hurt(e, this.skillDmg(p, 22), p, e.x - p.x, e.y - p.y, 520);
+        }
+        // 👥 the echo keeps breaking where he started
+        if (s.echo) {
+          const ec = s.echo;
+          ec.t -= dt;
+          const inner = 150 * p.st.area;
+          const outer = 300 * p.st.area;
+          this.grid.each(ec.x, ec.y, outer, (e) => {
+            const d2 = dist2(e.x, e.y, ec.x, ec.y);
+            if (d2 > outer * outer) return;
+            if (d2 < inner * inner) {
+              if (Math.random() < dt * 5) this.hurt(e, this.skillDmg(p, 40), p, e.x - ec.x, e.y - ec.y, 50);
+            } else if (!e.boss && e.type !== "altar" && e.type !== "pot") {
+              const d = Math.sqrt(d2) || 1;
+              e.x += ((ec.x - e.x) / d) * 150 * dt;
+              e.y += ((ec.y - e.y) / d) * 150 * dt;
+            }
+          });
+          if (Math.floor(ec.t) !== Math.floor(ec.t + dt)) this.fx.push([FX.boom, Math.round(ec.x), Math.round(ec.y), Math.round(inner * 1.3), 8]);
+          if (ec.t <= 0) s.echo = null;
+        }
+        // 🔊 DROP THE BASS: every 30 s the screen freezes for 3 s, then 8 s of dashes = shockwaves
+        if (n >= 10) {
+          s.drop = Math.max(0, s.drop - dt);
+          if (s.t2 <= 0) {
+            s.t2 = 30;
+            s.drop = 8;
+            this.fx.push([FX.banner, "🔊 DROP THE BASS!", 2]);
+            this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 900, 8]);
+            for (const e of this.onScreen(p)) e.frozenT = Math.max(e.frozenT, e.boss ? 1 : 3);
+          }
+        }
+        break;
+      }
+      case "nikola":
+        if (s.stormLeft > 0) s.stormLeft -= dt;
+        break;
+      case "gitsa":
+        // 🥧 БАБА ЗНАЕ НАЙ-ДОБРЕ: the big banitsa always circles round her
+        if (n >= 10 && s.t1 <= 0) {
+          s.t1 = 1;
+          const own = this.projs.find((q) => !q.dead && q.owner === pi && q.kind === PK.bigBanitsa && q.d[4] === 1);
+          if (own) own.dmg = this.skillDmg(p, 55);
+          else
+            this.addProj(p, PK.bigBanitsa, p.x + 70, p.y, 0, 0, {
+              dmg: this.skillDmg(p, 55),
+              pierce: 999,
+              life: 1e9,
+              r: 46 * Math.min(1.6, p.st.area),
+              hitCd: 0.35,
+              knock: 200,
+              stun: 0.3,
+              d: [Math.random() * Math.PI * 2, 60, 150 * Math.min(1.5, p.st.area), 560, 1],
+            });
+        }
+        break;
+      case "strahil":
+        s.rageIdle += dt;
+        if (s.fury > 0) {
+          s.fury -= dt;
+          // 🌪️ ШИ ВА РАЗБИЯ!: the axe whirl round him (the skill's own whirl)
+          p.skillT = Math.max(p.skillT, Math.min(1, s.fury));
+          if (s.fury <= 0) {
+            s.fury = 0;
+            this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 56), "…уф", "#ffb0a0"]);
+          }
+        } else if (n >= 10 && s.rage >= 100) {
+          s.rage = 0;
+          s.fury = 8;
+          this.fx.push([FX.banner, "🪓 ШИ ВА РАЗБИЯ!", 2]);
+          this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 260, 7]);
+        } else if (s.rageIdle > 4) s.rage = Math.max(0, s.rage - 6 * dt);
+        break;
+      case "vela":
+        if (n >= 10) {
+          // ❄️ ВЕЧНА ЗИМА: the snow round her slows everything in it
+          const R = 260 * Math.min(1.6, p.st.area);
+          this.grid.each(p.x, p.y, R, (e) => {
+            if (dist2(e.x, e.y, p.x, p.y) < R * R) e.slowT = Math.max(e.slowT, 0.3);
+          });
+          for (const b of s.shards.splice(0, 4)) {
+            this.explode(p, b.x, b.y, 110 * Math.min(1.5, p.st.area), this.skillDmg(p, 30), 4, -1);
+            this.grid.each(b.x, b.y, 130, (e) => {
+              if (e.dead || e.type === "pot" || e.type === "altar" || dist2(e.x, e.y, b.x, b.y) > 130 * 130) return;
+              e.frozenT = Math.max(e.frozenT, e.boss ? 0.5 : 1.8);
+            });
+          }
+        }
+        break;
+      case "gosho":
+        // 🎆 НОВОГОДИШНА НОЩ: every 10 s the bells ring over the whole screen + fireworks
+        if (n >= 10 && s.t2 <= 0) {
+          s.t2 = 10;
+          const all = this.onScreen(p);
+          this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 60), "🔔 Сурва, сурва година!", "#ffe27a"]);
+          this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 700, 1]);
+          for (const e of all) this.stun(e, e.boss ? 0.5 : 1.5);
+          for (const e of [...all].sort(() => Math.random() - 0.5).slice(0, 10)) {
+            this.explode(p, e.x, e.y, 90 * Math.min(1.5, p.st.area), this.skillDmg(p, 35), 8, -1);
+          }
+        }
+        break;
+      case "mitko":
+        // 💪 КАШОН ПРОТЕИН: at 10 shakes he stays pumped
+        if (n >= 10 && s.stacks >= 10) p.skillT = Math.max(p.skillT, 0.5);
+        break;
+      case "stana":
+        // ☣️ the poison spreads from one enemy to the next
+        if (s.t1 <= 0) {
+          s.t1 = 0.5;
+          let spread = 0;
+          for (const e of this.within(p.x, p.y, 720)) {
+            if (spread >= 30) break;
+            if (e.poisonT <= 0 || e.poisonBy !== pi) continue;
+            this.grid.each(e.x, e.y, 100, (o) => {
+              if (spread >= 30 || o === e || o.dead || o.poisonT > 0 || o.type === "pot" || o.type === "altar") return;
+              if (dist2(o.x, o.y, e.x, e.y) > 100 * 100) return;
+              o.poisonT = 3;
+              o.poisonD = Math.max(o.poisonD, e.poisonD * 0.9);
+              o.poisonBy = pi;
+              spread++;
+              return false;
+            });
+          }
+        }
+        break;
+      case "uti":
+        // 🍽️ КУХНЯТА Е ОТВОРЕНА!: every 15 s a dish falls (sometimes all three)
+        if (n >= 10 && s.t2 <= 0) {
+          s.t2 = 15;
+          const all = Math.random() < 0.2;
+          const pick = Math.floor(Math.random() * 3);
+          const near = this.within(p.x, p.y, 420);
+          if (all || pick === 0) {
+            const t = near.length ? pickOne(near) : null;
+            const x = t ? t.x : p.x + rand(-200, 200);
+            const y = t ? t.y : p.y + rand(-200, 200);
+            this.fx.push([FX.boom, Math.round(x), Math.round(y), 110, 3]);
+            this.fx.push([FX.text, Math.round(x), Math.round(y - 40), "🔥 Скара!", "#ffb14a"]);
+            this.addProj(p, PK.fire, x, y, 0, 0, { dmg: this.skillDmg(p, 18), pierce: 999, life: 5, r: 95 * Math.min(1.5, p.st.area), hitCd: 0.4 });
+          }
+          if (all || pick === 1) {
+            for (const q of this.alive) this.heal(q, q.maxHp * 0.2);
+            this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 50), "🍽️ Табла за всички! +20% ❤️", "#7cff8a"]);
+          }
+          if (all || pick === 2) {
+            this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 90), "🍲 Още един казан!", "#ffe27a"]);
+            this.addProj(p, PK.bigPot, p.x, p.y - 80, 0, 0, { dmg: this.skillDmg(p, 22), pierce: 2, life: 5, r: 36, d: [0, Math.random() * Math.PI * 2, 0, 2] });
+          }
+          if (all) this.fx.push([FX.banner, "👨‍🍳 Пълно меню!", 2]);
+        }
+        break;
+    }
+    // what others see (and the HUD)
+    const v = p.sv ?? (p.sv = { n, rage: 0, fury: 0, stacks: 0, drop: 0, ex: 0, ey: 0, et: 0 });
+    v.n = n;
+    v.rage = Math.round(s.rage);
+    v.fury = s.fury;
+    v.stacks = s.stacks;
+    v.drop = s.drop;
+    v.ex = s.echo?.x ?? 0;
+    v.ey = s.echo?.y ?? 0;
+    v.et = s.echo?.t ?? 0;
+  }
+
+  /** enemies on (about) the screen round a player */
+  private onScreen(p: Player) {
+    const out: Enemy[] = [];
+    for (const e of this.enemies) {
+      if (e.dead || e.type === "pot" || e.type === "altar") continue;
+      if (Math.abs(e.x - p.x) < 1000 && Math.abs(e.y - p.y) < 620) out.push(e);
+    }
+    return out;
+  }
+
+  /** ✨ Гошо's sparks: a burst flying out */
+  private sparks(p: Player, x: number, y: number, n: number, dmg: number) {
+    const a0 = Math.random() * Math.PI * 2;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * Math.PI * 2;
+      const sp = rand(380, 520);
+      this.addProj(p, PK.spark, x, y - 10, Math.cos(a) * sp, Math.sin(a) * sp, { dmg, pierce: 1, life: 0.7, r: 9 });
+    }
+  }
+
+  /** ⚡ Никола's set: lightning on wet enemies ×2 (else ×1) */
+  private wetBolt(p: Player, e: Enemy) {
+    return p.hero === "nikola" && (e.wetT ?? 0) > 0 && this.setOn(p, 6) ? 2 : 1;
+  }
+
+  /** ⚡ every 5th chalk: lightning jumping over 5 enemies (set 6: it soaks them first) */
+  private setBolt(p: Player, dmg: number) {
+    const hit = new Set<number>();
+    let from = { x: p.x, y: p.y - 18 };
+    let tgt = this.nearest(p.x, p.y, 620);
+    for (let j = 0; j < 5 && tgt; j++) {
+      this.fx.push([FX.bolt, Math.round(from.x), Math.round(from.y), Math.round(tgt.x), Math.round(tgt.y)]);
+      hit.add(tgt.id);
+      if (this.setOn(p, 6)) tgt.wetT = Math.max(tgt.wetT ?? 0, 3);
+      this.hurt(tgt, dmg * this.wetBolt(p, tgt), p);
+      from = { x: tgt.x, y: tgt.y };
+      tgt = this.nearest(from.x, from.y, 260, hit);
+    }
+  }
+
+  /** 🐕 a ghost sheepdog: d = [index, 0 by him / 1 running at, target x, target y, cool-down, target id] */
+  private stepDog(q: Proj, p: Player, dt: number) {
+    q.d[4] = q.d[4]! - dt;
+    let tgt = q.d[5]! >= 0 ? this.enemies.find((e) => e.id === q.d[5] && !e.dead) : undefined;
+    if (q.d[1] === 1 && !tgt) q.d[1] = 0;
+    if (q.d[1] === 0 && q.d[4]! <= 0) {
+      const used = new Set<number>();
+      for (const o of this.projs) if (o !== q && o.kind === PK.ghostDog && !o.dead && o.d[5]! >= 0) used.add(o.d[5]!);
+      const t = this.nearest(p.x, p.y, 300, used);
+      if (t) {
+        tgt = t;
+        q.d[1] = 1;
+        q.d[5] = t.id;
+      }
+    }
+    let tx: number;
+    let ty: number;
+    let sp: number;
+    if (q.d[1] === 1 && tgt) {
+      tx = tgt.x;
+      ty = tgt.y;
+      sp = 950;
+      if (dist2(q.x, q.y, tx, ty) < (tgt.r + 18) ** 2) {
+        // 🦷 the bite: hurts + stuns
+        this.hurt(tgt, this.skillDmg(p, 40), p, tgt.x - p.x, tgt.y - p.y, 220);
+        this.stun(tgt, tgt.boss ? 0.3 : 1);
+        this.fx.push([FX.boom, Math.round(tgt.x), Math.round(tgt.y), 34, 5]);
+        q.d[1] = 0;
+        q.d[5] = -1;
+        q.d[4] = 0.55;
+      }
+    } else {
+      tx = p.x + (q.d[0] === 0 ? -56 : 56);
+      ty = p.y + 22;
+      sp = Math.max(260, Math.hypot(tx - q.x, ty - q.y) * 5);
+    }
+    const dx = tx - q.x;
+    const dy = ty - q.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 1) {
+      const step = Math.min(d, sp * dt);
+      q.vx = (dx / d) * sp;
+      q.vy = (dy / d) * sp;
+      q.x += (dx / d) * step;
+      q.y += (dy / d) * step;
+      if (Math.abs(dx) > 2) q.a = dx < 0 ? Math.PI : 0;
+    } else {
+      q.vx = q.vy = 0;
+    }
+    // too far behind (teleported / a dash): come back at once
+    if (dist2(q.x, q.y, p.x, p.y) > 900 * 900) {
+      q.x = p.x;
+      q.y = p.y;
+    }
+  }
+
+  /** ☠️ a plague soul: flies to the nearest enemy and bursts (poisoning the ones round it) */
+  private stepSoul(q: Proj, p: Player, dt: number) {
+    q.a += dt * 6;
+    let tgt = q.d[0]! >= 0 ? this.enemies.find((e) => e.id === q.d[0] && !e.dead) : undefined;
+    if (!tgt) {
+      const t = this.nearest(q.x, q.y, 480);
+      tgt = t ?? undefined;
+      q.d[0] = t ? t.id : -1;
+    }
+    if (tgt) {
+      const dx = tgt.x - q.x;
+      const dy = tgt.y - q.y;
+      const d = Math.hypot(dx, dy) || 1;
+      q.vx += ((dx / d) * 560 - q.vx) * Math.min(1, dt * 5);
+      q.vy += ((dy / d) * 560 - q.vy) * Math.min(1, dt * 5);
+      if (d < tgt.r + 16) {
+        q.dead = true;
+        const pi = this.players.indexOf(p);
+        this.explode(p, q.x, q.y, 80 * Math.min(1.5, p.st.area), q.dmg, 6, -1);
+        this.grid.each(q.x, q.y, 100, (e) => {
+          if (e.dead || e.type === "pot" || e.type === "altar" || dist2(e.x, e.y, q.x, q.y) > 100 * 100) return;
+          e.poisonT = Math.max(e.poisonT, 3);
+          e.poisonD = Math.max(e.poisonD, q.dmg * 0.3);
+          e.poisonBy = pi;
+        });
+        return;
+      }
+    }
+    q.x += q.vx * dt;
+    q.y += q.vy * dt;
+  }
+
+  /** 🥤 Митьо's protein shake: heals 5%; with all 10 pieces every one makes him bigger and stronger */
+  private drinkShake(p: Player) {
+    this.heal(p, p.maxHp * 0.05);
+    if (p.hero === "mitko" && this.setOn(p, 10) && p.ss.stacks < 10) {
+      p.ss.stacks++;
+      this.refreshStats(p);
+      if (p.ss.stacks >= 10) this.fx.push([FX.banner, "💪 КАШОН ПРОТЕИН! Митьо е напомпан!", 2]);
+      else this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 40), `🥤 ${p.ss.stacks}/10`, "#ffe27a"]);
+    } else this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 40), "🥤 +5% ❤️", "#7cff8a"]);
+  }
+
   private stepUniques(p: Player, dt: number) {
     const g = p.gear;
     if (!g.mStorm && !g.mPhoenix && !g.mCritBoom && !g.mChrono && !g.mLeech && !g.mVolley) return;
@@ -2248,12 +2709,14 @@ export class World {
     }
     if (e.poisonT > 0 && this.plague.length < 60 && e.type !== "pot") {
       for (const q of this.players) {
-        if (q.hero === "stana" && q.buffs.herbs > 0 && dist2(q.x, q.y, e.x, e.y) < 330 * 330) {
+        const cr = 330 * (this.setOn(q, 6) ? 2 : 1);
+        if (q.hero === "stana" && q.buffs.herbs > 0 && dist2(q.x, q.y, e.x, e.y) < cr * cr) {
           this.plague.push({ x: e.x, y: e.y });
           break;
         }
       }
     }
+    if (e.type !== "pot" && e.type !== "altar") this.setKill(e, p);
     e.dead = true;
     const luck = p?.st.luck ?? 0;
     this.fx.push([FX.die, Math.round(e.x), Math.round(e.y), ENEMY_IDS.indexOf(e.type)]);
@@ -2390,7 +2853,7 @@ export class World {
   /** 🎒 an item on the ground (its rarity is rolled now; the server rolls the item itself after the game) */
   private dropItem(x: number, y: number, p: Player | null) {
     const r = survRollRarity(Math.random, this.diff, p?.st.luck ?? 0);
-    this.gems.push({ x, y, k: GK.item + r, v: r, mag: false, sp: 0 });
+    this.gems.push({ x, y, k: r === 5 ? GK.set : GK.item + r, v: r, mag: false, sp: 0 });
     if (r >= 2) this.fx.push([FX.text, Math.round(x), Math.round(y - 30), `🎒 ${RARITY[r]!.name}!`, RARITY[r]!.color]);
   }
 
@@ -2528,6 +2991,15 @@ export class World {
     if (p.deal?.taken) d *= 1 + p.deal.taken;
     if (p.skillT > 0 && (p.hero === "strahil" || p.hero === "mitko")) d *= 0.5;
     if (BOSS_SRC.test(src)) d = Math.min(d, p.maxHp * BOSS_HIT_CAP);
+    // 🟢 ШИ ВА РАЗБИЯ!: Стоян can't die in his fury
+    if (p.ss.fury > 0) d = Math.max(0, Math.min(d, p.hp - 1));
+    if (p.hero === "mitko" && p.ss.stacks >= 10 && this.setOn(p, 10)) {
+      // 💦 КАШОН ПРОТЕИН: the first hit at full pump empties it
+      p.ss.stacks = 0;
+      p.skillT = Math.min(p.skillT, 0.3);
+      this.refreshStats(p);
+      this.fx.push([FX.text, Math.round(p.x), Math.round(p.y - 50), "💦 Изпусна помпата!", "#9fd0ff"]);
+    }
     if (p.gifts.perun_storm && p.gT.storm <= 0) {
       p.gT.storm = 1.2;
       this.strike(p, p.x, p.y, 320, 3 + p.gifts.perun_storm, (20 + 15 * p.gifts.perun_storm) * p.st.might);
@@ -2769,6 +3241,7 @@ export class World {
     this.stepGifts(p, dt);
     this.stepPet(p, dt);
     this.stepUniques(p, dt);
+    this.stepSets(p, dt);
     const dashing = p.dashT > 0;
 
     if (!p.remote && inp && p.bagT > 0) {
@@ -2852,6 +3325,7 @@ export class World {
         p.stormT = 0.55;
         p.storm--;
         this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 450, 1]);
+        if (this.setOn(p, 4)) this.sparks(p, p.x, p.y, 12, this.skillDmg(p, 25));
         for (const e of this.enemies) {
           if (e.dead || e.type === "pot" || dist2(e.x, e.y, p.x, p.y) > 450 * 450) continue;
           this.stun(e, e.boss ? 0.5 : 2.2);
@@ -2863,9 +3337,12 @@ export class World {
       p.stormT -= dt;
       if (p.stormT <= 0) {
         p.stormT = 0.28;
+        // 🟢 БУРЯ В КЛАСНАТА СТАЯ: the chain goes on while enemies are near (up to 15 s), every jump stronger
+        const endless = p.hero === "nikola" && this.setOn(p, 10);
+        if (endless && p.storm <= 1 && p.ss.stormLeft > 0 && this.nearest(p.x, p.y, 620)) p.storm = 2;
         p.storm--;
         const last = p.storm === 0;
-        const jumps = last ? 18 : 9;
+        const jumps = last ? 18 : endless ? 12 : 9;
         const hit = new Set<number>();
         let from = { x: p.x, y: p.y - 18 };
         let tgt = this.nearest(p.x, p.y, 620);
@@ -2874,10 +3351,11 @@ export class World {
           this.fx.push([FX.bolt, Math.round(from.x), Math.round(from.y), Math.round(tgt.x), Math.round(tgt.y)]);
           if (last || j % 3 === 0) this.fx.push([FX.boom, Math.round(tgt.x), Math.round(tgt.y), last ? 60 : 36, 4]);
           hit.add(tgt.id);
-          this.hurt(tgt, dmg, p);
+          if (p.hero === "nikola" && this.setOn(p, 6)) tgt.wetT = Math.max(tgt.wetT ?? 0, 3);
+          this.hurt(tgt, dmg * this.wetBolt(p, tgt), p);
           this.stun(tgt, 0.25);
           from = { x: tgt.x, y: tgt.y };
-          dmg *= 0.93;
+          dmg *= endless ? 1.05 : 0.93;
           tgt = this.nearest(from.x, from.y, last ? 340 : 280, hit);
         }
       }
@@ -2920,7 +3398,7 @@ export class World {
     }
     if (p.buffs.herbs > 0 && p.hero === "stana") {
       // ☠️ Чумна отвара: everything in the cloud is poisoned and slowed, the party in it heals
-      const R = 270 * p.st.area;
+      const R = 270 * p.st.area * (this.setOn(p, 6) ? 2 : 1);
       const pd = this.skillDmg(p, 40);
       const pi = this.players.indexOf(p);
       this.grid.each(p.x, p.y, R, (e) => {
@@ -2952,6 +3430,11 @@ export class World {
   private dashEnd(p: Player) {
     if (p.relics.includes("karak")) this.explode(p, p.x, p.y, 120 * p.st.area, this.skillDmg(p, 30), 3, -4, 0.3);
     if (p.gear.tDashNova) this.explode(p, p.x, p.y, 130 * p.st.area, this.skillDmg(p, p.gear.tDashNova * 0.5), 3, -4, 0.3);
+    if (p.ss.drop > 0) {
+      // 🔊 DROP THE BASS: every dash in the drop = a shockwave, ×5 damage
+      this.explode(p, p.x, p.y, 260 * Math.min(1.6, p.st.area), this.skillDmg(p, 40) * 5, 5, -1, 0.5);
+      this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 320, 8]);
+    }
     const l = p.gifts.perun_dash ?? 0;
     if (!l) return;
     const r = (90 + 20 * l) * p.st.area;
@@ -2986,61 +3469,81 @@ export class World {
     if (mate && this.jointCd <= 0) this.jointStrike(p, mate);
     switch (p.hero) {
       case "peyo": {
-        for (const dir of [1, -1]) {
-          for (let i = 0; i < 12; i++) {
-            const y = p.y + (i - 6) * 44 + rand(-12, 12);
-            this.addProj(p, PK.sheep, p.x - dir * (680 + rand(0, 160)), y, dir * 560, 0, { dmg: this.skillDmg(p, 70), pierce: 999, life: 3.4, r: 22, knock: 300, hitCd: 0.4 });
+        // 🟢 set 6: the flock is twice as big and leaves fleece that slows
+        const flocks = this.setOn(p, 6) ? 2 : 1;
+        for (let f = 0; f < flocks; f++) {
+          for (const dir of [1, -1]) {
+            for (let i = 0; i < 12; i++) {
+              const y = p.y + (i - 6) * 44 + rand(-12, 12) + f * 22;
+              this.addProj(p, PK.sheep, p.x - dir * (680 + rand(0, 160) + f * 140), y, dir * 560, 0, { dmg: this.skillDmg(p, 70), pierce: 999, life: 3.4 + f * 0.3, r: 22, knock: 300, hitCd: 0.4, slow: flocks > 1 ? 2.5 : 0 });
+            }
           }
         }
         break;
       }
       case "tseko":
+        // 🟢 set 6: an echo of him keeps breaking where he started
+        if (this.setOn(p, 6)) p.ss.echo = { x: p.x, y: p.y, t: 6 };
         p.skillT = 6;
         p.buffs.speed = Math.max(p.buffs.speed, 6);
         this.refreshStats(p);
         break;
       case "nikola":
+        p.ss.stormLeft = 15;
         p.storm = 14;
         p.stormT = 0;
         p.stormT = 0;
         break;
       case "gitsa":
         // a feast: everyone healed / back up, +60% damage and +30% speed for 8 s, three rings of banitsas
+        const full = this.setOn(p, 6);
         for (const q of this.players) {
           if (q.gone) continue;
-          if (q.dead) this.revive(q, 0.6);
-          else this.heal(q, q.maxHp * 0.6);
+          if (q.dead) this.revive(q, full ? 1 : 0.6);
+          else this.heal(q, q.maxHp * (full ? 1 : 0.6));
           q.buffs.cheers = Math.max(q.buffs.cheers, 8);
           this.refreshStats(q);
         }
-        // one huge banitsa circling round her for 6 s (2026-12-06, owner: a steady circle, not a spiral going away)
-        this.addProj(p, PK.bigBanitsa, p.x + 70, p.y, 0, 0, {
-          dmg: this.skillDmg(p, 120),
-          pierce: 999,
-          life: 6,
-          r: 52 * Math.min(1.6, p.st.area),
-          hitCd: 0.3,
-          knock: 230,
-          stun: 0.4,
-          d: [Math.random() * Math.PI * 2, 60, 165 * Math.min(1.5, p.st.area), 620],
-        });
+        // one huge banitsa circling round her for 6 s (2026-12-06, owner: a steady circle, not a spiral going away);
+        // 🟢 set 10: three more, on wider rings
+        {
+          const n = this.setOn(p, 10) ? 4 : 1;
+          const a0 = Math.random() * Math.PI * 2;
+          for (let i = 0; i < n; i++) {
+            this.addProj(p, PK.bigBanitsa, p.x + 70, p.y, 0, 0, {
+              dmg: this.skillDmg(p, 120),
+              pierce: 999,
+              life: 6,
+              r: 52 * Math.min(1.6, p.st.area) * (i ? 1.2 : 1),
+              hitCd: 0.3,
+              knock: 230,
+              stun: 0.4,
+              d: [a0 + (i / n) * Math.PI * 2, 60, 165 * Math.min(1.5, p.st.area) + (i ? 90 : 0), 620],
+            });
+          }
+        }
         break;
       case "strahil":
         // Вихър от брадви: 5 s of spinning with two big axes (see stepPlayer), 12 axes at the end
         p.skillT = 5;
         this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 180, 5]);
         break;
-      case "vela":
-        this.shatterT = 5;
+      case "vela": {
+        // 🟢 set 6: wider and longer
+        const big = this.setOn(p, 6) ? 1.4 : 1;
+        const long = this.setOn(p, 6) ? 1.5 : 1;
+        const R = 800 * big;
+        this.shatterT = 5 * long;
         for (const e of this.enemies) {
-          if (e.dead || e.type === "pot" || dist2(e.x, e.y, p.x, p.y) > 800 * 800) continue;
-          e.frozenT = e.boss ? 2 : 5;
+          if (e.dead || e.type === "pot" || dist2(e.x, e.y, p.x, p.y) > R * R) continue;
+          e.frozenT = (e.boss ? 2 : 5) * long;
           this.hurt(e, this.skillDmg(p, 40), p);
         }
         break;
+      }
       case "gosho":
-        // three waves of bells (stepPlayer, the same counter as the storm)
-        p.storm = 3;
+        // three waves of bells (stepPlayer, the same counter as the storm); 🟢 set 6: five
+        p.storm = this.setOn(p, 6) ? 5 : 3;
         p.stormT = 0;
         break;
       case "mitko":
@@ -3049,18 +3552,22 @@ export class World {
         p.buffs.might = Math.max(p.buffs.might, 8);
         p.rootT = 0;
         this.refreshStats(p);
+        if (this.setOn(p, 6)) this.heal(p, p.maxHp * 0.3);
         this.fx.push([FX.boom, Math.round(p.x), Math.round(p.y), 160, 5]);
         break;
       case "uti": {
         // 🍲 a huge pot of pork with sauerkraut lands beside him (the lid bangs everyone near) and sprays for 7 s
         this.explode(p, p.x, p.y, 170 * Math.min(1.6, p.st.area), this.skillDmg(p, 60), 3, -1, 0.5);
-        this.addProj(p, PK.bigPot, p.x - 62, p.y + 6, 0, 0, {
-          dmg: this.skillDmg(p, 26),
-          pierce: 2,
-          life: 7,
-          r: 36,
-          d: [0, Math.random() * Math.PI * 2, 0],
-        });
+        // 🟢 set 6: a second pot on his other side
+        for (let i = 0; i < (this.setOn(p, 6) ? 2 : 1); i++) {
+          this.addProj(p, PK.bigPot, p.x - 62, p.y + 6, 0, 0, {
+            dmg: this.skillDmg(p, 26),
+            pierce: 2,
+            life: 7,
+            r: 36,
+            d: [0, Math.random() * Math.PI * 2, 0, i],
+          });
+        }
         break;
       }
       case "stana":
@@ -4789,7 +5296,7 @@ export class World {
     const pi = this.players.indexOf(p);
     for (const w of p.weapons) {
       w.t -= dt;
-      const s = weaponStats(w.id, w.lvl);
+      const s = this.setWeapon(p, w.id, weaponStats(w.id, w.lvl));
       const cd = s.cd * Math.max(0.35, 1 - p.st.cooldown);
       const amount = s.amount + p.st.amount;
       const dmg = s.dmg * p.st.might * (w.id === HEROES[p.hero].weapon ? 1 + (p.gear.heroWeapon ?? 0) / 100 : 1);
@@ -4913,6 +5420,7 @@ export class World {
             d: [150 * area * (big ? 1.5 : 1)],
             weapon: wi,
           });
+          if (p.hero === "gosho" && this.setOn(p, 4)) this.sparks(p, p.x, p.y, 8, dmg * 0.6);
           break;
         }
         case "banitsa": {
@@ -4932,6 +5440,11 @@ export class World {
             if (dist2(e.x, e.y, p.x, p.y) < (r + e.r) ** 2) {
               hit++;
               this.hurt(e, dmg, p, e.x - p.x, e.y - p.y, 40, 2, wi);
+              if (p.hero === "stana" && this.setOn(p, 4) && !e.dead) {
+                e.poisonT = Math.max(e.poisonT, 3);
+                e.poisonD = Math.max(e.poisonD, dmg * 0.5);
+                e.poisonBy = pi;
+              }
             }
           });
           if (w.evo && hit) this.heal(p, 1);
@@ -4966,6 +5479,7 @@ export class World {
               life: s.dur * p.st.duration,
               r: 9 * area,
               crit: w.evo ? 3 : 2,
+              slow: p.hero === "vela" && this.setOn(p, 2) ? 1.5 : 0,
               d: [sp, 0],
               weapon: wi,
             });
@@ -4975,6 +5489,7 @@ export class World {
         case "tebeshir": {
           // thrown at the nearest enemy; bounces on to the next ones (see the hit code)
           const sp = s.speed * p.st.projSpeed;
+          if (p.hero === "nikola" && this.setOn(p, 4) && ++p.ss.chalk % 5 === 0) this.setBolt(p, dmg * 2.5);
           const used = new Set<number>();
           for (let i = 0; i < amount; i++) {
             const t = this.nearest(p.x, p.y, 620, used);
@@ -5204,7 +5719,8 @@ export class World {
         return d * 3;
       }
       if ((e.wetT ?? 0) > 0) {
-        // ⚡💧 the current runs through the wet ones next to it
+        // ⚡💧 the current runs through the wet ones next to it (🟢 Никола's set 6: ×2)
+        const wetK = p.hero === "nikola" && this.setOn(p, 6) ? 2 : 1.6;
         e.reactT = 0.5;
         say("⚡💧", "#9fd0ff");
         let n = 0;
@@ -5215,7 +5731,7 @@ export class World {
           this.fx.push([FX.bolt, Math.round(e.x), Math.round(e.y), Math.round(o.x), Math.round(o.y)]);
           this.hurt(o, d * 0.8, p, 0, 0, 0, 2, -7);
         });
-        return d * 1.6;
+        return d * wetK;
       }
     }
     return d;
@@ -5236,7 +5752,7 @@ export class World {
       if (q.dead) continue;
       q.life -= dt;
       const p = q.owner >= 0 ? this.players[q.owner] : undefined;
-      if (q.life <= 0 || (p && (p.gone || (p.dead && (q.kind === PK.kob || q.kind === PK.bee))))) {
+      if (q.life <= 0 || (p && (p.gone || (p.dead && (q.kind === PK.kob || q.kind === PK.bee || q.kind === PK.ghostDog || (q.kind === PK.bigBanitsa && q.d[4] === 1)))))) {
         // the evolved scarecrow goes out with a bang
         if (q.kind === PK.scarecrow && q.d[1] === 1 && p && q.life <= 0) this.explode(p, q.x, q.y, 170, q.dmg * 14, 2, q.weapon);
         q.dead = true;
@@ -5441,6 +5957,19 @@ export class World {
           q.y += q.vy * dt;
           q.a += dt * 17;
           break;
+        case PK.spark:
+          q.x += q.vx * dt;
+          q.y += q.vy * dt;
+          q.vx *= 1 - dt * 1.5;
+          q.vy *= 1 - dt * 1.5;
+          q.a += dt * 12;
+          break;
+        case PK.ghostDog:
+          if (p) this.stepDog(q, p, dt);
+          continue;
+        case PK.soul:
+          if (p) this.stepSoul(q, p, dt);
+          continue;
         case PK.cabbage:
         case PK.pork:
           q.x += q.vx * dt;
@@ -5455,9 +5984,10 @@ export class World {
             q.dead = true;
             continue;
           }
-          const side = p.face < 0 ? -1 : 1;
-          q.x += (p.x - side * 62 - q.x) * Math.min(1, dt * 5);
-          q.y += (p.y + 6 - q.y) * Math.min(1, dt * 5);
+          const off = q.d[3] ?? 0;
+          const side = (p.face < 0 ? -1 : 1) * (off === 1 ? -1 : 1);
+          q.x += ((off === 2 ? p.x : p.x - side * 62) - q.x) * Math.min(1, dt * 5);
+          q.y += ((off === 2 ? p.y - 80 : p.y + 6) - q.y) * Math.min(1, dt * 5);
           q.d[0]! -= dt;
           const shot = (a: number, sp: number) =>
             this.addProj(p, Math.random() < 0.55 ? PK.cabbage : PK.pork, q.x, q.y - 26, Math.cos(a) * sp, Math.sin(a) * sp, {
@@ -5725,7 +6255,11 @@ export class World {
       case GK.item + 2:
       case GK.item + 3:
       case GK.item + 4:
-        this.giveItem(g.k - GK.item);
+      case GK.set:
+        this.giveItem(itemGemRarity(g.k));
+        break;
+      case GK.shake:
+        this.drinkShake(p);
         break;
       case GK.relic: {
         const id = RELIC_IDS[g.v];

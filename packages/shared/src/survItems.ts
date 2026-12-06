@@ -58,7 +58,9 @@ export type SurvGearStat =
   | "tSkillRush"
   | "tRevive"
   | "tDashNova"
-  | "tKillHeal";
+  | "tKillHeal"
+  // 🟢 how many pieces of the hero's own set are worn (2026-12-06; only survGearStats writes it)
+  | "setN";
 /** the unique powers a legendary item can carry */
 export const SURV_UNIQUE_POWERS: SurvGearStat[] = ["uDashBolt", "uKillNova", "uLastStand", "uFireSteps", "uBurnAura", "uCritHeal", "uFullHp", "uThorns", "uGoldKill"];
 export const isUniquePower = (k: string) => (k.startsWith("u") || k.startsWith("m")) && k.length > 2 && k[1] === k[1]!.toUpperCase();
@@ -68,8 +70,9 @@ export const isUniquePower = (k: string) => (k.startsWith("u") || k.startsWith("
 export const SURV_MYTHIC_POWERS: SurvGearStat[] = ["mPhoenix", "mStorm", "mChrono", "mCritBoom"];
 /** seconds between two goes of the mythic powers */
 export const SURV_MYTHIC_EVERY = 15;
-/** legendary ✦ powers do nothing any more (2026-12-02): they're dropped from the gear sum and hidden on items */
-export const isDeadPower = (k: string) => isUniquePower(k) && !isMythicPower(k);
+/** legendary ✦ powers do nothing any more (2026-12-02), nor mythic ✧ ones (2026-12-06, owner: mythics = stats only):
+ *  dropped from the gear sum and hidden on items */
+export const isDeadPower = (k: string) => isUniquePower(k);
 export const isMythicPower = (k: string) => k.startsWith("m") && k.length > 2 && k[1] === k[1]!.toUpperCase();
 /** ✧ how strong ONE item's mythic power can be; the same power on several items STACKS (2026-12-03, owner:
  *  freeze 2 s on two items = 4 s) — each item is capped on its own, then they add up */
@@ -123,12 +126,16 @@ export const SURV_GEAR_STATS: Record<SurvGearStat, { min: number; max: number; d
   tRevive: { min: 50, max: 50 },
   tDashNova: { min: 60, max: 60 },
   tKillHeal: { min: 3, max: 3 },
+  setN: { min: 0, max: 0 },
 };
 /** stats an extra roll may pick (amount = legendary only, heroWeapon = weapons only) */
 const EXTRA_STATS: SurvGearStat[] = ["might", "maxHp", "armor", "regen", "cooldown", "area", "speed", "magnet", "luck", "crit", "xp", "greed", "skillDmg", "skillCd"];
 
 /** 0 common, 1 magic, 2 rare, 3 legendary (unique), 4 mythic (2026-12-01) */
-export const SURV_RARITY_MUL = [1, 1.4, 1.9, 2.6, 3.4];
+export const SURV_RARITY_MUL = [1, 1.4, 1.9, 2.6, 3.4, 2.8];
+/** 🟢 5 = a SET piece (2026-12-06): green, bound to one hero, bonuses at 2 / 4 / 6 / 10 worn; half as common as mythic */
+export const SURV_RARITY_SET = 5;
+export const SURV_SET_TIERS = [2, 4, 6, 10] as const;
 export const SURV_RARITY_COUNT = 5;
 export const SURV_RARITY_MAX = 4;
 /** +projectiles a weapon can roll at a difficulty */
@@ -215,6 +222,8 @@ export interface SurvItem {
   s: [SurvGearStat, number][];
   /** difficulty it dropped at */
   d: number;
+  /** 🟢 a set piece: the hero whose set it is (only they can wear it) */
+  h?: SurvHeroId;
 }
 
 export const SURV_INV_MAX = 80;
@@ -224,7 +233,8 @@ export const SURV_DIFF_MAX = 10;
 export function survRollRarity(rand: () => number, diff: number, luck = 0): number {
   const d = Math.max(0, Math.min(SURV_DIFF_MAX, diff));
   // (2026-11-30) legendary items are about twice as rare, but each carries a unique power
-  const w = [Math.max(15, 60 - 4 * d), 28 + 1.5 * d, 10 + 2 * d + luck * 20, 0.9 + 0.3 * d + luck * 2, 0.08 + 0.07 * d + luck * 0.4];
+  const myth = 0.08 + 0.07 * d + luck * 0.4;
+  const w = [Math.max(15, 60 - 4 * d), 28 + 1.5 * d, 10 + 2 * d + luck * 20, 0.9 + 0.3 * d + luck * 2, myth, myth / 2];
   let x = rand() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < w.length; i++) {
     x -= w[i]!;
@@ -248,25 +258,25 @@ function rollStat(rand: () => number, stat: SurvGearStat, rarity: number, diff: 
 }
 
 /** a whole item: the base's stat + 0..3 more (by rarity); legendary sometimes +1 projectile */
-export function survRollItem(rand: () => number, baseId: string, rarity: number, diff: number, id: string): SurvItem | null {
+export function survRollItem(rand: () => number, baseId: string, rarity: number, diff: number, id: string, hero?: SurvHeroId): SurvItem | null {
   const base = survItemBase(baseId);
   if (!base) return null;
-  const r = Math.max(0, Math.min(SURV_RARITY_MAX, Math.floor(rarity)));
+  let r = Math.max(0, Math.min(SURV_RARITY_SET, Math.floor(rarity)));
+  if (r === SURV_RARITY_SET && !hero && !base.hero) r = 3; // a set piece needs its hero
+  const setHero = r === SURV_RARITY_SET ? (base.hero ?? hero) : undefined;
   const s: [SurvGearStat, number][] = [[base.main, rollStat(rand, base.main, r, diff)]];
   const pool = EXTRA_STATS.filter((x) => x !== base.main);
-  for (let i = 0; i < Math.min(r, 3) + (r === 4 ? 1 : 0); i++) {
+  for (let i = 0; i < (r === SURV_RARITY_SET ? 3 : Math.min(r, 3) + (r === 4 ? 1 : 0)); i++) {
     const k = Math.floor(rand() * pool.length);
     const stat = pool.splice(k, 1)[0]!;
     s.push([stat, rollStat(rand, stat, r, diff)]);
   }
   // 🎯 +projectiles only on weapons (rare 15%, legendary 30%, mythic 50%)
-  if (base.slot === "weapon" && r >= 2 && rand() < [0, 0, 0.15, 0.3, 0.5][r]!) s.push(["amount", rollStat(rand, "amount", r, diff)]);
-  if (r === 4) {
-    // ✧ a mythic item: a mythic power on top
-    const m = SURV_MYTHIC_POWERS[Math.floor(rand() * SURV_MYTHIC_POWERS.length)]!;
-    s.push([m, rollStat(rand, m, r, diff)]);
-  }
-  return { id, b: base.id, r, s, d: Math.max(0, Math.min(SURV_DIFF_MAX, diff)) };
+  if (base.slot === "weapon" && r >= 2 && rand() < [0, 0, 0.15, 0.3, 0.5, 0.3][r]!) s.push(["amount", rollStat(rand, "amount", r, diff)]);
+  // (2026-12-06, owner) mythic items no longer get a ✧ power — only their stats
+  const it: SurvItem = { id, b: base.id, r, s, d: Math.max(0, Math.min(SURV_DIFF_MAX, diff)) };
+  if (setHero) it.h = setHero;
+  return it;
 }
 
 /** what drops: one of the 9 kinds of thing (the weapon = the hero's own) */
@@ -275,16 +285,18 @@ export function survRollDrop(rand: () => number, hero: SurvHeroId, rarity: numbe
   const kind = DROP_KINDS[Math.floor(rand() * DROP_KINDS.length)]!;
   const pool = SURV_ITEM_BASES.filter((b) => b.slot === kind && (!b.hero || b.hero === hero));
   const base = pool[Math.floor(rand() * pool.length)] ?? SURV_ITEM_BASES.find((b) => b.slot === "armor")!;
-  return survRollItem(rand, base.id, rarity, diff, id);
+  return survRollItem(rand, base.id, rarity, diff, id, hero);
 }
 
 export const survItemFits = (item: SurvItem, hero: SurvHeroId, slot: SurvGearSlot) => {
   const b = survItemBase(item.b);
-  return !!b && b.slot === slotKind(slot) && (!b.hero || b.hero === hero);
+  return !!b && b.slot === slotKind(slot) && (!b.hero || b.hero === hero) && (!item.h || item.h === hero);
 };
+/** 🟢 is it a piece of this hero's set */
+export const isSetPiece = (item: SurvItem, hero?: SurvHeroId) => item.r === SURV_RARITY_SET && !!item.h && (!hero || item.h === hero);
 
 /** gold for breaking an item down */
-export const survSalvageGold = (item: SurvItem) => Math.round([12, 35, 90, 220, 600][item.r]! * (1 + 0.15 * item.d));
+export const survSalvageGold = (item: SurvItem) => Math.round([12, 35, 90, 220, 600, 800][item.r]! * (1 + 0.15 * item.d));
 
 /** the sum of the stats of what a hero wears */
 export function survGearStats(items: SurvItem[] | undefined, worn: Partial<Record<SurvGearSlot, string>> | undefined, hero: SurvHeroId): Partial<Record<SurvGearStat, number>> {
@@ -295,7 +307,8 @@ export function survGearStats(items: SurvItem[] | undefined, worn: Partial<Recor
     if (!it || used.has(it.id) || !survItemFits(it, hero, slot)) continue;
     used.add(it.id);
     // +projectiles count from the weapon only (2026-12-01); legendary ✦ powers are gone (2026-12-02)
-    for (const [k, v] of it.s) if ((k !== "amount" || slot === "weapon") && !isDeadPower(k)) out[k] = (out[k] ?? 0) + survMythicValue(k, v);
+    for (const [k, v] of it.s) if ((k !== "amount" || slot === "weapon") && !isDeadPower(k) && k !== "setN") out[k] = (out[k] ?? 0) + survMythicValue(k, v);
+    if (isSetPiece(it, hero)) out.setN = (out.setN ?? 0) + 1;
   }
   if (out.amount) out.amount = Math.min(SURV_AMOUNT_MAX, out.amount);
   return out;
@@ -307,7 +320,7 @@ export function cleanSurvGearStats(v: unknown): Partial<Record<SurvGearStat, num
   for (const k of Object.keys(SURV_GEAR_STATS) as SurvGearStat[]) {
     const x = (v as Record<string, unknown>)[k];
     // ten items, legendary at difficulty 10 ≈ 15 × 2.6 × 1.6 each
-    if (typeof x === "number" && Number.isFinite(x) && x > 0) if (!isDeadPower(k)) out[k] = Math.min(k === "amount" ? SURV_AMOUNT_MAX : isMythicPower(k) ? (SURV_MYTHIC_CAP[k] ?? 100) * 10 : isUniquePower(k) ? 200 : 600, x);
+    if (typeof x === "number" && Number.isFinite(x) && x > 0) if (!isDeadPower(k)) out[k] = Math.min(k === "amount" ? SURV_AMOUNT_MAX : k === "setN" ? 10 : isMythicPower(k) ? (SURV_MYTHIC_CAP[k] ?? 100) * 10 : isUniquePower(k) ? 200 : 600, x);
   }
   return out;
 }
@@ -320,13 +333,17 @@ export function cleanSurvItems(v: unknown): SurvItem[] {
     if (!x || typeof x !== "object") continue;
     const it = x as Record<string, unknown>;
     if (typeof it.id !== "string" || seen.has(it.id) || typeof it.b !== "string" || !survItemBase(it.b)) continue;
-    const r = typeof it.r === "number" ? Math.max(0, Math.min(SURV_RARITY_MAX, Math.floor(it.r))) : 0;
+    let r = typeof it.r === "number" ? Math.max(0, Math.min(SURV_RARITY_SET, Math.floor(it.r))) : 0;
+    const h = typeof it.h === "string" && /^[a-z]{2,12}$/.test(it.h) ? (it.h as SurvHeroId) : undefined;
+    if (r === SURV_RARITY_SET && !h) r = 3;
     const d = typeof it.d === "number" ? Math.max(0, Math.min(SURV_DIFF_MAX, Math.floor(it.d))) : 0;
     const s = Array.isArray(it.s)
       ? (it.s as unknown[]).filter((p): p is [SurvGearStat, number] => Array.isArray(p) && typeof p[0] === "string" && p[0] in SURV_GEAR_STATS && typeof p[1] === "number" && Number.isFinite(p[1]))
       : [];
     seen.add(it.id);
-    out.push({ id: it.id, b: it.b, r, s, d });
+    const item: SurvItem = { id: it.id, b: it.b, r, s, d };
+    if (r === SURV_RARITY_SET && h) item.h = h;
+    out.push(item);
     if (out.length >= SURV_INV_MAX) break;
   }
   return out;
@@ -364,7 +381,7 @@ export function survLookKey(items: SurvItem[] | undefined, worn: Partial<Record<
 }
 /** only well-formed looks get through (they end up in a canvas cache key) */
 export const cleanSurvLook = (v: unknown): string =>
-  typeof v === "string" && v.length <= 400 && /^([a-z0-9]+:[a-z]+:[0-4])?(,[a-z0-9]+:[a-z]+:[0-4])*$/.test(v) ? v : "";
+  typeof v === "string" && v.length <= 400 && /^([a-z0-9]+:[a-z]+:[0-5])?(,[a-z0-9]+:[a-z]+:[0-5])*$/.test(v) ? v : "";
 
 /* ───────────── 🐾 pets (2026-11-27): bought for gold, one goes with you, it fetches things ───────────── */
 
@@ -381,7 +398,7 @@ export const isSurvPet = (v: unknown): v is SurvPetId => typeof v === "string" &
 
 /** dust from recycling an item (by rarity, a bit more for harder difficulties) */
 // (2026-12-01) twice as much dust
-export const survSalvageDust = (item: SurvItem) => Math.round([2, 6, 16, 40, 120][item.r]! * (1 + 0.1 * item.d));
+export const survSalvageDust = (item: SurvItem) => Math.round([2, 6, 16, 40, 120, 150][item.r]! * (1 + 0.1 * item.d));
 /** crafting: pick a kind of thing, pay dust, get one of a random rarity (better tiers cost more) */
 export const SURV_CRAFT: { cost: number; weights: [number, number, number, number, number] }[] = [
   // (2026-11-30) three times cheaper, (2026-12-01) twice as dear again

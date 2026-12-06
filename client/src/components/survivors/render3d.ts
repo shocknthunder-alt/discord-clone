@@ -985,8 +985,8 @@ export class Renderer3D {
       "gems",
       () => {
         const cells: HTMLCanvasElement[] = [];
-        for (let k = 0; k <= GK.item + 4; k++) cells.push(pickupSprite(k) ?? document.createElement("canvas"));
-        return { cells, cols: 15, w: 20, h: 20 };
+        for (let k = 0; k <= GK.shake; k++) cells.push(pickupSprite(k) ?? document.createElement("canvas"));
+        return { cells, cols: 18, w: 20, h: 20 };
       },
       1500,
     );
@@ -1338,7 +1338,7 @@ export class Renderer3D {
     h.lx = p.x;
     h.ly = p.y;
     h.root.position.set(p.x, 0, p.y + 16);
-    h.root.scale.setScalar(p.skillT > 0 && p.hero === "mitko" ? 1.8 : 1);
+    h.root.scale.setScalar(p.skillT > 0 && p.hero === "mitko" ? 1.8 : p.hero === "mitko" && p.sv ? 1 + 0.04 * Math.min(10, p.sv.stacks) : 1);
     h.root.rotation.set(0, h.yaw, 0);
     h.body.rotation.set(0, 0, 0);
     h.body.position.set(0, 0, 0);
