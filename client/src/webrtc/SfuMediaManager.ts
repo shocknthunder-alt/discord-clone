@@ -394,14 +394,23 @@ export class SfuMediaManager {
       this.callbacks.onCameraStream(userId, stream);
     } else if (isScreen) {
       const stream = this.remoteScreenStreams.get(userId) ?? new MediaStream();
-      // Only one video / one screen-audio track should ever be live per user at once — drop
-      // any stale same-kind track first (mirrors the old mesh manager's black-frame fix).
-      for (const track of stream.getTracks()) {
-        if (track.kind === consumer.track.kind) stream.removeTrack(track);
-      }
-      stream.addTrack(consumer.track);
-      this.remoteScreenStreams.set(userId, stream);
-      this.callbacks.onScreenStream(userId, stream);
+      const swapIn = () => {
+        // Only one video / one screen-audio track should ever be live per user at once — drop
+        // any stale same-kind track first (mirrors the old mesh manager's black-frame fix).
+        for (const track of stream.getTracks()) {
+          if (track.kind === consumer.track.kind && track !== consumer.track) stream.removeTrack(track);
+        }
+        if (!stream.getTracks().includes(consumer.track)) stream.addTrack(consumer.track);
+        this.remoteScreenStreams.set(userId, stream);
+        this.callbacks.onScreenStream(userId, stream);
+      };
+      // (2026-12-06) the streamer's "refresh encoder" swaps the producer: the picture used to go black for ~1 s until the
+      // new one's first keyframe. The old (frozen) picture now stays until the new track has decoded a frame.
+      if (consumer.track.kind === "video" && stream.getVideoTracks().length > 0) {
+        void this.firstFrame(consumer).then(() => {
+          if (this.consumers.get(producerId) === consumer && !consumer.closed) swapIn();
+        });
+      } else swapIn();
     } else {
       const stream = this.remoteAudioStreams.get(userId) ?? new MediaStream();
       stream.addTrack(consumer.track);
@@ -440,6 +449,20 @@ export class SfuMediaManager {
       this.callbacks.onCameraStream(meta.userId, null);
     } else if (meta.isScreen) {
       const stream = this.remoteScreenStreams.get(meta.userId);
+      if (stream && consumer.track.kind === "video") {
+        // Keep the last (frozen) frame up to 2.5 s: a refreshed encoder brings the new picture in that time and swaps
+        // it in (see consume); a stream that really ended is let go after that.
+        const dead = consumer.track;
+        const userId = meta.userId;
+        setTimeout(() => {
+          if (this.remoteScreenStreams.get(userId) !== stream || !stream.getTracks().includes(dead)) return;
+          stream.removeTrack(dead);
+          const still = stream.getTracks().length > 0;
+          this.callbacks.onScreenStream(userId, still ? stream : null);
+          if (!still) this.remoteScreenStreams.delete(userId);
+        }, 2500);
+        return;
+      }
       stream?.removeTrack(consumer.track);
       const stillHasTracks = !!stream && stream.getTracks().length > 0;
       this.callbacks.onScreenStream(meta.userId, stillHasTracks ? stream! : null);
@@ -450,6 +473,28 @@ export class SfuMediaManager {
       this.callbacks.onAudioStream(meta.userId, stream ?? null);
     }
   };
+
+  /** resolves once a video consumer has decoded its first frame (or after 3 s) */
+  private firstFrame(consumer: MsTypes.Consumer): Promise<void> {
+    return new Promise((resolve) => {
+      const t0 = Date.now();
+      const tick = () => {
+        if (consumer.closed || Date.now() - t0 > 3000) return resolve();
+        consumer
+          .getStats()
+          .then((report) => {
+            let decoded = 0;
+            report.forEach((s: { type?: string; framesDecoded?: number }) => {
+              if (s.type === "inbound-rtp") decoded += s.framesDecoded ?? 0;
+            });
+            if (decoded > 0) resolve();
+            else setTimeout(tick, 80);
+          })
+          .catch(() => setTimeout(tick, 80));
+      };
+      tick();
+    });
+  }
 
   private handlePeerLeft = ({ userId }: { userId: string }) => {
     this.knownUserIds.delete(userId);

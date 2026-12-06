@@ -117,7 +117,12 @@ function MemberRow({ m, voice, offline, onClick }: { m: MemberDTO; voice?: strin
             <GameIcon userId={m.userId} className="member-game-icon" /> {tr("Играе", "Playing")} <b>{m.activity.name}</b>
           </span>
         )}
-        {voice && <span className="member-sub">🔊 {voice}</span>}
+        {/* (2026-12-06) "🔊 Dota 2" read like a game being played — it is the VOICE CHANNEL's name */}
+        {voice && (
+          <span className="member-sub" title={tr("Гласов канал", "Voice channel")}>
+            🔊 {tr("в канал", "in")} {voice}
+          </span>
+        )}
       </span>
     </button>
   );
