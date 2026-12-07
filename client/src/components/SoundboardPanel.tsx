@@ -15,11 +15,16 @@ import { playSoundboardClip } from "../utils/soundboardPlayer";
 import "./soundboard.css";
 import WaveformTrimmer, { encodeSelectionWav } from "./WaveformTrimmer";
 import { tr } from "../i18n";
+import { captureWindow, fmtTime, mediaDuration } from "../utils/longAudio";
 
 const MAX_SEC = 10;
 /** The source file may be long — you cut a ≤10 s part out of it. */
-const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
-const MAX_SOURCE_SEC = 180;
+const MAX_SOURCE_BYTES = 300 * 1024 * 1024;
+const MAX_SOURCE_SEC = 3600 + 60;
+/** Longer files are not decoded whole: you pick a place, a window around it is pulled out. */
+const LONG_SEC = 300;
+const WIN_BEFORE = 4;
+const WIN_AFTER = 20;
 const QUICK_EMOJIS = ["🔊", "😂", "🎺", "🥁", "💥", "👏", "😱", "🐐", "💀", "🔥", "🤡", "🎉"];
 
 /** Decodes a local audio file so it can be drawn and cut. */
@@ -44,9 +49,13 @@ interface Editing {
   /** The part to keep, seconds. */
   start: number;
   end: number;
+  /** A long file: object URL + its length; `at` = the picked place, `from` = where the pulled-out window starts. */
+  long: { url: string; duration: number } | null;
+  at: number;
+  from: number;
 }
 
-const EMPTY: Editing = { id: null, name: "", emoji: "🔊", volume: 80, file: null, buffer: null, start: 0, end: 0 };
+const EMPTY: Editing = { id: null, name: "", emoji: "🔊", volume: 80, file: null, buffer: null, start: 0, end: 0, long: null, at: 0, from: 0 };
 
 /** The soundboard panel: click a tile to play it for everyone in the voice channel. */
 export default function SoundboardPanel({ onClose }: { onClose: () => void }) {
@@ -64,6 +73,13 @@ export default function SoundboardPanel({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [lastPlayed, setLastPlayed] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const listenRef = useRef<HTMLAudioElement>(null);
+  const [listening, setListening] = useState(false);
+  const [capturing, setCapturing] = useState<number | null>(null);
+  const longUrl = editing?.long?.url;
+  useEffect(() => () => {
+    if (longUrl) URL.revokeObjectURL(longUrl);
+  }, [longUrl]);
 
   useEffect(() => {
     if (!serverId) return;
@@ -91,20 +107,55 @@ export default function SoundboardPanel({ onClose }: { onClose: () => void }) {
   async function pickFile(file: File | undefined) {
     if (!file || !editing) return;
     setError(null);
-    if (file.size > MAX_SOURCE_BYTES) return setError(tr("Файлът е над 25 MB.", "The file is over 25 MB."));
+    if (file.size > MAX_SOURCE_BYTES) return setError(tr("Файлът е над 300 MB.", "The file is over 300 MB."));
+    const name = editing.name || file.name.replace(/\.[^.]+$/, "").slice(0, 32);
     try {
+      const url = URL.createObjectURL(file);
+      const duration = await mediaDuration(url).catch(() => 0);
+      if (duration > MAX_SOURCE_SEC) {
+        URL.revokeObjectURL(url);
+        return setError(tr("Файлът е над 1 час — избери по-кратък.", "The file is over an hour — pick a shorter one."));
+      }
+      if (duration > LONG_SEC) {
+        setEditing({ ...editing, file, buffer: null, long: { url, duration }, at: 0, from: 0, start: 0, end: 0, name });
+        return;
+      }
+      URL.revokeObjectURL(url);
       const buffer = await decodeFile(file);
-      if (buffer.duration > MAX_SOURCE_SEC) return setError(tr("Файлът е над 3 минути — избери по-кратък.", "The file is over 3 minutes — pick a shorter one."));
-      setEditing({
-        ...editing,
-        file,
-        buffer,
-        start: 0,
-        end: Math.min(buffer.duration, MAX_SEC),
-        name: editing.name || file.name.replace(/\.[^.]+$/, "").slice(0, 32),
-      });
+      if (buffer.duration > MAX_SOURCE_SEC) return setError(tr("Файлът е над 1 час — избери по-кратък.", "The file is over an hour — pick a shorter one."));
+      setEditing({ ...editing, file, buffer, long: null, from: 0, start: 0, end: Math.min(buffer.duration, MAX_SEC), name });
     } catch (err) {
       setError(err instanceof Error ? err.message : tr("Не може да се прочете файлът.", "The file can't be read."));
+    }
+  }
+
+  function listen() {
+    const a = listenRef.current;
+    if (!a || !editing?.long) return;
+    if (!a.paused) {
+      a.pause();
+      return;
+    }
+    a.currentTime = editing.at;
+    void a.play();
+  }
+
+  async function takeWindow() {
+    if (!editing?.long) return;
+    listenRef.current?.pause();
+    const { url, duration } = editing.long;
+    const from = Math.max(0, editing.at - WIN_BEFORE);
+    const to = Math.min(duration, editing.at + WIN_AFTER);
+    setError(null);
+    setCapturing(0);
+    try {
+      const buffer = await captureWindow(url, from, to, (k) => setCapturing(k));
+      const start = Math.min(editing.at - from, Math.max(0, buffer.duration - 0.5));
+      setEditing((ed) => (ed ? { ...ed, buffer, from, start, end: Math.min(buffer.duration, start + MAX_SEC) } : ed));
+    } catch {
+      setError(tr("Това парче не се отвори — пробвай пак или друг файл (mp3 / m4a / ogg / wav).", "That part couldn't be opened — try again or another file (mp3 / m4a / ogg / wav)."));
+    } finally {
+      setCapturing(null);
     }
   }
 
@@ -229,16 +280,84 @@ export default function SoundboardPanel({ onClose }: { onClose: () => void }) {
                 {editing.file ? tr("Друг файл…", "Another file…") : tr("Избери файл…", "Pick a file…")}
               </button>
               <span className="sb-file">
-                {editing.file && editing.buffer
-                  ? `${editing.file.name} · ${editing.buffer.duration.toFixed(1)} ${tr("сек", "s")}`
-                  : tr("mp3 / ogg / wav, до 3 мин", "mp3 / ogg / wav, up to 3 min")}
+                {editing.file && editing.long
+                  ? `${editing.file.name} · ${fmtTime(editing.long.duration)}`
+                  : editing.file && editing.buffer
+                    ? `${editing.file.name} · ${editing.buffer.duration.toFixed(1)} ${tr("сек", "s")}`
+                    : tr("mp3 / m4a / ogg / wav, до 1 час", "mp3 / m4a / ogg / wav, up to an hour")}
               </span>
               <input ref={fileRef} type="file" accept="audio/*" hidden onChange={(e) => void pickFile(e.target.files?.[0])} />
             </div>
           )}
+          {!editing.id && editing.long && !editing.buffer && (
+            <div className="sb-long">
+              <div className="sb-long-help">
+                {tr("Дълъг файл: намери мястото (пусни и спри, където искаш), после „Вземи парче оттук“.", "A long file: find the place (play and stop where you want), then “Take a part from here”.")}
+              </div>
+              <audio
+                ref={listenRef}
+                src={editing.long.url}
+                preload="metadata"
+                onPlay={() => setListening(true)}
+                onPause={() => setListening(false)}
+                onTimeUpdate={(e) => {
+                  const t = e.currentTarget.currentTime;
+                  if (!e.currentTarget.paused) setEditing((ed) => (ed ? { ...ed, at: t } : ed));
+                }}
+              />
+              <div className="sb-row">
+                <button className="sb-btn" onClick={listen} disabled={capturing !== null} title={tr("Слушай оттук", "Listen from here")}>
+                  {listening ? "⏸" : "▶"}
+                </button>
+                <button className="sb-btn" onClick={() => setEditing({ ...editing, at: Math.max(0, editing.at - 5) })} disabled={capturing !== null}>
+                  −5
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={editing.long.duration}
+                  step={0.5}
+                  value={editing.at}
+                  disabled={capturing !== null}
+                  aria-label={tr("Място във файла", "Place in the file")}
+                  onChange={(e) => {
+                    const at = Number(e.target.value);
+                    if (listenRef.current && !listenRef.current.paused) listenRef.current.currentTime = at;
+                    setEditing({ ...editing, at });
+                  }}
+                />
+                <button
+                  className="sb-btn"
+                  onClick={() => setEditing({ ...editing, at: Math.min(editing.long!.duration, editing.at + 5) })}
+                  disabled={capturing !== null}
+                >
+                  +5
+                </button>
+                <span className="sb-volume-value sb-long-time">
+                  {fmtTime(editing.at)} / {fmtTime(editing.long.duration)}
+                </span>
+              </div>
+              <div className="sb-row">
+                <button className="sb-btn primary" onClick={() => void takeWindow()} disabled={capturing !== null}>
+                  {capturing !== null ? `⏳ ${Math.round(capturing * 100)}%` : `✂️ ${tr("Вземи парче оттук", "Take a part from here")}`}
+                </button>
+                <span className="sb-file">{tr(`≈ ${WIN_BEFORE + WIN_AFTER} сек около мястото`, `≈ ${WIN_BEFORE + WIN_AFTER} s around the place`)}</span>
+              </div>
+            </div>
+          )}
+          {!editing.id && editing.long && editing.buffer && (
+            <div className="sb-row">
+              <button className="sb-btn" onClick={() => setEditing({ ...editing, buffer: null })}>
+                📍 {tr("Друго място", "Another place")}
+              </button>
+              <span className="sb-file">
+                {fmtTime(editing.from + editing.start)} – {fmtTime(editing.from + editing.end)}
+              </span>
+            </div>
+          )}
           {!editing.id && editing.buffer && (
             <WaveformTrimmer
-              key={editing.file?.name + String(editing.buffer.length)}
+              key={editing.file?.name + String(editing.buffer.length) + String(editing.from)}
               buffer={editing.buffer}
               start={editing.start}
               end={editing.end}

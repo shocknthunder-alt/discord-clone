@@ -83,6 +83,10 @@ Owner pronouns unknown: use they/them.
   current password hash (single use). E-mail only if Render env `BREVO_API_KEY` + `MAIL_FROM` are set;
   otherwise the server OWNER makes a 24 h link (Членове → person → 🔑 Линк за нова парола).
 
+- **Soundboard sources up to 1 h / 300 MB** (2026-12-07, `SoundboardPanel.tsx`): ≤ 5 min (`LONG_SEC`) decoded whole as before;
+  longer = pick a place (slider + ▶ listen) → `utils/longAudio.ts` `captureWindow` pulls out ~24 s (2× playback, no pitch keep,
+  into a 96 kHz AudioContext → 48 kHz samples; any playable format, exact position) → WaveformTrimmer. Only the ≤ 10 s cut is
+  uploaded. e2e `31-soundboard-long` (SB_FILES=a.mp3;b.webm for more formats).
 - **Clips / voice messages / watch together / overlay** (2026-11-15):
   - Attachments ride in `imageUrl` with a URL fragment (`#voice=<ms>.<peaks>`, `#clip=<ms>`,
     `client/src/utils/attachments.ts`), uploaded to Cloudinary `video/upload` (clips play the `.mp4`
