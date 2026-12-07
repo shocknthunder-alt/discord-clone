@@ -7,6 +7,7 @@ import { socketAuthMiddleware } from "./socketAuth.js";
 import { registerMediaSocket } from "./socketHandlers.js";
 import { initWorkerPool } from "./workerPool.js";
 import { startStreamStatsLogger } from "./streamStats.js";
+import { bridgeFakeOut, initDiscordBridge } from "./discordBridge.js";
 
 async function main() {
   await initWorkerPool();
@@ -15,12 +16,14 @@ async function main() {
   const app = express();
   app.use(cors({ origin: env.CLIENT_ORIGIN }));
   app.get("/health", (_req, res) => res.json({ ok: true }));
+  if (process.env.BRIDGE_FAKE === "1") app.get("/__bridge", (_req, res) => res.json(bridgeFakeOut()));
 
   const httpServer = createServer(app);
   const io = new IOServer(httpServer, {
     cors: { origin: env.CLIENT_ORIGIN },
   });
 
+  initDiscordBridge(io);
   io.use(socketAuthMiddleware);
   io.on("connection", (socket) => {
     registerMediaSocket(io, socket);

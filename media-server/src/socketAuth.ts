@@ -11,6 +11,7 @@ export function socketAuthMiddleware(socket: Socket, next: (err?: Error) => void
   try {
     const payload = jwt.verify(token, env.JWT_SECRET) as { userId: string };
     socket.data.userId = payload.userId;
+    socket.data.token = token;
     next();
   } catch {
     next(new Error("Invalid or expired token"));

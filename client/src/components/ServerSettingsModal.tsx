@@ -10,13 +10,14 @@ import { useServerStore } from "../store/serverStore";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { tr } from "../i18n";
 import "./members.css";
+import DiscordBridgeTab from "./DiscordBridgeTab";
 
 interface Props {
   server: ServerDTO;
   onClose: () => void;
 }
 
-type Tab = "general" | "roles" | "members";
+type Tab = "general" | "roles" | "members" | "discord";
 
 export default function ServerSettingsModal({ server, onClose }: Props) {
   useEscapeKey(onClose);
@@ -24,6 +25,7 @@ export default function ServerSettingsModal({ server, onClose }: Props) {
   const canServer = hasPerm(myPerms, Perm.MANAGE_SERVER);
   const canRoles = hasPerm(myPerms, Perm.MANAGE_ROLES);
   const canKick = hasPerm(myPerms, Perm.KICK_MEMBERS);
+  const isOwner = useAuthStore((s) => s.user?.id) === server.ownerId;
   const [tab, setTab] = useState<Tab>(canServer ? "general" : canRoles ? "roles" : "members");
 
   return (
@@ -49,7 +51,13 @@ export default function ServerSettingsModal({ server, onClose }: Props) {
               {tr("Членове", "Members")}
             </button>
           )}
+          {isOwner && (
+            <button className={tab === "discord" ? "on" : ""} onClick={() => setTab("discord")}>
+              🔗 Discord
+            </button>
+          )}
         </div>
+        {tab === "discord" && isOwner && <DiscordBridgeTab server={server} />}
         {tab === "general" && canServer && <GeneralTab server={server} onClose={onClose} />}
         {tab === "roles" && canRoles && <RolesTab serverId={server.id} />}
         {tab === "members" && <MembersTab serverId={server.id} />}

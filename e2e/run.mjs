@@ -115,7 +115,7 @@ async function main() {
   console.log("▶ server, media server, client");
   const tsx = BIN("tsx/dist/cli.mjs");
   start("server", [tsx, join(ROOT, "server/src/index.ts")], HERE, { DATABASE_URL, JWT_SECRET, PORT: String(API_PORT), CLIENT_ORIGIN: WEB });
-  start("media", [tsx, join(ROOT, "media-server/src/index.ts")], HERE, { JWT_SECRET, PORT: String(MEDIA_PORT), CLIENT_ORIGIN: WEB, ANNOUNCED_IP: "127.0.0.1", MEDIA_PORT: String(RTC_PORT) });
+  start("media", [tsx, join(ROOT, "media-server/src/index.ts")], HERE, { JWT_SECRET, PORT: String(MEDIA_PORT), CLIENT_ORIGIN: WEB, ANNOUNCED_IP: "127.0.0.1", MEDIA_PORT: String(RTC_PORT), BRIDGE_FAKE: "1", API_URL: API, BRIDGE_FILE: join(LOGS, "bridge.json") });
   start("client", [BIN("vite/bin/vite.js"), "--port", String(WEB_PORT), "--strictPort"], join(ROOT, "client"), {
     VITE_API_URL: API,
     VITE_SOCKET_URL: API,

@@ -14,6 +14,9 @@ const envSchema = z.object({
   // Single shared UDP+TCP port for all WebRTC media (see mediasoupConfig.ts) — avoids
   // needing a wide firewall port range, at the cost of needing this one port open.
   MEDIA_PORT: z.coerce.number().default(44444),
+  // 🔗 Discord bridge (optional): the bot's token, and the main API (to check who owns a server)
+  DISCORD_BOT_TOKEN: z.string().optional(),
+  API_URL: z.string().url().default("https://discord-clone-xhmz.onrender.com"),
 });
 
 export const env = envSchema.parse(trimmedEnv);

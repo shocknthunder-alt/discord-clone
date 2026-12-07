@@ -7,6 +7,10 @@ export type ConnectionQuality = "good" | "medium" | "poor" | "unknown";
 interface ProducerAppData {
   type: "mic" | "screen-video" | "screen-audio" | "camera";
   userId?: string;
+  /** 🔗 a person from the Discord bridge (userId "discord:<id>") */
+  bridge?: "discord";
+  name?: string;
+  avatar?: string | null;
 }
 
 interface ProducerMeta {
@@ -23,7 +27,7 @@ interface NewProducerPayload {
 }
 
 interface SfuMediaManagerCallbacks {
-  onAudioStream: (userId: string, stream: MediaStream | null) => void;
+  onAudioStream: (userId: string, stream: MediaStream | null, appData?: ProducerAppData) => void;
   onScreenStream: (userId: string, stream: MediaStream | null) => void;
   onCameraStream: (userId: string, stream: MediaStream | null) => void;
   /** Someone has a screen share you could watch (it is only downloaded once you do). */
@@ -415,7 +419,7 @@ export class SfuMediaManager {
       const stream = this.remoteAudioStreams.get(userId) ?? new MediaStream();
       stream.addTrack(consumer.track);
       this.remoteAudioStreams.set(userId, stream);
-      this.callbacks.onAudioStream(userId, stream);
+      this.callbacks.onAudioStream(userId, stream, appData);
     }
   }
 

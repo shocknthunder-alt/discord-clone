@@ -77,7 +77,7 @@ function applyPeerSnapshot(peers: VoicePeerInfo[]) {
   const store = useVoiceStore.getState();
   const ids = new Set(peers.map((p) => p.socketId));
   for (const socketId of Array.from(store.peers.keys())) {
-    if (!ids.has(socketId)) store.removePeer(socketId);
+    if (!ids.has(socketId) && !socketId.startsWith("discord:")) store.removePeer(socketId);
   }
   for (const peer of peers) {
     if (peer.isScreenSharing && peer.userId) streamingUsers.add(peer.userId);
@@ -516,7 +516,21 @@ export function useVoiceChannel() {
     let recoverSfu: (reason: string) => void = () => {};
     const manager = new SfuMediaManager(mediaSocket, {
       onMediaLost: (reason) => recoverSfu(reason),
-      onAudioStream: (userId, stream) => {
+      onAudioStream: (userId, stream, appData) => {
+        if (userId.startsWith("discord:")) {
+          // 🔗 someone from the Discord bridge: not in our roster, a tile of their own (socketId = userId)
+          const store = useVoiceStore.getState();
+          if (!stream || stream.getAudioTracks().length === 0) store.removePeer(userId);
+          else
+            store.upsertPeer({
+              socketId: userId,
+              userId,
+              username: `${appData?.name ?? store.peers.get(userId)?.username.replace(/ · Discord$/, "") ?? "Discord"} · Discord`,
+              avatarUrl: appData?.avatar ?? store.peers.get(userId)?.avatarUrl ?? null,
+              audioStream: stream,
+            });
+          return;
+        }
         upsertPeerMediaByUserId(userId, { audioStream: stream });
       },
       onScreenStream: (userId, stream) => {
