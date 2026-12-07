@@ -174,7 +174,7 @@
   text-overflow: ellipsis;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
   /* iOS zooms into inputs with smaller text. */
   input,
   textarea,

@@ -3406,3 +3406,44 @@
 .sv-view.phone .sv-card .sv-card-key {
   display: none;
 }
+
+/* 📱 in the game on a phone (2026-12-07): the HUD was sized for a monitor and covered half the screen.
+   `zoom` shrinks each part as a whole (layout too); the thumb buttons stay big enough to hit. */
+.sv-view.phone .sv-hud-top {
+  zoom: 0.62;
+}
+.sv-view.phone .sv-quests {
+  zoom: 0.72;
+}
+.sv-view.phone .sv-banner {
+  zoom: 0.65;
+}
+.sv-view.phone .sv-xp span {
+  font-size: 10px;
+}
+.sv-view.phone .sv-abilities {
+  zoom: 0.88;
+  right: 10px;
+  bottom: 12px;
+  gap: 12px;
+}
+.sv-view.phone .sv-ability {
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sv-view.phone .sv-ability .sv-key {
+  display: none;
+}
+@media (max-height: 500px) {
+  .sv-view.phone .sv-hud-top {
+    zoom: 0.52;
+  }
+  .sv-view.phone .sv-quests {
+    zoom: 0.6;
+  }
+  .sv-view.phone .sv-abilities {
+    zoom: 0.8;
+  }
+}

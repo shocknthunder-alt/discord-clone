@@ -9,7 +9,8 @@ import { create } from "zustand";
  * instead of leaving the app.
  */
 
-const QUERY = "(max-width: 760px)";
+/** narrow, or a phone held sideways (touch + low screen; 2026-12-07 it got the 3-column desktop layout) */
+const QUERY = "(max-width: 760px), (pointer: coarse) and (max-height: 500px)";
 
 export function isMobileLayout(): boolean {
   return typeof window !== "undefined" && window.matchMedia(QUERY).matches;

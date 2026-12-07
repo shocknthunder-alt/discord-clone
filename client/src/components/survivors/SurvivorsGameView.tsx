@@ -293,7 +293,12 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   const [dTip, setDTip] = useState<{ text: string; x: number; top: number; bottom: number } | null>(null);
   useEffect(() => {
     let cur: Element | null = null;
-    const over = (ev: MouseEvent) => {
+    const over = (ev: PointerEvent) => {
+      // a finger "hovers" too: the tip then stayed over the screen after a tap on a skill (phones, 2026-12-07)
+      if (ev.pointerType !== "mouse") {
+        cur = null;
+        return setDTip(null);
+      }
       const el = (ev.target as Element | null)?.closest?.("[data-tip]") ?? null;
       if (el === cur) return;
       cur = el;
@@ -301,8 +306,8 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       const r = el.getBoundingClientRect();
       setDTip({ text: el.getAttribute("data-tip") ?? "", x: r.left + r.width / 2, top: r.top, bottom: r.bottom });
     };
-    document.addEventListener("mouseover", over);
-    return () => document.removeEventListener("mouseover", over);
+    document.addEventListener("pointerover", over);
+    return () => document.removeEventListener("pointerover", over);
   }, []);
   const [othersOpen, setOthersOpen] = useState(false);
   /** the slot picked on the hero (the bag then shows what fits there) */
@@ -408,6 +413,25 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
   };
   const [error, setError] = useState<string | null>(null);
   const phone = usePhoneGame(); // 📱 (2026-12-07) compact menu, one column of cards
+  const phoneRef = useRef(phone);
+  phoneRef.current = phone;
+  /** the thumb buttons' corner (edge arrows stay out of it), measured at most twice a second */
+  const abBox = useRef({ at: 0, w: 0, h: 0 });
+  const abilitiesBox = () => {
+    const b = abBox.current;
+    const now = performance.now();
+    if (now - b.at > 500) {
+      b.at = now;
+      const el = wrapRef.current?.querySelector(".sv-abilities");
+      const wr = wrapRef.current?.getBoundingClientRect();
+      const r = el?.getBoundingClientRect();
+      if (r && wr && r.width) {
+        b.w = wr.right - r.left + 14;
+        b.h = wr.bottom - r.top + 14;
+      } else b.w = b.h = 0;
+    }
+    return b.w ? { w: b.w, h: b.h } : undefined;
+  };
   const [touch] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1119,6 +1143,20 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     j.y = 0;
     setJoyView(null);
   };
+  /** HUD buttons: a finger acts on touch-down — while another finger holds the joystick the browser makes no click */
+  const tapButton = (fn: () => void) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      e.stopPropagation();
+      if (e.pointerType === "mouse") return;
+      e.preventDefault();
+      fn();
+    },
+    onClick: (e: React.MouseEvent) => {
+      // a tap's own click (detail ≥ 1 from a touch) was already handled on touch-down
+      if ((e.nativeEvent as PointerEvent).pointerType && (e.nativeEvent as PointerEvent).pointerType !== "mouse") return;
+      fn();
+    },
+  });
   const [joyView, setJoyView] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
 
   /* ───────── level-up cards ───────── */
@@ -1427,7 +1465,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
         // 🎯 where the goals are: big arrows at the screen edge + the panel's compass
         goals = hudSrc ? questGoals(view, { task: hudSrc.task as never, event: hudSrc.event as never, mission: hudSrc.mission }) : [];
         const t1 = performance.now();
-        r.draw(view, { me, night, numbers: numbersRef.current, fxAlpha: fxAlphaRef.current, camX, camY, three, map: s.map, day, goals, insetR: questW() }, dt);
+        r.draw(view, { me, night, numbers: numbersRef.current, fxAlpha: fxAlphaRef.current, camX, camY, three, map: s.map, day, goals, insetR: questW(), ui: phoneRef.current ? 0.6 : 1, avoidBR: phoneRef.current ? abilitiesBox() : undefined }, dt);
         const t2 = performance.now();
         tDraw = t2 - t1;
         if (three) {
@@ -3287,7 +3325,7 @@ ${PASSIVES[id].desc}
           {me_ && mode !== "spec" && (
             <div className="sv-abilities">
               {(me_.bag ?? []).length > 0 && (
-                <button className="sv-ability sv-cons" onClick={() => inputRef.current.use++} onPointerDown={(e) => e.stopPropagation()} data-tip={`🎒 [R] Използва нещо, което носиш (до 3)\n` + (me_.bag ?? []).map((k, i) => `${i === 0 ? "▶ сега: " : "после: "}${CONS[k]?.icon} ${CONS[k]?.name} — ${CONS[k]?.desc}`).join("\n")}>
+                <button className="sv-ability sv-cons" {...tapButton(() => inputRef.current.use++)} data-tip={`🎒 [R] Използва нещо, което носиш (до 3)\n` + (me_.bag ?? []).map((k, i) => `${i === 0 ? "▶ сега: " : "после: "}${CONS[k]?.icon} ${CONS[k]?.name} — ${CONS[k]?.desc}`).join("\n")}>
                   <span>{CONS[me_.bag![0]!]?.icon}</span>
                   <small className="sv-cons-more">
                     {(me_.bag ?? []).slice(1).map((k) => CONS[k]?.icon).join("")}
@@ -3295,12 +3333,12 @@ ${PASSIVES[id].desc}
                   <em className="sv-key">R</em>
                 </button>
               )}
-              <button className="sv-ability" onClick={() => inputRef.current.dash++} onPointerDown={(e) => e.stopPropagation()} data-tip={`💨 [Space] Претъркулване\nСкок напред натам, накъдето вървиш — за миг не те удрят, минаваш през враговете.\nЗарежда се ${me_.relics?.includes("babakriva") ? "1,5" : "2,2"} с.`}>
+              <button className="sv-ability" {...tapButton(() => inputRef.current.dash++)} data-tip={`💨 [Space] Претъркулване\nСкок напред натам, накъдето вървиш — за миг не те удрят, минаваш през враговете.\nЗарежда се ${me_.relics?.includes("babakriva") ? "1,5" : "2,2"} с.`}>
                 <span>💨</span>
                 <em className="sv-key">␣</em>
                 {me_.dashCd > 0 && <i style={{ height: `${(me_.dashCd / 2.2) * 100}%` }} />}
               </button>
-              <button className={`sv-ability big ${me_.skillCd <= 0 ? "ready" : ""}`} onClick={() => inputRef.current.skill++} onPointerDown={(e) => e.stopPropagation()} data-tip={`🔮 [Q / E] ${HEROES[me_.hero].skill.name} — умението на героя\n${HEROES[me_.hero].skill.desc}\nЗарежда се ${HEROES[me_.hero].skill.cd} с (светне ли — готово е).`}>
+              <button className={`sv-ability big ${me_.skillCd <= 0 ? "ready" : ""}`} {...tapButton(() => inputRef.current.skill++)} data-tip={`🔮 [Q / E] ${HEROES[me_.hero].skill.name} — умението на героя\n${HEROES[me_.hero].skill.desc}\nЗарежда се ${HEROES[me_.hero].skill.cd} с (светне ли — готово е).`}>
                 <span>✨</span>
                 <small>{HEROES[me_.hero].skill.name}</small>
                 {me_.skillCd <= 0 && <em className="sv-key">Q</em>}

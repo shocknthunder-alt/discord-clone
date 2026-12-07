@@ -626,6 +626,12 @@ Owner pronouns unknown: use they/them.
   shown on touch, QuestPanel folded at first on a phone. Шмиксер / Шмирколет / Paint Wars already fitted.
   e2e `30-phone-games` (real CDP touch swipes); pictures with `SHOTS=1 npm test -- tests/99` (99b Шмиркленд, 99c Paint Wars).
   Шметрис duel: a lobby update that comes just before the result no longer makes it "Равенство" (1.5 s wait).
+  In-game phone HUD (2026-12-07 later): a 2nd finger never makes a `click` while the joystick finger is down → HUD buttons
+  act on the finger's pointerdown (`tapButton`); `[data-tip]` boxes follow `pointerover` with pointerType mouse only (a tap
+  left the skill text over the screen); `.sv-view.phone` zooms the HUD parts (`zoom`, smaller when height ≤ 500); Renderer
+  `DrawOpts.ui` 0.6 shrinks edge arrows / goal markers and `avoidBR` keeps them out of the thumb buttons' corner.
+  A phone held sideways now gets the phone LAYOUT too (`mobileStore` QUERY + mobile.css: coarse pointer and height ≤ 500).
+  CDP multitouch in tests: `touchEnd` lists the fingers that LEFT (e2e 30 Шмиркленд test).
 
 ## Pending / ideas
 1. Hardware encoding (NVENC/AMF): measured on the owner's RTX 5060 Ti — Chromium hands only H.264

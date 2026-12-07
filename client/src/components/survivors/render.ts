@@ -131,6 +131,10 @@ export interface DrawOpts {
   goals?: { x: number; y: number; icon: string; col: string; label?: string }[];
   /** px on the right covered by the goals panel: the edge arrows stay left of it */
   insetR?: number;
+  /** size of the edge arrows / goal markers (phones 0.6, 2026-12-07) */
+  ui?: number;
+  /** a box in the bottom-right corner the edge arrows keep out of (the phone's thumb buttons) */
+  avoidBR?: { w: number; h: number };
 }
 
 /** World units visible at least (the zoom fits this into the canvas). */
@@ -2414,6 +2418,7 @@ export class Renderer {
 
     // where a ray from the screen centre at angle a leaves the box inset by m (and by the goals panel on the right)
     const insetR = Math.min(this.w * 0.4, o.insetR ?? 0);
+    const ui = o.ui ?? 1;
     const edge = (a: number, m: number): [number, number] => {
       const cx = this.w / 2;
       const cy = this.h / 2;
@@ -2422,7 +2427,14 @@ export class Renderer {
       const tx = dx > 0 ? (this.w - m - insetR - cx) / dx : (m - cx) / dx;
       const ty = dy > 0 ? (this.h - m - cy) / dy : (m - cy) / dy;
       const t = Math.max(0, Math.min(tx, ty));
-      return [cx + dx * t, cy + dy * t];
+      const ex = cx + dx * t;
+      const ey = cy + dy * t;
+      const av = o.avoidBR;
+      if (av && ex > this.w - av.w - insetR && ey > this.h - av.h) {
+        // on the bottom edge → slide left of the box; on the right edge → slide above it
+        return ey >= this.h - m - 1 ? [this.w - av.w - insetR, ey] : [ex, this.h - av.h];
+      }
+      return [ex, ey];
     };
     // arrows to things off screen: chests, the shrine, the boss, teammates
     const arrow = (x: number, y: number, col: string, label: string) => {
@@ -2430,9 +2442,11 @@ export class Renderer {
       const sx = (x - x0) * z;
       const sy = (y - y0) * z;
       const a = Math.atan2(sy - this.h / 2, sx - this.w / 2);
-      const [ax, ay] = edge(a, 28);
+      const [ax, ay] = edge(a, 28 * ui);
       c.save();
       c.translate(ax, ay);
+      c.scale(ui, ui);
+      c.save();
       c.rotate(a);
       c.beginPath();
       c.moveTo(12, 0);
@@ -2447,7 +2461,8 @@ export class Renderer {
       c.restore();
       c.font = "14px system-ui, sans-serif";
       c.textAlign = "center";
-      c.fillText(label, ax - Math.cos(a) * 18, ay - Math.sin(a) * 18 + 5);
+      c.fillText(label, -Math.cos(a) * 18, -Math.sin(a) * 18 + 5);
+      c.restore();
     };
     // 🎯 the goals (2026-12-04): bigger, pulsing arrows with the distance; on screen a bouncing pointer + a word
     const goalAt = new Set<string>();
@@ -2495,10 +2510,11 @@ export class Renderer {
       }
       const cy = this.h / 2;
       const a = Math.atan2(sy - cy, sx - this.w / 2);
-      const [ax, ay] = edge(a, 40);
+      const [ax, ay] = edge(a, 40 * ui);
       const s = 1.5 + 0.25 * pulse;
       c.save();
       c.translate(ax, ay);
+      c.scale(ui, ui);
       c.beginPath();
       c.arc(0, 0, 21, 0, Math.PI * 2);
       c.fillStyle = "rgba(0,0,0,0.62)";
@@ -2531,7 +2547,8 @@ export class Renderer {
       c.textAlign = "center";
       c.lineWidth = 3;
       c.strokeStyle = "rgba(0,0,0,0.85)";
-      const ly = ay + (ay > cy ? -30 : 34);
+      if (ui < 1) c.font = `bold ${Math.round(11 * Math.max(0.85, ui))}px system-ui, sans-serif`;
+      const ly = ay + (ay > cy ? -30 : 34) * ui;
       c.strokeText(`${meters} м`, ax, ly);
       c.fillStyle = "#fff";
       c.fillText(`${meters} м`, ax, ly);
