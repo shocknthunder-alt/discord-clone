@@ -8,6 +8,15 @@ interface PluginListener {
   remove(): Promise<void>;
 }
 
+/**
+ * Capacitor's addListener gives a Promise on some versions and the handle itself on others (the real
+ * Android shell: a plain object — `.then` crashed the whole page black, 2026-12-07). Always go through `listenerOf`.
+ */
+type MaybeListener = Promise<PluginListener> | PluginListener;
+export function listenerOf(l: MaybeListener): Promise<PluginListener> {
+  return Promise.resolve(l);
+}
+
 interface ShmirkaNativePlugin {
   info(): Promise<{ version: string; versionCode: number; firebase: boolean }>;
   /** Foreground service: keeps the voice call alive with the screen off / app in the background. */
@@ -22,14 +31,14 @@ interface PushPlugin {
   register(): Promise<void>;
   unregister?(): Promise<void>;
   createChannel?(c: { id: string; name: string; importance: number; sound?: string; vibration?: boolean }): Promise<void>;
-  addListener(event: "registration", cb: (t: { value: string }) => void): Promise<PluginListener>;
-  addListener(event: "registrationError", cb: (e: unknown) => void): Promise<PluginListener>;
-  addListener(event: "pushNotificationActionPerformed", cb: (a: { notification: { data?: Record<string, string> } }) => void): Promise<PluginListener>;
-  addListener(event: string, cb: (x: never) => void): Promise<PluginListener>;
+  addListener(event: "registration", cb: (t: { value: string }) => void): MaybeListener;
+  addListener(event: "registrationError", cb: (e: unknown) => void): MaybeListener;
+  addListener(event: "pushNotificationActionPerformed", cb: (a: { notification: { data?: Record<string, string> } }) => void): MaybeListener;
+  addListener(event: string, cb: (x: never) => void): MaybeListener;
 }
 
 interface AppPlugin {
-  addListener(event: "backButton", cb: (e: { canGoBack: boolean }) => void): Promise<PluginListener>;
+  addListener(event: "backButton", cb: (e: { canGoBack: boolean }) => void): MaybeListener;
   exitApp(): Promise<void>;
   minimizeApp?(): Promise<void>;
 }

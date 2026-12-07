@@ -154,6 +154,8 @@ Owner pronouns unknown: use they/them.
   - 2026-12-07 a friend's APK went black right after the Google hand-over sign-in; not reproduced (e2e `29-android-shell`
     fakes `window.Capacitor`, no Notification/PushManager — fine). `components/CrashScreen.tsx` (`CrashBoundary` round App +
     `watchForBlankCrash` for start-up errors) now shows the error + Презареди / Копирай / Изход instead of a black page.
+    Cause found with it: the real shell's plugin `addListener()` returns the HANDLE, not a Promise → `.then` threw
+    (push tap listener + Back button) → black. Always wrap in `listenerOf()` (native.ts); e2e 29's fake does the same.
 
 - **⌨️ Hotkeys** (2026-11-18, Settings → Клавиши, hidden on phones): `client/src/hotkeys/hotkeys.ts` (actions +
   defaults, `useHotkeyStore` in localStorage `hotkeysV1` = only overrides + per-channel rows, combo strings

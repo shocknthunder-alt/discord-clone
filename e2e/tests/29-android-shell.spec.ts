@@ -9,7 +9,8 @@ async function fakeCapacitor(context: import("@playwright/test").BrowserContext)
     // Android WebView: no Notification API, no Web Push.
     delete (window as any).Notification;
     delete (window as any).PushManager;
-    const listener = () => Promise.resolve({ remove: () => Promise.resolve() });
+    // like the real Android shell: the handle itself, not a Promise
+    const listener = () => ({ remove: () => Promise.resolve() });
     (window as any).Capacitor = {
       isNativePlatform: () => true,
       getPlatform: () => "android",

@@ -55,7 +55,7 @@ import { tr } from "../i18n";
 import MobileVoiceBar from "../components/MobileVoiceBar";
 import { useIsMobile, useMobileStore } from "../store/mobileStore";
 import { listenForPushTaps, reportVisibility, syncPush } from "../native/push";
-import { appPlugin, nativePlugin } from "../native/native";
+import { appPlugin, listenerOf, nativePlugin } from "../native/native";
 import { startHotkeys } from "../hotkeys/hotkeys";
 import { runHotkey, type HotkeyContext } from "../hotkeys/hotkeyActions";
 import HotkeyToast, { showHotkeyToast } from "../hotkeys/HotkeyToast";
@@ -351,15 +351,15 @@ export default function AppShell() {
   useEffect(() => {
     const app = appPlugin();
     if (!app) return;
-    const l = app.addListener("backButton", () => {
+    const l = listenerOf(app.addListener("backButton", () => {
       if (useMobileStore.getState().pane === "content" && isMobileLayoutNow()) {
         useMobileStore.getState().showNav();
         return;
       }
       if (useVoiceStore.getState().activeVoiceChannelId && app.minimizeApp) void app.minimizeApp();
       else void app.exitApp();
-    });
-    return () => void l.then((x) => x.remove());
+    }));
+    return () => void l.then((x) => x.remove()).catch(() => {});
   }, []);
 
   // Restarted for an update while in a call → straight back into the same channel (same

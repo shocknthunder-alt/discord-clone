@@ -1,7 +1,7 @@
 import { SocketEvents } from "@discord-clone/shared";
 import { http } from "../api/http";
 import type { Socket } from "socket.io-client";
-import { nativeInfo, pushPlugin } from "./native";
+import { listenerOf, nativeInfo, pushPlugin } from "./native";
 
 /**
  * 📱 Push notifications (@mentions, DMs, calls) for when the app isn't on screen.
@@ -68,18 +68,18 @@ async function subscribeNative(ask: boolean): Promise<boolean> {
   const listeners: { remove(): Promise<void> }[] = [];
   const token = await new Promise<string | null>((resolve) => {
     const timer = setTimeout(() => resolve(null), 15_000);
-    void push
-      .addListener("registration", (t) => {
+    void listenerOf(
+      push.addListener("registration", (t) => {
         clearTimeout(timer);
         resolve(t.value);
-      })
-      .then((l) => listeners.push(l));
-    void push
-      .addListener("registrationError", () => {
+      }),
+    ).then((l) => listeners.push(l));
+    void listenerOf(
+      push.addListener("registrationError", () => {
         clearTimeout(timer);
         resolve(null);
-      })
-      .then((l) => listeners.push(l));
+      }),
+    ).then((l) => listeners.push(l));
     void push.register().catch(() => resolve(null));
   });
   for (const l of listeners) void l.remove().catch(() => {});
@@ -203,12 +203,12 @@ export function listenForPushTaps(open: (go: string) => void): () => void {
   let stopped = false;
   if (pushPlugin() && !nativeListenersAdded) {
     nativeListenersAdded = true;
-    void pushPlugin()!
-      .addListener("pushNotificationActionPerformed", (a) => {
+    void listenerOf(
+      pushPlugin()!.addListener("pushNotificationActionPerformed", (a) => {
         const url = a.notification.data?.url;
         if (url) fromUrl(url);
-      })
-      .then((l) => {
+      }),
+    ).then((l) => {
         if (stopped) {
           void l.remove();
           nativeListenersAdded = false;
