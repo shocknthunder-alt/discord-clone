@@ -151,6 +151,9 @@ Owner pronouns unknown: use they/them.
     `ANDROID_KEYSTORE_PASSWORD` (keystore kept on the owner's PC in `~/.shmirka-android/`, alias `shmirka` —
     never lose it, or phones refuse updates), optional `GOOGLE_SERVICES_JSON`. New APK: bump versionCode/Name in
     `mobile/android/app/build.gradle` + `LATEST_ANDROID_VERSION_CODE` in `native/native.ts`. Web changes need no new APK.
+  - 2026-12-07 a friend's APK went black right after the Google hand-over sign-in; not reproduced (e2e `29-android-shell`
+    fakes `window.Capacitor`, no Notification/PushManager — fine). `components/CrashScreen.tsx` (`CrashBoundary` round App +
+    `watchForBlankCrash` for start-up errors) now shows the error + Презареди / Копирай / Изход instead of a black page.
 
 - **⌨️ Hotkeys** (2026-11-18, Settings → Клавиши, hidden on phones): `client/src/hotkeys/hotkeys.ts` (actions +
   defaults, `useHotkeyStore` in localStorage `hotkeysV1` = only overrides + per-channel rows, combo strings

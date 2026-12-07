@@ -12,6 +12,7 @@ import { registerServiceWorker } from "./native/push";
 import { captureInstallPrompt } from "./native/install";
 import { startCursor } from "./cursors/cursorStore";
 import "./cursors/cursors.css";
+import { CrashBoundary, CrashView, watchForBlankCrash } from "./components/CrashScreen";
 
 applyTheme(getStoredThemeId());
 startCursor();
@@ -20,8 +21,17 @@ preventStrayFileDrops();
 registerServiceWorker();
 captureInstallPrompt();
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
+const rootEl = document.getElementById("root")!;
+// A crash used to leave a black screen (Android app, 2026-12-07): now the error is shown.
+watchForBlankCrash(rootEl, (error) => {
+  const box = document.createElement("div");
+  document.body.appendChild(box);
+  ReactDOM.createRoot(box).render(<CrashView error={error} />);
+});
+ReactDOM.createRoot(rootEl).render(
   <React.StrictMode>
-    <App />
+    <CrashBoundary>
+      <App />
+    </CrashBoundary>
   </React.StrictMode>,
 );
