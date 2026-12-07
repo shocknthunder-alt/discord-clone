@@ -36,12 +36,20 @@ test.describe("📱 Android приложение", () => {
   test("след вход се вижда списъкът (не черен екран)", async ({ browser }) => {
     const ana = await register("ana");
     const bob = await register("bob");
-    await serverWith(ana, bob);
+    const server = await serverWith(ana, bob);
     const phone = await openAs(browser, ana, { viewport: { width: 393, height: 851 }, isMobile: true, deviceScaleFactor: 2.75, setup: fakeCapacitor });
     const p = phone.page;
     await expect(p.locator(".app-shell.mobile")).toBeVisible({ timeout: 20_000 });
     await p.waitForTimeout(4000);
     await p.screenshot({ path: "explore/android-shell.png" });
+    await p.locator(`.server-icon[title^="${server.name}"]`).tap();
+    await p.waitForTimeout(2000);
+    await p.screenshot({ path: "explore/android-server.png" });
+    // reopen the app (logged in, last server remembered)
+    await p.reload();
+    await expect(p.locator(".app-shell.mobile")).toBeVisible({ timeout: 20_000 });
+    await p.waitForTimeout(3000);
+    await p.screenshot({ path: "explore/android-reopen.png" });
     expectNoCrashes(p);
     await closeAll(phone.context);
   });
