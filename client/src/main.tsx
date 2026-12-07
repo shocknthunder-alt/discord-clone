@@ -19,6 +19,13 @@ startCursor();
 initAppPrefs();
 preventStrayFileDrops();
 registerServiceWorker();
+// 💤 decorative animations pause while the window isn't focused (.win-blur in the CSS)
+{
+  const set = () => document.documentElement.classList.toggle("win-blur", !document.hasFocus());
+  window.addEventListener("focus", set);
+  window.addEventListener("blur", set);
+  set();
+}
 captureInstallPrompt();
 
 const rootEl = document.getElementById("root")!;

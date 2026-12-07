@@ -15,6 +15,20 @@ let musicEcho: GainNode | null = null; // send → music delay
 let echo: GainNode | null = null; // send → short feedback delay (sparkle on bells)
 let noiseBuf: AudioBuffer | null = null;
 let musicVolume = 0.5;
+/**
+ * (2026-12-07) A running AudioContext keeps the audio thread + the sound card busy even when silent —
+ * after a game it ran for as long as the app stayed open. Nothing asked for sound for 15 s → suspend;
+ * the next sound / music tick resumes it (every use goes through ac()).
+ */
+let lastUse = 0;
+let idleTimer: number | null = null;
+function watchIdle() {
+  if (idleTimer !== null) return;
+  idleTimer = window.setInterval(() => {
+    if (!ctx || ctx.state !== "running" || performance.now() - lastUse < 15_000) return;
+    void ctx.suspend().catch(() => {});
+  }, 5000);
+}
 
 /** The shared audio graph (created on first use, resumed if the browser suspended it). */
 export function audioGraph() {
@@ -88,6 +102,8 @@ function ac(): AudioContext | null {
       const ch = noiseBuf.getChannelData(0);
       for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
     }
+    lastUse = performance.now();
+    watchIdle();
     if (ctx.state === "suspended") void ctx.resume();
     return ctx;
   } catch {

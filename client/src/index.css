@@ -3871,7 +3871,7 @@ input[type="range"] {
   color: transparent;
   -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 0 5px rgba(180, 150, 255, 0.4));
-  animation: owner-shine 6s linear infinite;
+  animation: owner-shine 9s ease-in-out infinite;
 }
 [data-mode="light"] .games-title-text {
   background-image: linear-gradient(100deg, #6b46c1 0%, #805ad5 30%, #b794f4 50%, #805ad5 70%, #6b46c1 100%);
@@ -3885,9 +3885,17 @@ input[type="range"] {
     animation: none;
   }
 }
+/* (2026-12-07) one sweep, then still: a never-ending background move repainted every owner name in the
+   chat on every frame (a friend's PC sat at ~15% after the app was open a long time). Both ends of the
+   gradient are the same colour, so the jump back is invisible. */
 @keyframes owner-shine {
-  from { background-position: 125% 0; }
-  to { background-position: -125% 0; }
+  0% { background-position: 125% 0; }
+  30%, 100% { background-position: -125% 0; }
+}
+/* not looking at the app (behind a game, another window focused): no shine at all */
+.win-blur .owner-name-text,
+.win-blur .games-title-text {
+  animation-play-state: paused;
 }
 /* drawn channel icons (Шмиркленд / Шмиксер / Шметрис) sit like an emoji */
 .ch-icon-svg {

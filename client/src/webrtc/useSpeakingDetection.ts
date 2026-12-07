@@ -13,6 +13,22 @@ function getAudioContext(): AudioContext {
   }
   return sharedAudioContext;
 }
+// (2026-12-07) The context kept running after leaving voice, for as long as the app stayed open.
+let users = 0;
+let sleepTimer: ReturnType<typeof setTimeout> | null = null;
+function holdContext() {
+  users++;
+  if (sleepTimer) clearTimeout(sleepTimer);
+  sleepTimer = null;
+}
+function releaseContext() {
+  users = Math.max(0, users - 1);
+  if (users || sleepTimer) return;
+  sleepTimer = setTimeout(() => {
+    sleepTimer = null;
+    if (!users && sharedAudioContext?.state === "running") void sharedAudioContext.suspend().catch(() => {});
+  }, 5000);
+}
 
 const SPEAKING_THRESHOLD = 12; // average byte volume, 0-255
 const SILENCE_HOLD_MS = 300; // keeps brief dips (consonants, pauses) from flickering the indicator off
@@ -26,6 +42,7 @@ export function useSpeakingDetection(stream: MediaStream | null, enabled = true)
       return;
     }
 
+    holdContext();
     const audioContext = getAudioContext();
     const source = audioContext.createMediaStreamSource(stream);
     const analyser = audioContext.createAnalyser();
@@ -71,6 +88,7 @@ export function useSpeakingDetection(stream: MediaStream | null, enabled = true)
       if (silenceTimer) clearTimeout(silenceTimer);
       source.disconnect();
       analyser.disconnect();
+      releaseContext();
     };
   }, [stream, enabled]);
 

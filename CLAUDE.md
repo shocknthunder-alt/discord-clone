@@ -606,6 +606,13 @@ Owner pronouns unknown: use they/them.
   (19 hand-drawn SVG skins incl. 8 dark-fantasy/arena ones with a `gauntlet()` pointer: arrow + pointer, colour, size 24–64, localStorage `cursorSkinV1`, `CursorCard`); a PostCSS
   step in `vite.config.ts` rewrites every `cursor: pointer|default` to `var(--cur-pointer|--cur-default, …)`.
 
+- **💤 Idle cost** (2026-12-07, a friend: ~15% CPU/GPU after the app was open long, restart fixed it): measured with
+  `e2e/tests/98-voice-idle.spec.ts` (VOICE_IDLE=1: 5 min voice + media drops, then every game → chat; nothing piles up)
+  and `98c-owner-chat` (40 owner messages). The cost was the owner-name shimmer (`background-position` on clipped text +
+  drop-shadow = a repaint of EVERY owner name every frame): now one sweep then still (`owner-shine` 30% move / 70% hold),
+  in chat messages only 2 sweeps + on hover, all paused while the window isn't focused (`html.win-blur`, main.tsx).
+  Game AudioContext (blocks/sounds.ts) suspends after 15 s unused; the speaking-detection context 5 s after the last user.
+
 ## Pending / ideas
 1. Hardware encoding (NVENC/AMF): measured on the owner's RTX 5060 Ti — Chromium hands only H.264
    **High** (64xxxx) to the GPU ("MediaFoundationVideoEncodeAccelerator (NVIDIA H.264 Encoder MFT)"),
