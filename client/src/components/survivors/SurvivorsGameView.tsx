@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { usePhoneGame } from "../../hooks/usePhoneGame";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   SURV_ACHIEVEMENTS,
@@ -406,6 +407,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     }
   };
   const [error, setError] = useState<string | null>(null);
+  const phone = usePhoneGame(); // 📱 (2026-12-07) compact menu, one column of cards
   const [touch] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -3238,7 +3240,7 @@ ${PASSIVES[id].desc}
                   ⏸ Пауза
                 </button>
               )}
-              {setHint && !setOpen && (
+              {setHint && !setOpen && !touch && (
                 <div className="sv-hint-bubble" onClick={() => (setSetHint(false), localStorage.setItem("survHintSettings", "1"))}>
                   👆 Тук са настройките: колко прозрачни да са твоите атаки, качество (ако забива), 2D/3D, мишка, музика.
                 </div>
@@ -3716,7 +3718,7 @@ ${PASSIVES[id].desc}
   );
 
   return (
-    <div className="sv-view" onMouseLeave={() => setDTip(null)}>
+    <div className={`sv-view ${phone ? "phone" : ""}`} onMouseLeave={() => setDTip(null)}>
       {phase === "menu" ? menu : phase === "playing" ? game : over}
       {dTip && dTip.text && (
         <FloatTip at={dTip} className="sv-data-tip">

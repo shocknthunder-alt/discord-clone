@@ -613,6 +613,16 @@ Owner pronouns unknown: use they/them.
   in chat messages only 2 sweeps + on hover, all paused while the window isn't focused (`html.win-blur`, main.tsx).
   Game AudioContext (blocks/sounds.ts) suspends after 15 s unused; the speaking-detection context 5 s after the last user.
 
+- **📱 Games on phones** (2026-12-07): `hooks/usePhoneGame.ts` (coarse pointer + narrow OR low = a phone; tablets keep the
+  normal layout). Шметрис `.blk-view.phone(-playing)`: `.blk-phone-bar` (hold = tap, score/level/lines, 3 next, ⏸), side
+  panels hidden while playing, the well flexes to the free height (no saved custom height), two-thumb `.blk-touch.phone`
+  grid (← ↓ → left, ↺ ↻ + big ⤓ right), gestures on the well (`onWell*`: tap = rotate, slide = move cell by cell, drag
+  down = soft drop, flick down = hard drop, flick up = hold). Шмиркленд `.sv-view.phone`: title + text stacked,
+  sideways-scrolling tabs, level-up / shop cards in one column with the picture on the left, the settings hint is not
+  shown on touch, QuestPanel folded at first on a phone. Шмиксер / Шмирколет / Paint Wars already fitted.
+  e2e `30-phone-games` (real CDP touch swipes); pictures with `SHOTS=1 npm test -- tests/99` (99b Шмиркленд, 99c Paint Wars).
+  Шметрис duel: a lobby update that comes just before the result no longer makes it "Равенство" (1.5 s wait).
+
 ## Pending / ideas
 1. Hardware encoding (NVENC/AMF): measured on the owner's RTX 5060 Ti — Chromium hands only H.264
    **High** (64xxxx) to the GPU ("MediaFoundationVideoEncodeAccelerator (NVIDIA H.264 Encoder MFT)"),

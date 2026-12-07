@@ -4,6 +4,7 @@
  * Click the header to fold it (localStorage `survQuestsMin`); click a card to show / hide its explanation.
  */
 import { useState } from "react";
+import { isPhoneGame } from "../../hooks/usePhoneGame";
 import { MAP_EVENTS, type MapEventId, type TaskKind } from "./content";
 import type { MissionView } from "./engine";
 import { EVENT_HOW, MISSION_HOW, TASK_HOW, type QuestKey } from "./quests";
@@ -35,7 +36,11 @@ function Compass({ aim }: { aim?: { a: number; d: number; n: number } }) {
 }
 
 export function QuestPanel({ task, event, mission, aims, fmtTime }: Props) {
-  const [min, setMin] = useState(() => localStorage.getItem("survQuestsMin") === "1");
+  // 📱 folded at first on a phone (it covered half the screen); the player's own choice wins
+  const [min, setMin] = useState(() => {
+    const v = localStorage.getItem("survQuestsMin");
+    return v === null ? isPhoneGame() : v === "1";
+  });
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const toggle = (k: string) => setClosed((c) => ({ ...c, [k]: !c[k] }));
   const ev = event && MAP_EVENTS[event.id as MapEventId] ? (event.id as MapEventId) : null;

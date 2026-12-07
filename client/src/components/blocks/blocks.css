@@ -649,3 +649,111 @@
 .blk-duel-help {
   max-width: 300px;
 }
+
+/* ───────── 📱 phone mode (2026-12-07): hold / score / next on top, the well fits, two-thumb buttons ───────── */
+.blk-view.phone {
+  padding: 6px;
+  gap: 6px;
+}
+.blk-view.phone-playing {
+  flex-wrap: nowrap;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+}
+.blk-view.phone-playing .blk-side {
+  display: none;
+}
+.blk-view.phone-playing .blk-center {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  gap: 6px;
+}
+.blk-view.phone .blk-well-wrap {
+  height: min(calc(100dvh - 330px), 640px);
+}
+.blk-view.phone-playing .blk-well-wrap {
+  flex: 1 1 0;
+  min-height: 200px;
+  height: auto;
+  max-width: 100%;
+  touch-action: none;
+}
+.blk-phone-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--t-1, #fff);
+}
+.blk-phone-bar small {
+  font-size: 10px;
+  opacity: 0.7;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.blk-pb-hold {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  touch-action: none;
+}
+.blk-pb-score {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+}
+.blk-pb-score b {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.blk-pb-next {
+  display: flex;
+  gap: 2px;
+}
+.blk-pb-next .blk-preview:not(:first-child) {
+  opacity: 0.6;
+}
+.blk-pb-pause {
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 16px;
+  touch-action: none;
+}
+/* left thumb: ← ↓ → · right thumb: ↺ ↻ and the big drop; hold + rage above */
+.blk-touch.phone {
+  width: 100%;
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-areas:
+    "hold hold rage . rl rr"
+    "left down right . drop drop";
+  gap: 6px;
+}
+.blk-touch.phone button {
+  height: 52px;
+  font-size: 22px;
+}
+.blk-touch.phone .bt-hold { grid-area: hold; font-size: 13px; height: 40px; }
+.blk-touch.phone .bt-rage { grid-area: rage; height: 40px; }
+.blk-touch.phone .bt-rl { grid-area: rl; height: 40px; }
+.blk-touch.phone .bt-rr { grid-area: rr; height: 40px; }
+.blk-touch.phone .bt-left { grid-area: left; }
+.blk-touch.phone .bt-down { grid-area: down; }
+.blk-touch.phone .bt-right { grid-area: right; }
+.blk-touch.phone .bt-drop { grid-area: drop; background: color-mix(in srgb, var(--accent, #5865f2) 45%, rgba(255, 255, 255, 0.1)); }

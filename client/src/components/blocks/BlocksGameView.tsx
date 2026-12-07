@@ -36,6 +36,7 @@ import Dragon, { DRAGON_COLORS, DRAGON_STAGES, dragonColor, dragonStage, type Dr
 import { blocksMusic } from "./music";
 import { blockSound } from "./sounds";
 import "./blocks.css";
+import { usePhoneGame } from "../../hooks/usePhoneGame";
 
 /** 🧱 Шметрис — the screen of a "blocks" channel: solo game, ⚔️ duel (last one standing; cleared
  *  rows send garbage rows to the other) + the server's top 10. */
@@ -183,14 +184,14 @@ function drawBonus(g: CanvasRenderingContext2D, x: number, y: number, s: number,
 }
 
 /** A small piece picture (hold / next). */
-function PiecePreview({ type, dim, bonus }: { type: PieceType | null; dim?: boolean; bonus?: PieceBonus | null }) {
+function PiecePreview({ type, dim, bonus, small }: { type: PieceType | null; dim?: boolean; bonus?: PieceBonus | null; small?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
     const dpr = window.devicePixelRatio || 1;
-    const W = 84;
-    const H = 52;
+    const W = small ? 50 : 84;
+    const H = small ? 30 : 52;
     c.width = W * dpr;
     c.height = H * dpr;
     const g = c.getContext("2d")!;
@@ -202,7 +203,7 @@ function PiecePreview({ type, dim, bonus }: { type: PieceType | null; dim?: bool
     const ys = cells.map(([, y]) => y);
     const w = Math.max(...xs) - Math.min(...xs) + 1;
     const h = Math.max(...ys) - Math.min(...ys) + 1;
-    const s = 18;
+    const s = small ? 11 : 18;
     const ox = (W - w * s) / 2 - Math.min(...xs) * s;
     const oy = (H - h * s) / 2 - Math.min(...ys) * s;
     for (const [x, y] of cells) drawCell(g, ox + x * s, oy + y * s, s, BLOCK_COLORS[type], dim ? 0.35 : 1);
@@ -210,8 +211,8 @@ function PiecePreview({ type, dim, bonus }: { type: PieceType | null; dim?: bool
       const [bx, by] = bonusCell(type, 0, bonus.i);
       drawBonus(g, ox + bx * s, oy + by * s, s, bonus.kind, 0);
     }
-  }, [type, dim, bonus?.i, bonus?.kind]);
-  return <canvas ref={ref} className="blk-preview" style={{ width: 84, height: 52 }} />;
+  }, [type, dim, bonus?.i, bonus?.kind, small]);
+  return <canvas ref={ref} className="blk-preview" style={small ? { width: 50, height: 30 } : { width: 84, height: 52 }} />;
 }
 
 interface Hud {
@@ -693,15 +694,19 @@ export default function BlocksGameView({ channelId }: { channelId: string }) {
       setLobby(l);
       const d = duelRef.current;
       if (d && !duelResultRef.current && Date.now() > d.startsAt && !l.playing.some((p) => p.a.userId === me?.id || p.b.userId === me?.id)) {
-        // the duel ended while this window was away
-        const g = gameRef.current;
-        if (g) g.over = true;
-        setDuelDone(true);
-        setPhase("over");
-        setDuelResult({ duelId: d.id, channelId, you: g?.score ?? 0, them: oppRef.current.score, winnerId: null, reason: "left", wins: 0, games: 0 });
-        savedGames.delete(channelId);
-        savedDuels.delete(channelId);
-        load();
+        // the duel ended while this window was away — or the lobby update simply came a moment before the
+        // real result (then it said "Равенство" over a won / lost duel): give that result 1.5 s to arrive
+        window.setTimeout(() => {
+          if (duelResultRef.current || duelRef.current?.id !== d.id) return;
+          const g = gameRef.current;
+          if (g) g.over = true;
+          setDuelDone(true);
+          setPhase("over");
+          setDuelResult({ duelId: d.id, channelId, you: g?.score ?? 0, them: oppRef.current.score, winnerId: null, reason: "left", wins: 0, games: 0 });
+          savedGames.delete(channelId);
+          savedDuels.delete(channelId);
+          load();
+        }, 1500);
       }
     };
     const onStart = (st: DuelStartDTO) => {
@@ -866,6 +871,57 @@ export default function BlocksGameView({ channelId }: { channelId: string }) {
 
   const myRank = me ? top.findIndex((r) => r.userId === me.id) : -1;
 
+  // 📱 phone: gestures on the well — tap = rotate, slide sideways = move cell by cell, drag down = soft drop,
+  // flick down = hard drop, flick up = hold (2026-12-07)
+  const phone = usePhoneGame();
+  const gesture = useRef<{ id: number; x0: number; y0: number; t0: number; cx: number; moved: boolean; soft: boolean; lastY: number; lastT: number; vy: number } | null>(null);
+  const onWellDown = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse" || phase !== "playing" || gesture.current) return;
+    e.preventDefault();
+    gesture.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), cx: 0, moved: false, soft: false, lastY: e.clientY, lastT: performance.now(), vy: 0 };
+  };
+  const onWellMove = (e: React.PointerEvent) => {
+    const t = gesture.current;
+    const game = g();
+    const well = wellRef.current;
+    if (!t || e.pointerId !== t.id || !game || !well) return;
+    const cell = well.getBoundingClientRect().width / 10;
+    const now = performance.now();
+    t.vy = (e.clientY - t.lastY) / Math.max(1, now - t.lastT);
+    t.lastY = e.clientY;
+    t.lastT = now;
+    const dx = e.clientX - t.x0;
+    const dy = e.clientY - t.y0;
+    const want = Math.trunc(dx / (cell * 0.9));
+    while (t.cx < want && game.move(1)) t.cx++;
+    while (t.cx > want && game.move(-1)) t.cx--;
+    if (t.cx !== want) t.cx = want; // against a wall: don't pile up a debt
+    if (Math.abs(dx) > cell * 0.6) t.moved = true;
+    const soft = dy > cell * 1.2 && dy > Math.abs(dx);
+    if (soft !== t.soft) {
+      t.soft = soft;
+      game.setSoftDrop(soft);
+    }
+    if (Math.abs(dy) > cell * 0.6) t.moved = true;
+  };
+  const onWellUp = (e: React.PointerEvent) => {
+    const t = gesture.current;
+    if (!t || e.pointerId !== t.id) return;
+    gesture.current = null;
+    const game = g();
+    const well = wellRef.current;
+    if (!game || !well) return;
+    if (t.soft) game.setSoftDrop(false);
+    const cell = well.getBoundingClientRect().width / 10;
+    const dy = e.clientY - t.y0;
+    const dt = performance.now() - t.t0;
+    if (e.type === "pointercancel") return;
+    // a flick: fast at the end, or the whole drag was quick
+    if (dy > cell * 1.5 && (t.vy > 0.7 || (dt < 260 && dy / dt > 0.6))) game.hardDrop();
+    else if (dy < -cell * 2 && dt < 600 && Math.abs(dy) > Math.abs(e.clientX - t.x0)) game.holdPiece();
+    else if (!t.moved && dt < 350) game.rotate(1);
+  };
+
   // Drag the corner handle to resize the well (like the stream); double-click = fit the window.
   const startResize = (e: React.PointerEvent) => {
     e.preventDefault();
@@ -913,7 +969,7 @@ export default function BlocksGameView({ channelId }: { channelId: string }) {
   };
 
   return (
-    <div ref={viewRef} className={`blk-view ${fullscreen ? "blk-fullscreen" : ""} ${resizing ? "resizing" : ""}`}>
+    <div ref={viewRef} className={`blk-view ${fullscreen ? "blk-fullscreen" : ""} ${resizing ? "resizing" : ""} ${phone ? "phone" : ""} ${phone && phase === "playing" ? "phone-playing" : ""}`}>
       {spectating && (
         <DuelSpectator
           channelId={channelId}
@@ -1045,7 +1101,36 @@ export default function BlocksGameView({ channelId }: { channelId: string }) {
       </div>
 
       <div className="blk-center">
-        <div ref={wellRef} className={"blk-well-wrap" + (phase === "playing" && hud ? (hud.fever > 1 ? " fever f" + String(hud.fever).replace(".", "") : "") + (hud.rageSec > 0 ? " raging" : "") + (hud.slowSec > 0 ? " slowed" : "") : "")} style={customH && !fullscreen ? { height: customH } : undefined}>
+        {phone && phase === "playing" && (
+          <div className="blk-phone-bar">
+            <button className="blk-pb-hold" onPointerDown={tap((x) => x.holdPiece())} title={tr("Запази", "Hold")}>
+              <small>{tr("Запазен", "Hold")}</small>
+              <PiecePreview small type={hud?.hold ?? null} dim={hud?.holdUsed} bonus={hud?.holdBonus} />
+            </button>
+            <div className="blk-pb-score">
+              <b>{fmt(hud?.score ?? 0)}</b>
+              <small>
+                {tr("ниво", "lvl")} {hud?.level ?? 1} · {hud?.lines ?? 0} {tr("р.", "l.")}
+              </small>
+            </div>
+            <div className="blk-pb-next">
+              {(hud?.next ?? []).map((t, i) => (
+                <PiecePreview key={i} small type={t} bonus={hud?.nextBonus[i]} />
+              ))}
+            </div>
+            {!inDuel && (
+              <button className="blk-pb-pause" onPointerDown={tap((x) => !x.over && (x.paused = !x.paused))} title={tr("Пауза", "Pause")}>
+                ⏸
+              </button>
+            )}
+          </div>
+        )}
+        <div
+          onPointerDown={onWellDown}
+          onPointerMove={onWellMove}
+          onPointerUp={onWellUp}
+          onPointerCancel={onWellUp}
+          ref={wellRef} className={"blk-well-wrap" + (phase === "playing" && hud ? (hud.fever > 1 ? " fever f" + String(hud.fever).replace(".", "") : "") + (hud.rageSec > 0 ? " raging" : "") + (hud.slowSec > 0 ? " slowed" : "") : "")} style={customH && !fullscreen && !phone ? { height: customH } : undefined}>
           <canvas ref={canvasRef} className={"blk-well" + (shakeWell ? " blk-hit" : "")} />
           {phase === "playing" && !!hud?.pending && (
             <div className="blk-garbage" title={tr("Редове боклук, които идват", "Garbage rows coming")}>
@@ -1218,11 +1303,12 @@ export default function BlocksGameView({ channelId }: { channelId: string }) {
           )}
         </div>
 
-        <div className="blk-touch">
-          <button onPointerDown={tap((x) => x.holdPiece())}>{tr("Запази", "Hold")}</button>
-          <button onPointerDown={tap((x) => x.rotate(-1))}>↺</button>
-          <button onPointerDown={tap((x) => x.rotate(1))}>↻</button>
+        <div className={`blk-touch ${phone ? "phone" : ""}`}>
+          <button className="bt-hold" onPointerDown={tap((x) => x.holdPiece())}>{tr("Запази", "Hold")}</button>
+          <button className="bt-rl" onPointerDown={tap((x) => x.rotate(-1))}>↺</button>
+          <button className="bt-rr" onPointerDown={tap((x) => x.rotate(1))}>↻</button>
           <button
+            className="bt-left"
             onPointerDown={tap((x) => x.setShift(-1))}
             onPointerUp={tap((x) => x.setShift(0))}
             onPointerLeave={tap((x) => x.setShift(0))}
@@ -1231,6 +1317,7 @@ export default function BlocksGameView({ channelId }: { channelId: string }) {
             ←
           </button>
           <button
+            className="bt-down"
             onPointerDown={tap((x) => x.setSoftDrop(true))}
             onPointerUp={tap((x) => x.setSoftDrop(false))}
             onPointerLeave={tap((x) => x.setSoftDrop(false))}
@@ -1239,6 +1326,7 @@ export default function BlocksGameView({ channelId }: { channelId: string }) {
             ↓
           </button>
           <button
+            className="bt-right"
             onPointerDown={tap((x) => x.setShift(1))}
             onPointerUp={tap((x) => x.setShift(0))}
             onPointerLeave={tap((x) => x.setShift(0))}
@@ -1246,9 +1334,9 @@ export default function BlocksGameView({ channelId }: { channelId: string }) {
           >
             →
           </button>
-          <button onPointerDown={tap((x) => x.hardDrop())}>⤓</button>
-          <button className={hud?.rage && hud.rage >= RAGE_MAX ? "blk-touch-rage ready" : "blk-touch-rage"} onPointerDown={tap((x) => x.unleash())}>🔥</button>
-          <button onPointerDown={tap((x) => !x.over && (x.paused = !x.paused))}>⏸</button>
+          <button className="bt-drop" onPointerDown={tap((x) => x.hardDrop())}>⤓</button>
+          <button className={"bt-rage " + (hud?.rage && hud.rage >= RAGE_MAX ? "blk-touch-rage ready" : "blk-touch-rage")} onPointerDown={tap((x) => x.unleash())}>🔥</button>
+          {!phone && <button onPointerDown={tap((x) => !x.over && (x.paused = !x.paused))}>⏸</button>}
         </div>
       </div>
 
