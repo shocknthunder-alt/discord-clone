@@ -3,7 +3,7 @@ import { canPopOutWindows, closePopout, popOutStream, usePopoutStore } from "../
 import { cancelControl, requestControl, sendControlInput, useControlStore } from "../webrtc/remoteControl";
 import { tr } from "../i18n";
 import { ClipBuffer, clipsSupported } from "../webrtc/clipBuffer";
-import { getClipVoiceTracks, getReceivedStreamStats } from "../webrtc/useVoiceChannel";
+import { getClipVoiceTracks, getReceivedStreamStats, healScreenStream } from "../webrtc/useVoiceChannel";
 import { cadenceHint, watchFrameCadence, type FrameCadence } from "../webrtc/frameCadence";
 import { useHotkeyTarget } from "../hotkeys/hotkeys";
 import { useAppPrefs } from "../utils/appPrefs";
@@ -41,6 +41,43 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
   useEffect(() => {
     if (ref.current) ref.current.srcObject = stream;
   }, [stream]);
+
+  // (2026-12-08) Black-screen guard: no frame shown for 6 s while visible → ask the media manager to fix it (a fresh
+  // stream when frames still arrive, a new consumer when the video one is gone). At most once every 15 s.
+  const healUserId = !preview && popout ? popout.nameKey : null;
+  useEffect(() => {
+    if (!healUserId || poppedOut) return;
+    let lastFrames = -1;
+    let stillSince = Date.now();
+    let lastHeal = 0;
+    let busy = false;
+    const timer = setInterval(() => {
+      const el = ref.current;
+      if (!el || document.hidden || busy) {
+        stillSince = Date.now();
+        return;
+      }
+      const frames = el.getVideoPlaybackQuality?.().totalVideoFrames ?? 0;
+      if (frames !== lastFrames) {
+        lastFrames = frames;
+        stillSince = Date.now();
+        return;
+      }
+      if (Date.now() - stillSince < 6000 || Date.now() - lastHeal < 15_000) return;
+      lastHeal = Date.now();
+      busy = true;
+      void healScreenStream(healUserId)
+        .then((what) => {
+          if (what !== "none") console.warn(`[stream] picture stalled, ${what}`);
+          if (el.paused) void el.play().catch(() => {});
+        })
+        .finally(() => {
+          busy = false;
+          stillSince = Date.now();
+        });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [healUserId, poppedOut]);
 
   // 🎬 Clip: someone else's stream keeps its last 30 s in memory (Settings → Общи can turn it off).
   const clipEnabled = useAppPrefs((s) => s.clipBuffer) && !preview && !!popout && clipsSupported();

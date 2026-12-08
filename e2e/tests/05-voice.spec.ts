@@ -104,6 +104,44 @@ test.describe("Глас (SFU, фалшив микрофон и камера)", (
     await closeAll(a.context, b.context, c.context);
   });
 
+  test("звук при Mute / Deafen: чуваш го ти и другите в канала (deafen = един звук, не два)", async ({ browser }) => {
+    const { a, b, c, server } = await voiceTrio(browser);
+    // Брои „нотите“ на звука (triangle осцилатори) — гласовете и фалшивият микрофон не ползват такива.
+    const COUNT = () => {
+      const orig = AudioContext.prototype.createOscillator;
+      (window as unknown as { __blips: number }).__blips = 0;
+      AudioContext.prototype.createOscillator = function (this: AudioContext) {
+        const o = orig.call(this);
+        queueMicrotask(() => {
+          if (o.type === "triangle") (window as unknown as { __blips: number }).__blips++;
+        });
+        return o;
+      };
+    };
+    for (const p of [a.page, b.page]) await p.addInitScript(COUNT);
+    for (const p of [a.page, b.page]) await p.reload();
+    for (const p of [a.page, b.page]) await openServer(p, server.name);
+    await joinVoice(a.page, "General");
+    await joinVoice(b.page, "General");
+    await expect(b.page.locator(".voice-participant-list")).toContainText("ana");
+    const blips = (p: Page) => p.evaluate(() => (window as unknown as { __blips: number }).__blips);
+    const step = async (title: string, notes: number) => {
+      const [a0, b0] = [await blips(a.page), await blips(b.page)];
+      await a.page.getByTitle(title).first().click();
+      await expect.poll(async () => (await blips(a.page)) - a0, { message: `${title}: Ана` }).toBe(notes);
+      await expect.poll(async () => (await blips(b.page)) - b0, { message: `${title}: Боб` }).toBe(notes);
+      await b.page.waitForTimeout(800);
+      expect((await blips(b.page)) - b0, `${title}: Боб чу повече от един звук`).toBe(notes);
+    };
+    await step("Заглуши микрофона", 2);
+    await step("Включи микрофона", 2);
+    await step("Заглуши всички", 3);
+    await step("Включи звука", 3);
+    expectNoCrashes(a.page);
+    expectNoCrashes(b.page);
+    await closeAll(a.context, b.context, c.context);
+  });
+
   test("собственикът мести член в друг гласов канал", async ({ browser }) => {
     const { bob, a, b, c } = await voiceTrio(browser);
     await joinVoice(a.page, "General");

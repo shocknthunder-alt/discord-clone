@@ -34,7 +34,7 @@ import {
 import { denoiserOf, findDenoiseMic, isDenoiseMicDead, markDenoiseMicDead, watchForDeadMic } from "./denoiseMic";
 import { startMicProcessing, type MicProcessingHandle } from "./micProcessing";
 import { SfuMediaManager } from "./SfuMediaManager";
-import { playSelfJoinSound, playStreamStartSound, playVoiceJoinSound, playVoiceLeaveSound } from "../utils/voiceSounds";
+import { playMuteSound, playSelfJoinSound, playStreamStartSound, playVoiceJoinSound, playVoiceLeaveSound } from "../utils/voiceSounds";
 import { unlockMusicAudio } from "../music/musicPlayerEngine";
 import { SELF_STREAM_KEY, useWatchStore } from "../store/watchStore";
 
@@ -442,10 +442,18 @@ export function stopWatchingStream(key: string) {
   if (userId) activeMediaManager?.unwatchScreen(userId);
 }
 
+/** A watched stream that stopped showing frames: re-attach / re-consume it (see SfuMediaManager.healScreen). */
+export function healScreenStream(userId: string) {
+  return activeMediaManager?.healScreen(userId) ?? Promise.resolve("none" as const);
+}
+
 /** Someone else's screen share as it arrives here (null when not receiving it). */
 export function getReceivedStreamStats(userId: string) {
   return activeMediaManager?.getReceivedScreenStats(userId) ?? Promise.resolve(null);
 }
+
+/** userId → when their last deafen blip played (the mute event right after it stays quiet). */
+const lastDeafenBlip = new Map<string, number>();
 
 export function useVoiceChannel() {
   // Only the (stable) actions are used from here. Subscribing to the whole store would re-render
@@ -696,13 +704,24 @@ export function useVoiceChannel() {
     socket.on(
       SocketEvents.VoicePeerState,
       ({ userId, isMuted, isDeafened }: { userId: string; isMuted?: boolean; isDeafened?: boolean }) => {
+        let sound: { kind: "mute" | "deafen"; on: boolean } | null = null;
         for (const peer of useVoiceStore.getState().peers.values()) {
           if (peer.userId !== userId) continue;
+          // Only real changes (a re-join re-sends the same state). Deafen also sends a mute: one deafen blip then.
+          if (isDeafened !== undefined && isDeafened !== peer.isDeafened) sound = { kind: "deafen", on: !isDeafened };
+          else if (isMuted !== undefined && isMuted !== peer.isMuted && !sound) {
+            const recentDeafen = Date.now() - (lastDeafenBlip.get(userId) ?? 0) < 1500;
+            if (!recentDeafen) sound = { kind: "mute", on: !isMuted };
+          }
           useVoiceStore.getState().upsertPeer({
             socketId: peer.socketId,
             ...(isMuted !== undefined ? { isMuted } : {}),
             ...(isDeafened !== undefined ? { isDeafened } : {}),
           });
+        }
+        if (sound) {
+          if (sound.kind === "deafen") lastDeafenBlip.set(userId, Date.now());
+          playMuteSound(sound.kind, sound.on, false);
         }
       },
     );
@@ -950,6 +969,7 @@ export function useVoiceChannel() {
     store.setMuted(next);
     applyMicTransmitState();
     socket.emit(SocketEvents.VoiceMute, { voiceChannelId: activeVoiceChannelId, isMuted: next });
+    playMuteSound("mute", !next, true);
   }, [store]);
 
   const toggleDeafen = useCallback(() => {
@@ -959,6 +979,7 @@ export function useVoiceChannel() {
 
     const next = !isDeafened;
     store.setDeafened(next);
+    playMuteSound("deafen", !next, true);
     socket.emit(SocketEvents.VoiceDeafen, { voiceChannelId: activeVoiceChannelId, isDeafened: next });
 
     // Deafening also mutes the mic (nobody can hear you if you can't hear them anyway),

@@ -1,4 +1,4 @@
-import { previewSound } from "../utils/voiceSounds";
+import { playMuteSound, previewSound } from "../utils/voiceSounds";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import HotkeySettings from "../hotkeys/HotkeySettings";
 import { describeCode, mouseCode } from "../hotkeys/hotkeys";
@@ -260,6 +260,7 @@ interface Draft {
   joinSound: boolean;
   leaveSound: boolean;
   streamSound: boolean;
+  muteSound: boolean;
   themeId: string;
   reduceMotion: boolean;
   soundboardEnabled: boolean;
@@ -321,6 +322,7 @@ function readCurrent(): Draft {
     joinSound: p.joinSound,
     leaveSound: p.leaveSound,
     streamSound: p.streamSound,
+    muteSound: p.muteSound,
     themeId: getStoredThemeId(),
     reduceMotion: p.reduceMotion,
     soundboardEnabled: p.soundboardEnabled,
@@ -519,6 +521,7 @@ export default function UserSettingsModal({ onClose }: Props) {
         joinSound: d.joinSound,
         leaveSound: d.leaveSound,
         streamSound: d.streamSound,
+        muteSound: d.muteSound,
         reduceMotion: d.reduceMotion,
         soundboardEnabled: d.soundboardEnabled,
         soundboardVolume: d.soundboardVolume,
@@ -1137,6 +1140,18 @@ export default function UserSettingsModal({ onClose }: Props) {
                   onChange={(on) => {
                     edit({ streamSound: on });
                     if (on) previewSound("stream");
+                  }}
+                />
+                <Toggle
+                  label={t("Звук при Mute / Deafen", "Sound on mute / deafen")}
+                  hint={t(
+                    "Когато ти или някой в твоя канал си спре/пусне микрофона или звука.",
+                    "When you or someone in your channel mutes / deafens or turns it back on.",
+                  )}
+                  checked={draft.muteSound}
+                  onChange={(on) => {
+                    edit({ muteSound: on });
+                    if (on) playMuteSound("mute", true, true, true);
                   }}
                 />
                 <Toggle

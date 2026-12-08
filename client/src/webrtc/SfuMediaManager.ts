@@ -401,12 +401,22 @@ export class SfuMediaManager {
       const swapIn = () => {
         // Only one video / one screen-audio track should ever be live per user at once — drop
         // any stale same-kind track first (mirrors the old mesh manager's black-frame fix).
-        for (const track of stream.getTracks()) {
-          if (track.kind === consumer.track.kind && track !== consumer.track) stream.removeTrack(track);
+        // (2026-12-08) A REPLACED video track gets a brand-new MediaStream: the <video> keeps the same srcObject when
+        // only its tracks change, and once its old track had ended (stream inactive → element "ended") it never
+        // picked the new one up — black until the streamer restarted the share (after an encoder refresh, e.g. the
+        // AMD auto refresh every 5 min).
+        // Every new video track = a new stream (also when the old one was already let go but its sound stayed).
+        const current = this.remoteScreenStreams.get(userId) ?? stream;
+        const target =
+          consumer.track.kind === "video" && !current.getTracks().includes(consumer.track)
+            ? new MediaStream(current.getTracks().filter((t) => t.kind !== "video"))
+            : current;
+        for (const track of target.getTracks()) {
+          if (track.kind === consumer.track.kind && track !== consumer.track) target.removeTrack(track);
         }
-        if (!stream.getTracks().includes(consumer.track)) stream.addTrack(consumer.track);
-        this.remoteScreenStreams.set(userId, stream);
-        this.callbacks.onScreenStream(userId, stream);
+        if (!target.getTracks().includes(consumer.track)) target.addTrack(consumer.track);
+        this.remoteScreenStreams.set(userId, target);
+        this.callbacks.onScreenStream(userId, target);
       };
       // (2026-12-06) the streamer's "refresh encoder" swaps the producer: the picture used to go black for ~1 s until the
       // new one's first keyframe. The old (frozen) picture now stays until the new track has decoded a frame.
@@ -477,6 +487,42 @@ export class SfuMediaManager {
       this.callbacks.onAudioStream(meta.userId, stream ?? null);
     }
   };
+
+  /**
+   * (2026-12-08) A watched stream whose <video> stopped showing frames (a friend: black until the streamer restarted
+   * the share). Frames still decoded → a fresh MediaStream (the player re-sets srcObject); no live video consumer at
+   * all while the user still shares → consume it again. Returns what was done.
+   */
+  async healScreen(userId: string): Promise<"reattached" | "reconsumed" | "none"> {
+    if (!this.watchedScreens.has(userId)) return "none";
+    let video: MsTypes.Consumer | null = null;
+    for (const [producerId, consumer] of this.consumers) {
+      const meta = this.producerMeta.get(producerId);
+      if (meta?.userId === userId && meta.isScreen && consumer.kind === "video" && !consumer.closed) video = consumer;
+    }
+    const sharing = [...this.screenPayloads.values()].some((p) => p.userId === userId && p.appData.type === "screen-video");
+    if (!video || video.track.readyState !== "live") {
+      if (!sharing) return "none";
+      this.unwatchScreen(userId);
+      await this.watchScreen(userId);
+      return "reconsumed";
+    }
+    const decoded = async () => {
+      let n = 0;
+      (await video!.getStats()).forEach((s: { type?: string; framesDecoded?: number }) => {
+        if (s.type === "inbound-rtp") n += s.framesDecoded ?? 0;
+      });
+      return n;
+    };
+    const a = await decoded();
+    await new Promise((r) => setTimeout(r, 1000));
+    if ((await decoded()) - a < 2) return "none"; // nothing arrives: the streamer's side, nothing to fix here
+    const current = this.remoteScreenStreams.get(userId);
+    const fresh = new MediaStream([...(current?.getTracks().filter((t) => t.kind !== "video") ?? []), video.track]);
+    this.remoteScreenStreams.set(userId, fresh);
+    this.callbacks.onScreenStream(userId, fresh);
+    return "reattached";
+  }
 
   /** resolves once a video consumer has decoded its first frame (or after 3 s) */
   private firstFrame(consumer: MsTypes.Consumer): Promise<void> {

@@ -19,6 +19,8 @@ export interface AppPrefs {
   leaveSound: boolean;
   /** Sound when someone in your voice channel starts a stream. */
   streamSound: boolean;
+  /** Sound when I or someone in my voice channel mutes / deafens (and back). */
+  muteSound: boolean;
   /** Turn off animations and the live fire effect. */
   reduceMotion: boolean;
   /** Mark text channels that have messages you haven't seen. */
@@ -65,6 +67,7 @@ const DEFAULTS: AppPrefs = {
   joinSound: true,
   leaveSound: true,
   streamSound: true,
+  muteSound: true,
   reduceMotion: false,
   unreadMarkers: true,
   soundboardEnabled: true,

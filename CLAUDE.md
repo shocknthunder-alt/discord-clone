@@ -56,6 +56,9 @@ Owner pronouns unknown: use they/them.
   client re-joins itself).
 - Voice HUD buttons are docked by default at the bottom of the channel list (2 rows of 4 + lock button);
   `hudLayoutV2` reset everyone's saved HUD positions once.
+- 🔇 Mute / deafen sounds (2026-12-08, pref `muteSound`, Settings → Известия next to the stream sound): synth blips in
+  `voiceSounds.ts` `playMuteSound` (falling = off, rising = on; deafen 3 notes); mine in toggleMute/toggleDeafen, others' on
+  `VoicePeerState` changes only (deafen also sends a mute → one blip), others' silent while I'm deafened. e2e 05.
 - Update banner: polls `/version.json`; silent reload if not in voice and tab hidden.
 
 - **yogurthub music** (friend's Navidrome/Subsonic; octo.* = library + Tidal on demand): Render env
@@ -743,4 +746,9 @@ Owner pronouns unknown: use they/them.
   media server closes the old one; viewers keep watching via a 4 s grace in handleProducerClosed; since 2026-12-06 no black flash: the dead old video track stays in the
   stream (frozen frame) up to 2.5 s and the new consumer is swapped in only after it decoded a frame, `firstFrame`). Added for
   a friend on RX 7900 XTX whose game lost fps ~every 10 min of streaming until the share was restarted.
+  Black viewer picture (2026-12-08, a friend: black until the streamer restarted the share): a swapped-in video track now
+  always gets a NEW MediaStream (same srcObject + changed tracks left the <video> black once its old track had ended), and
+  ScreenSharePlayer has a guard: no frame shown 6 s (visible, not popped out) → `healScreenStream` (SfuMediaManager.healScreen:
+  frames still decoded = fresh stream, no live video consumer = re-consume). e2e 09 now checks frames SHOWN (totalVideoFrames)
+  after two encoder refreshes, not only bytes. Not reproduced headless — the old code passed too.
   Browser sharers on Firefox show "H264 · процесор", no "Енкодер" row, ~30 fps — tell them to use the desktop app.

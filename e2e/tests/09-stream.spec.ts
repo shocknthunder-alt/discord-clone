@@ -228,6 +228,18 @@ test.describe("📺 Стрийм на екрана", () => {
     // След смяната на енкодера: картината пак идва (до 4 s „гратисен“ период, после нов producer).
     await a.page.waitForTimeout(5000);
     await expect.poll(() => videoRate(b.page), { timeout: 20_000 }).toBeGreaterThan(20_000);
+    // Байтовете идват — но <video> трябва и да ПОКАЗВА кадрите (2026-12-08: след смяната картината оставаше черна).
+    const shown = () =>
+      b.page.evaluate(() =>
+        Math.max(0, ...[...document.querySelectorAll("video")].map((v) => (v.srcObject ? v.getVideoPlaybackQuality().totalVideoFrames : 0))),
+      );
+    const before = await shown();
+    await expect.poll(async () => (await shown()) - before, { timeout: 10_000 }).toBeGreaterThan(20);
+    // Още една смяна (автоматичното опресняване идва на всеки няколко минути).
+    await refresh.click();
+    await a.page.waitForTimeout(5000);
+    const before2 = await shown();
+    await expect.poll(async () => (await shown()) - before2, { timeout: 10_000 }).toBeGreaterThan(20);
     await expect(a.page.getByTitle("Спри стрийма")).toBeVisible();
     expectNoCrashes(a.page);
     expectNoCrashes(b.page);

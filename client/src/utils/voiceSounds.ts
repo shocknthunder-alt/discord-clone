@@ -61,3 +61,41 @@ export function playMentionSound() {
   if (!getAppPrefs().mentionAlerts) return;
   playNotifySound();
 }
+
+let muteCtx: AudioContext | null = null;
+let muteIdle: ReturnType<typeof setTimeout> | null = null;
+/**
+ * Mute / deafen (and back): short synth blips, falling = off, rising = on again. My own are a bit louder than
+ * the others'; others' are silent while I'm deafened. `force` = Settings preview.
+ */
+export function playMuteSound(kind: "mute" | "deafen", on: boolean, self: boolean, force = false) {
+  if (!force && !getAppPrefs().muteSound) return;
+  if (!self && !force && useVoiceStore.getState().isDeafened) return;
+  try {
+    muteCtx ??= new AudioContext();
+    const ctx = muteCtx;
+    void ctx.resume().catch(() => {});
+    const notes = kind === "mute" ? [740, 494] : [587, 440, 294];
+    if (!on) notes.reverse();
+    const vol = self ? 0.16 : 0.09;
+    const t0 = ctx.currentTime + 0.02;
+    notes.forEach((f, i) => {
+      const t = t0 + i * 0.075;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.12);
+    });
+    // Don't keep an idle audio context running (see the 2026-12-07 idle-cost notes).
+    if (muteIdle) clearTimeout(muteIdle);
+    muteIdle = setTimeout(() => void ctx.suspend().catch(() => {}), 3000);
+  } catch {
+    // no WebAudio — no blip
+  }
+}
