@@ -56,7 +56,7 @@ Owner pronouns unknown: use they/them.
   client re-joins itself).
 - Voice HUD buttons are docked by default at the bottom of the channel list (2 rows of 4 + lock button);
   `hudLayoutV2` reset everyone's saved HUD positions once.
-- 🔇 Mute / deafen sounds (2026-12-08, pref `muteSound`, Settings → Известия next to the stream sound): synth blips in
+- 🔇 Mute / deafen sounds (2026-12-08, pref `muteSound`, toggle right under „Звук при пуснат стрийм“ in Settings): synth blips in
   `voiceSounds.ts` `playMuteSound` (falling = off, rising = on; deafen 3 notes); mine in toggleMute/toggleDeafen, others' on
   `VoicePeerState` changes only (deafen also sends a mute → one blip), others' silent while I'm deafened. e2e 05.
 - Update banner: polls `/version.json`; silent reload if not in voice and tab hidden.
