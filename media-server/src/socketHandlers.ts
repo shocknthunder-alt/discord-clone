@@ -278,7 +278,22 @@ export function registerMediaSocket(io: IOServer, socket: Socket) {
   socket.on(
     "bridge:set",
     async (
-      { serverId, voiceChannelId, discordLink, enabled, clear }: { serverId: string; voiceChannelId: string; discordLink: string; enabled: boolean; clear?: boolean },
+      {
+        serverId,
+        voiceChannelId,
+        discordLink,
+        enabled,
+        clear,
+        pairs,
+      }: {
+        serverId: string;
+        voiceChannelId: string;
+        discordLink: string;
+        enabled: boolean;
+        clear?: boolean;
+        /** 2026-12-09: several pairs (older pages send only the single one above) */
+        pairs?: { voiceChannelId: string; discordLink: string }[];
+      },
       ack: (res: unknown) => void,
     ) => {
       if (typeof ack !== "function") return;
@@ -288,10 +303,21 @@ export function registerMediaSocket(io: IOServer, socket: Socket) {
         setBridgeConfig(null);
         return ack({ status: bridgeStatus() });
       }
-      if (!server.voiceChannels.some((c) => c.id === voiceChannelId)) return ack({ error: "Няма такъв гласов канал." });
-      const link = parseDiscordLink(String(discordLink ?? ""));
-      if (!link) return ack({ error: "Постави линка на Discord канала (десен бутон → Copy Link)." });
-      setBridgeConfig({ enabled: !!enabled, serverId, voiceChannelId, guildId: link.guildId, discordChannelId: link.channelId });
+      const rows = Array.isArray(pairs) && pairs.length ? pairs.slice(0, 25) : [{ voiceChannelId, discordLink }];
+      const out: { voiceChannelId: string; discordChannelId: string }[] = [];
+      let guildId: string | null = null;
+      for (const [i, r] of rows.entries()) {
+        const n = rows.length > 1 ? ` (ред ${i + 1})` : "";
+        if (!server.voiceChannels.some((c) => c.id === r?.voiceChannelId)) return ack({ error: `Няма такъв гласов канал${n}.` });
+        const link = parseDiscordLink(String(r?.discordLink ?? ""));
+        if (!link) return ack({ error: `Постави линка на Discord канала (десен бутон → Copy Link)${n}.` });
+        if (guildId && link.guildId !== guildId) return ack({ error: `Всички Discord канали трябва да са от един и същ Discord сървър${n}.` });
+        guildId = link.guildId;
+        if (out.some((p) => p.discordChannelId === link.channelId)) return ack({ error: `Този Discord канал вече е в списъка${n}.` });
+        out.push({ voiceChannelId: r.voiceChannelId, discordChannelId: link.channelId });
+      }
+      const first = out[0]!;
+      setBridgeConfig({ enabled: !!enabled, serverId, voiceChannelId: first.voiceChannelId, guildId: guildId!, discordChannelId: first.discordChannelId, pairs: out });
       ack({ status: bridgeStatus() });
     },
   );

@@ -7,7 +7,7 @@ import { socketAuthMiddleware } from "./socketAuth.js";
 import { registerMediaSocket } from "./socketHandlers.js";
 import { initWorkerPool } from "./workerPool.js";
 import { startStreamStatsLogger } from "./streamStats.js";
-import { bridgeFakeOut, initDiscordBridge } from "./discordBridge.js";
+import { bridgeFakeMove, bridgeFakeOut, initDiscordBridge } from "./discordBridge.js";
 
 async function main() {
   await initWorkerPool();
@@ -17,6 +17,12 @@ async function main() {
   app.use(cors({ origin: env.CLIENT_ORIGIN }));
   app.get("/health", (_req, res) => res.json({ ok: true }));
   if (process.env.BRIDGE_FAKE === "1") app.get("/__bridge", (_req, res) => res.json(bridgeFakeOut()));
+  // e2e: move the pretend Discord person to another Discord channel (?to=<id>)
+  if (process.env.BRIDGE_FAKE === "1")
+    app.get("/__bridge/move", (req, res) => {
+      bridgeFakeMove(typeof req.query.to === "string" ? req.query.to : null);
+      res.json({ ok: true });
+    });
 
   const httpServer = createServer(app);
   const io = new IOServer(httpServer, {

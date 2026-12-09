@@ -1,6 +1,9 @@
 /**
  * 🔗 Discord bridge (2026-12-07): a Discord bot sits in ONE Discord voice channel and links it with
  * ONE of our voice channels, only while there are people on both sides (the owner turns it on).
+ * (2026-12-09) The owner can list several pairs (Discord channel ↔ ours, same Discord server): Discord lets a
+ * bot be in only one voice channel per server, so it sits in the pair that has people on both sides and
+ * follows them when they move (another pair wanted + this one empty for 3 s = switch).
  *
  *  Discord → us: every Discord speaker becomes a virtual peer "discord:<id>" in the SFU room with its
  *    own audio producer on a mediasoup DirectTransport; Discord's Opus packets are re-wrapped in RTP
@@ -37,12 +40,31 @@ import { getOrCreateRoom, getRoom, removeRoomIfEmpty, type Room } from "./room.j
 
 const { OpusEncoder } = opusPkg as unknown as { OpusEncoder: new (rate: number, ch: number) => { encode(b: Buffer): Buffer; decode(b: Buffer): Buffer } };
 
+export interface BridgePair {
+  voiceChannelId: string;
+  discordChannelId: string;
+}
 export interface BridgeConfig {
   enabled: boolean;
   serverId: string;
+  /** = pairs[0] (older settings pages read these) */
   voiceChannelId: string;
   guildId: string;
   discordChannelId: string;
+  /** all pairs (2026-12-09); missing = only the one above */
+  pairs?: BridgePair[];
+}
+export interface BridgePairStatus extends BridgePair {
+  discordChannelName: string | null;
+  discordPeople: string[];
+  ourCount: number;
+  active: boolean;
+}
+
+export function pairsOf(c: BridgeConfig | null): BridgePair[] {
+  if (!c) return [];
+  if (c.pairs?.length) return c.pairs;
+  return [{ voiceChannelId: c.voiceChannelId, discordChannelId: c.discordChannelId }];
 }
 
 export interface BridgeStatus {
@@ -56,6 +78,7 @@ export interface BridgeStatus {
   ourCount: number;
   active: boolean;
   error: string | null;
+  pairs: BridgePairStatus[];
 }
 
 const CONFIG_FILE = process.env.BRIDGE_FILE || path.resolve(process.cwd(), "bridge.json");
@@ -89,6 +112,7 @@ interface OurMic {
   primed: boolean;
 }
 interface Active {
+  pair: BridgePair;
   conn: VoiceConnection | null;
   player: AudioPlayer | null;
   out: Readable;
@@ -163,23 +187,30 @@ export function bridgeOnProducer(room: Room, userId: string, producer: mediasoup
   void consumeMic(active, producer);
 }
 
-function discordIds(): string[] {
-  if (FAKE) return cfg ? ["123456789"] : [];
+/** e2e: which Discord channel the pretend person is in (default = the first pair's) */
+let fakeIn: string | null = null;
+export function bridgeFakeMove(discordChannelId: string | null) {
+  fakeIn = discordChannelId;
+  bridgeKick();
+}
+
+function discordIds(discordChannelId: string): string[] {
+  if (FAKE) return cfg && discordChannelId === (fakeIn ?? pairsOf(cfg)[0]?.discordChannelId) ? ["123456789"] : [];
   if (!client?.isReady() || !cfg) return [];
   const guild = client.guilds.cache.get(cfg.guildId);
   if (!guild) return [];
   const ids: string[] = [];
   for (const vs of guild.voiceStates.cache.values()) {
-    if (vs.channelId !== cfg.discordChannelId || vs.id === client.user.id) continue;
+    if (vs.channelId !== discordChannelId || vs.id === client.user.id) continue;
     if (vs.member?.user.bot) continue;
     ids.push(vs.id);
   }
   return ids;
 }
 
-function ourCount(): number {
+function ourCount(voiceChannelId: string): number {
   if (!cfg) return 0;
-  const room = getRoom(cfg.voiceChannelId);
+  const room = getRoom(voiceChannelId);
   if (!room) return 0;
   let n = 0;
   for (const id of room.peers.keys()) if (!id.startsWith(PREFIX)) n++;
@@ -191,10 +222,23 @@ async function evaluate() {
   if (evaluating) return;
   evaluating = true;
   try {
-    const want = !!cfg?.enabled && (FAKE || !!client?.isReady()) && ourCount() > 0 && discordIds().length > 0;
-    if (want) lastWanted = Date.now();
-    if (want && !active && !starting) await start();
-    else if (active && !want && Date.now() - lastWanted > 12_000) stop("nobody on one side");
+    const on = !!cfg?.enabled && (FAKE || !!client?.isReady());
+    // pairs with people on both sides, the fullest first
+    const wanted = on
+      ? pairsOf(cfg)
+          .map((p) => ({ p, n: ourCount(p.voiceChannelId) + discordIds(p.discordChannelId).length, ok: ourCount(p.voiceChannelId) > 0 && discordIds(p.discordChannelId).length > 0 }))
+          .filter((x) => x.ok)
+          .sort((a, b) => b.n - a.n)
+          .map((x) => x.p)
+      : [];
+    const same = (a: BridgePair, b: BridgePair) => a.discordChannelId === b.discordChannelId && a.voiceChannelId === b.voiceChannelId;
+    const curWanted = !!active && wanted.some((p) => same(p, active!.pair));
+    if (curWanted) lastWanted = Date.now();
+    if (!active && !starting && wanted[0]) {
+      lastWanted = Date.now();
+      await start(wanted[0]);
+    } else if (active && !curWanted && wanted.length && Date.now() - lastWanted > 3000) stop("people moved to another pair");
+    else if (active && !curWanted && Date.now() - lastWanted > 12_000) stop("nobody on one side");
     else if (active) await syncDiscord(active);
   } catch (e) {
     lastError = String((e as Error)?.message ?? e);
@@ -204,8 +248,8 @@ async function evaluate() {
   }
 }
 
-async function start() {
-  if (FAKE && cfg) return startFake();
+async function start(pair: BridgePair) {
+  if (FAKE && cfg) return startFake(pair);
   if (!client?.isReady() || !cfg) return;
   const guild = client.guilds.cache.get(cfg.guildId);
   if (!guild) {
@@ -214,9 +258,9 @@ async function start() {
   }
   starting = true;
   try {
-    console.log("[bridge] starting");
+    console.log(`[bridge] starting ${pair.discordChannelId} ↔ ${pair.voiceChannelId}`);
     const conn = joinVoiceChannel({
-      channelId: cfg.discordChannelId,
+      channelId: pair.discordChannelId,
       guildId: cfg.guildId,
       adapterCreator: guild.voiceAdapterCreator,
       selfDeaf: false,
@@ -228,13 +272,14 @@ async function start() {
       conn.destroy();
       throw new Error(`Не успях да вляза в Discord канала (права Connect/Speak?): ${String((e as Error)?.message ?? e)}`);
     }
-    const room = await getOrCreateRoom(cfg.voiceChannelId);
+    const room = await getOrCreateRoom(pair.voiceChannelId);
     const transport = await room.router.createDirectTransport();
     const player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Play, maxMissedFrames: Infinity } });
     const out = new Readable({ objectMode: true, read() {} });
     player.play(createAudioResource(out, { inputType: StreamType.Opus }));
     conn.subscribe(player);
     const a: Active = {
+      pair,
       conn,
       player,
       out,
@@ -299,7 +344,7 @@ function stop(reason: string) {
 /* ───────── Discord → us ───────── */
 
 async function syncDiscord(a: Active) {
-  const ids = new Set(discordIds());
+  const ids = new Set(discordIds(a.pair.discordChannelId));
   for (const id of [...a.discord.keys()]) if (!ids.has(id)) removeDiscordPeer(a, id);
   for (const id of ids) if (!a.discord.has(id) && !a.pendingDiscord.has(id)) await addDiscordPeer(a, id);
 }
@@ -482,12 +527,13 @@ function startMixer(a: Active) {
 
 /* ───────── e2e fake ───────── */
 
-async function startFake() {
+async function startFake(pair: BridgePair) {
   starting = true;
   try {
-    const room = await getOrCreateRoom(cfg!.voiceChannelId);
+    const room = await getOrCreateRoom(pair.voiceChannelId);
     const transport = await room.router.createDirectTransport();
     const a: Active = {
+      pair,
       conn: null,
       player: null,
       out: new Readable({ objectMode: true, read() {} }),
@@ -534,7 +580,7 @@ function fakeTone(): Readable {
 }
 
 export function bridgeFakeOut() {
-  return { ...fakeOut, active: !!active, mics: active?.mics.size ?? 0 };
+  return { ...fakeOut, active: !!active, mics: active?.mics.size ?? 0, pair: active?.pair ?? null };
 }
 
 /* ───────── owner settings ───────── */
@@ -545,19 +591,30 @@ export function parseDiscordLink(s: string): { guildId: string; channelId: strin
 }
 
 export function setBridgeConfig(next: BridgeConfig | null) {
-  const changed = JSON.stringify(next) !== JSON.stringify(cfg);
   cfg = next;
   if (next) fs.writeFileSync(CONFIG_FILE, JSON.stringify(next, null, 2));
   else fs.rmSync(CONFIG_FILE, { force: true });
-  if (changed && active) stop("config changed");
+  // keep a running bridge whose pair is still listed
+  const cur = active?.pair;
+  const kept = !!next?.enabled && !!cur && pairsOf(next).some((p) => p.discordChannelId === cur.discordChannelId && p.voiceChannelId === cur.voiceChannelId);
+  if (active && !kept) stop("config changed");
   bridgeKick();
 }
 
 export function bridgeStatus(): BridgeStatus {
   const ready = !!client?.isReady();
   const guild = ready && cfg ? client!.guilds.cache.get(cfg.guildId) : undefined;
-  const ch = guild && cfg ? guild.channels.cache.get(cfg.discordChannelId) : undefined;
-  const people = discordIds().map((id) => guild?.members.cache.get(id)?.displayName ?? id);
+  const pairs: BridgePairStatus[] = pairsOf(cfg).map((p) => ({
+    ...p,
+    discordChannelName: guild?.channels.cache.get(p.discordChannelId)?.name ?? null,
+    discordPeople: discordIds(p.discordChannelId).map((id) => guild?.members.cache.get(id)?.displayName ?? id),
+    ourCount: ourCount(p.voiceChannelId),
+    active: !!active && active.pair.discordChannelId === p.discordChannelId && active.pair.voiceChannelId === p.voiceChannelId,
+  }));
+  // the old single-pair fields: the running pair, else the first
+  const main = pairs.find((p) => p.active) ?? pairs[0];
+  const ch = main ? { name: main.discordChannelName } : undefined;
+  const people = main?.discordPeople ?? [];
   return {
     botReady: ready,
     botName: ready ? client!.user!.tag : null,
@@ -566,8 +623,9 @@ export function bridgeStatus(): BridgeStatus {
     guildOk: !!guild,
     discordChannelName: ch?.name ?? null,
     discordPeople: people,
-    ourCount: ourCount(),
+    ourCount: main?.ourCount ?? 0,
     active: !!active,
     error: !env.DISCORD_BOT_TOKEN ? "На гласовия сървър няма DISCORD_BOT_TOKEN." : lastError,
+    pairs,
   };
 }

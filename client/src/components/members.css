@@ -334,3 +334,9 @@
 .bridge-people { font-size: 12px; opacity: 0.8; }
 .bridge-warn { font-size: 12px; color: #ffb35c; }
 .bridge-check { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.bridge-row { display: flex; align-items: center; gap: 6px; }
+.bridge-row input.modal-input { flex: 3; min-width: 0; }
+.bridge-row select.modal-input { flex: 2; min-width: 0; }
+.bridge-arrow { opacity: 0.6; }
+.bridge-del { padding: 4px 9px; }
+.bridge-add { align-self: flex-start; }

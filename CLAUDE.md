@@ -95,6 +95,10 @@ Owner pronouns unknown: use they/them.
   "Name · Discord" (`onAudioStream` appData, socketId = userId, kept by applyPeerSnapshot). Us → Discord: our mic producers consumed
   on the DirectTransport, decoded, mixed every 20 ms, encoded, played by the bot (paused when silent). Voice only. e2e 32 uses
   `BRIDGE_FAKE=1` (pretend Discord person playing a tone, `GET /__bridge` counts what would go to Discord).
+  **2026-12-09 several pairs** (`BridgeConfig.pairs`, same Discord server; top-level ids = pairs[0] for old pages): Discord allows a bot in
+  ONE voice channel per server, so it sits in the pair with people on both sides (fullest first) and FOLLOWS them (current pair empty
+  + another wanted for 3 s = stop + start there). Status `pairs[]` per row; tab rows "link ↔ our channel" + ➕. e2e 32 test 2
+  (`GET /__bridge/move?to=<discordChannelId>` moves the pretend person). Simultaneous calls would need a 2nd bot token.
 - **Soundboard sources up to 1 h / 300 MB** (2026-12-07, `SoundboardPanel.tsx`): ≤ 5 min (`LONG_SEC`) decoded whole as before;
   longer = pick a place (slider + ▶ listen) → `utils/longAudio.ts` `captureWindow` pulls out ~24 s (2× playback, no pitch keep,
   into a 96 kHz AudioContext → 48 kHz samples; any playable format, exact position) → WaveformTrimmer. Only the ≤ 10 s cut is

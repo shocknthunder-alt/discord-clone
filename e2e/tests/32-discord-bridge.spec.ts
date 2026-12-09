@@ -84,3 +84,53 @@ test("мост към Discord: само собственикът, тръгва �
   expectNoCrashes(a.page);
   await closeAll(a.context, b.context);
 });
+
+test("мост към Discord: няколко двойки — ботът следва човека в другия Discord канал", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ana = await register("ana");
+  const server = await serverWith(ana);
+  const a = await openAs(browser, ana);
+  await openServer(a.page, server.name);
+  await fetch(`${MEDIA}/__bridge/move`); // the pretend person starts in the first pair's channel
+
+  await a.page.getByTitle("Настройки на сървъра").click();
+  await a.page.locator(".ss-tabs button", { hasText: "Discord" }).click();
+  await expect(a.page.locator(".bridge-state")).not.toContainText("Питам");
+  const links = a.page.getByPlaceholder("https://discord.com/channels/…/…");
+  await links.first().fill("https://discord.com/channels/111111111111/222222222222");
+  await a.page.locator(".bridge-add").click();
+  await expect(links).toHaveCount(2);
+  // another Discord server in the list = refused
+  await links.nth(1).fill("https://discord.com/channels/999999999999/333333333333");
+  await a.page.locator(".ss-btn.primary", { hasText: "Запази" }).click();
+  await expect(a.page.locator(".ss-error")).toContainText("един и същ Discord сървър");
+  await links.nth(1).fill("https://discord.com/channels/111111111111/333333333333");
+  await a.page.locator(".ss-btn.primary", { hasText: "Запази" }).click();
+  await expect(a.page.locator(".ss-error")).toHaveCount(0);
+  await a.page.keyboard.press("Escape");
+
+  await a.page.locator(".channel-item", { has: a.page.locator(".channel-item-name", { hasText: /(^|\s)General$/ }) }).first().click();
+  await expect(a.page.getByTitle("Излез от канала")).toBeVisible({ timeout: 20_000 });
+  const pairOf = async () => ((await (await fetch(`${MEDIA}/__bridge`)).json()) as { pair: { discordChannelId: string } | null }).pair?.discordChannelId ?? null;
+  await expect.poll(pairOf, { timeout: 15_000 }).toBe("222222222222");
+  await expect(a.page.getByText("Тест Иван · Discord").first()).toBeVisible({ timeout: 15_000 });
+
+  // the Discord person moves to the other listed channel → the bot follows (≈ 3 s), the tile comes back
+  await fetch(`${MEDIA}/__bridge/move?to=333333333333`);
+  await expect.poll(pairOf, { timeout: 20_000 }).toBe("333333333333");
+  await expect(a.page.getByText("Тест Иван · Discord").first()).toBeVisible({ timeout: 15_000 });
+
+  // the settings page lists both pairs, the running one green
+  await a.page.getByTitle("Настройки на сървъра").click();
+  await a.page.locator(".ss-tabs button", { hasText: "Discord" }).click();
+  await expect(a.page.locator(".bridge-people").filter({ hasText: "🟢" })).toHaveCount(1, { timeout: 10_000 });
+  await expect(a.page.locator(".bridge-people")).toHaveCount(2);
+  await a.page.screenshot({ path: "explore/discord-bridge-pairs.png" });
+  await a.page.keyboard.press("Escape");
+
+  await a.page.getByTitle("Излез от канала").click();
+  await expect.poll(async () => (await fake()).active, { timeout: 25_000 }).toBe(false);
+  await fetch(`${MEDIA}/__bridge/move`);
+  expectNoCrashes(a.page);
+  await closeAll(a.context);
+});
