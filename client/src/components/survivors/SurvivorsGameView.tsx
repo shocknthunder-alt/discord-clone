@@ -108,13 +108,20 @@ import { questAims, questGoals, type QuestGoal } from "./quests";
 import { PerfMeter } from "./perfReport";
 import type { Renderer3D } from "./render3d";
 
-/** does this browser do WebGL2 (the 3D layer is loaded only when it is used: three.js is big) */
+/** does this browser do WebGL2 (the 3D layer is loaded only when it is used: three.js is big). Asked ONCE: the settings
+ * row called it on every render (10×/s with the HUD), each call made a new WebGL context — ~1/8 of a slow phone's time
+ * went there (2026-12-10 perf test 90b), and browsers drop old contexts after ~16, which can kill the live 3D one. */
+let webgl2Known: boolean | null = null;
 function canWebGL2(): boolean {
+  if (webgl2Known !== null) return webgl2Known;
   try {
-    return !!document.createElement("canvas").getContext("webgl2");
+    const gl = document.createElement("canvas").getContext("webgl2");
+    webgl2Known = !!gl;
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {
-    return false;
+    webgl2Known = false;
   }
+  return webgl2Known;
 }
 import { survSound } from "./sounds";
 import { enemyIcon, heroIcon, heroSprite, itemIcon, passiveIcon, petIcon, weaponIcon } from "./sprites";
@@ -999,8 +1006,25 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
 
   /* ───────── input ───────── */
 
+  // (2026-12-10, a friend on a phone: after dying + "again" the hero kept walking where the joystick was) the finger
+  // was lifted over the death screen, so the game never saw its pointerup and the joystick stayed "held"
+  const releaseJoy = () => {
+    const j = inputRef.current.joy;
+    j.on = false;
+    j.id = -1;
+    j.x = 0;
+    j.y = 0;
+    setJoyView(null);
+  };
   useEffect(() => {
+    releaseJoy();
     if (phase !== "playing") return;
+    // a finger lifted anywhere (outside the game, over an overlay) still lets the joystick go
+    const fingerUp = (e: PointerEvent) => {
+      if (e.pointerId === inputRef.current.joy.id) releaseJoy();
+    };
+    window.addEventListener("pointerup", fingerUp, true);
+    window.addEventListener("pointercancel", fingerUp, true);
     const typing = (t: EventTarget | null) =>
       t instanceof HTMLElement && !(t instanceof HTMLInputElement && t.type === "range") && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     const MOVE = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
@@ -1034,6 +1058,7 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     const up = (e: KeyboardEvent) => inputRef.current.keys.delete(e.code);
     const blur = () => {
       inputRef.current.keys.clear();
+      releaseJoy();
       if (sessRef.current?.mode === "solo") setPaused(true);
     };
     const vis = () => document.hidden && blur();
@@ -1044,6 +1069,9 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     return () => {
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up, true);
+      window.removeEventListener("pointerup", fingerUp, true);
+      window.removeEventListener("pointercancel", fingerUp, true);
+      releaseJoy();
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", vis);
     };
@@ -1129,7 +1157,10 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
     const k = Math.min(1, l / 50);
     j.x = l ? (dx / l) * k : 0;
     j.y = l ? (dy / l) * k : 0;
-    setJoyView({ x: j.ox, y: j.oy, dx: j.x * 40, dy: j.y * 40 });
+    // the knob moves straight in the DOM: a React state change re-rendered the WHOLE game view on every finger move
+    // (60–120 a second on a phone — the long "freezes" in a friend's perf report, 2026-12-10)
+    const knob = joyKnobRef.current;
+    if (knob) knob.style.transform = `translate(${(j.x * 40).toFixed(1)}px, ${(j.y * 40).toFixed(1)}px)`;
   };
   const onPointerUp = (e: React.PointerEvent) => {
     if (e.pointerType === "mouse") {
@@ -1157,7 +1188,29 @@ export function SurvivorsGameView({ channelId }: { channelId: string }) {
       fn();
     },
   });
+  /** End-screen buttons on a phone: act when the SAME finger that pressed the button lifts. If the hero died while a finger
+   *  held the joystick, Chrome swallowed the click of the next tap ("Пак" needed two taps, e2e 30); a finger that only
+   *  LIFTS over the button (the joystick one) does nothing. */
+  const touchDownOn = useRef<{ el: EventTarget; id: number } | null>(null);
+  const touchSafe = (fn: () => void) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType !== "mouse") touchDownOn.current = { el: e.currentTarget, id: e.pointerId };
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const d = touchDownOn.current;
+      touchDownOn.current = null;
+      if (e.pointerType === "mouse" || !d || d.el !== e.currentTarget || d.id !== e.pointerId) return;
+      e.preventDefault();
+      fn();
+    },
+    onClick: (e: React.MouseEvent) => {
+      const pt = (e.nativeEvent as PointerEvent).pointerType;
+      if (pt && pt !== "mouse") return; // a touch: handled on pointerup
+      fn();
+    },
+  });
   const [joyView, setJoyView] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const joyKnobRef = useRef<HTMLDivElement>(null);
 
   /* ───────── level-up cards ───────── */
 
@@ -3358,7 +3411,7 @@ ${PASSIVES[id].desc}
       {!hud && mode !== "solo" && <div className="sv-wait">Свързване с дружината…</div>}
       {joyView && (
         <div className="sv-joy" style={{ left: joyView.x - 50, top: joyView.y - 50 }}>
-          <div style={{ transform: `translate(${joyView.dx}px, ${joyView.dy}px)` }} />
+          <div ref={joyKnobRef} style={{ transform: `translate(${joyView.dx}px, ${joyView.dy}px)` }} />
         </div>
       )}
       {banner && (
@@ -3737,17 +3790,17 @@ ${PASSIVES[id].desc}
       )}
       <div className="sv-row center sv-over-actions">
         {mode === "solo" && (
-          <button className="sv-big" onClick={startSolo}>
+          <button className="sv-big" {...touchSafe(startSolo)}>
             🔄 Пак{missionSel ? ` (трудност ${diffNow})` : ""}
           </button>
         )}
         <button
-          onClick={() => {
+          {...touchSafe(() => {
             sessRef.current = null;
             setResult(null);
             setPhase("menu");
             reload();
-          }}
+          })}
         >
           Към менюто
         </button>

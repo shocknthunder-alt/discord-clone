@@ -30,6 +30,48 @@ async function phoneIn(browser: import("@playwright/test").Browser, channel: str
 }
 
 test.describe("📱 Игрите на телефон", () => {
+  // 2026-12-10, a friend: die while holding the joystick, press "Пак" — the new hero walked off by itself
+  test("Шмиркленд: джойстикът не остава натиснат след смърт и „Пак“", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const { a, p, cdp } = await phoneIn(browser, "шмиркленд", "survivors");
+    await p.getByRole("button", { name: /Играй сам/ }).first().tap();
+    await expect(p.locator(".sv-ability.big")).toBeVisible();
+    type W = { players: { x: number; y: number; hp: number; dead: boolean }[]; over: boolean };
+    const me = () => p.evaluate(() => (window as unknown as { __survWorld: () => W }).__survWorld().players[0]!);
+    const f1 = (x: number, y: number) => ({ x, y, id: 1, radiusX: 4, radiusY: 4, force: 1 });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [f1(100, 500)] });
+    for (let i = 1; i <= 5; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [f1(100 + i * 10, 500)] });
+    await expect(p.locator(".sv-joy")).toBeVisible();
+    // the hero dies with the finger still down; the finger is lifted over the death screen
+    await p.evaluate(() => {
+      const w = (window as unknown as { __survWorld: () => W }).__survWorld();
+      for (const pl of w.players) {
+        pl.hp = 0;
+        pl.dead = true;
+      }
+      w.over = true;
+    });
+    const again = p.getByRole("button", { name: /Пак/ }).first();
+    await expect(again).toBeVisible({ timeout: 15_000 });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [f1(150, 500)] });
+    await p.waitForTimeout(300);
+    // ONE tap is enough (Chrome used to swallow the click after the joystick finger)
+    await again.tap();
+    await expect(p.locator(".sv-ability.big")).toBeVisible();
+    await expect(p.locator(".sv-joy")).toHaveCount(0);
+    const x0 = (await me()).x;
+    await p.waitForTimeout(1500);
+    expect(Math.abs((await me()).x - x0)).toBeLessThan(2);
+    // and the joystick still works for a new finger
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [f1(100, 500)] });
+    for (let i = 1; i <= 5; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [f1(100 + i * 10, 500)] });
+    await p.waitForTimeout(600);
+    expect((await me()).x).toBeGreaterThan(x0 + 5);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [f1(150, 500)] });
+    expectNoCrashes(p);
+    await closeAll(a.context);
+  });
+
   test("Шметрис: лента горе, жестове по кладенеца", async ({ browser }) => {
     const { a, p, cdp } = await phoneIn(browser, "шметрис", "blocks");
     await p.getByRole("button", { name: /Играй/ }).first().tap();
