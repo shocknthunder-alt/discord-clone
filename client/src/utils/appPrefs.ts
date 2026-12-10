@@ -25,6 +25,10 @@ export interface AppPrefs {
   reduceMotion: boolean;
   /** Mark text channels that have messages you haven't seen. */
   unreadMarkers: boolean;
+  /** A glowing dot on the channel's icon when it has new messages. */
+  unreadIconDot: boolean;
+  /** Themed backgrounds in text channels (by the channel's name), unless the channel has its own picture. */
+  channelThemes: boolean;
   /** Hear soundboard clips others play. */
   soundboardEnabled: boolean;
   /** Your own volume for soundboard clips, 0-100 (on top of each clip's own volume). */
@@ -70,6 +74,8 @@ const DEFAULTS: AppPrefs = {
   muteSound: true,
   reduceMotion: false,
   unreadMarkers: true,
+  unreadIconDot: true,
+  channelThemes: true,
   soundboardEnabled: true,
   soundboardVolume: 20,
   eventReminders: true,

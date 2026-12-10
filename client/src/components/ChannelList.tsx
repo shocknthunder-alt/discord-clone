@@ -187,6 +187,7 @@ export default function ChannelList({ onSelectText, onSelectVoice }: Props) {
     useVoiceStore();
   const currentAvatarUrl = useAuthStore((s) => s.user?.avatarUrl) ?? null;
   const unreadMarkers = useAppPrefs((s) => s.unreadMarkers);
+  const unreadIconDot = useAppPrefs((s) => s.unreadIconDot);
   const unreadLatest = useUnreadStore((s) => s.latest);
   const unreadSeen = useUnreadStore((s) => s.seen);
   const unread = { latest: unreadLatest, seen: unreadSeen };
@@ -360,7 +361,13 @@ export default function ChannelList({ onSelectText, onSelectVoice }: Props) {
   const gamesBadge = gameChannels.some(
     (c) => c.id !== activeTextChannelId && (!!mentionCounts[c.id] || (unreadMarkers && !isMutedHere(mutes, activeServerId, c.id) && isChannelUnread(unread, c.id))),
   );
-  const renderTextChannel = (channel: (typeof textChannels)[number]) => (
+  const renderTextChannel = (channel: (typeof textChannels)[number]) => {
+    const fresh =
+      unreadIconDot &&
+      channel.id !== activeTextChannelId &&
+      !isMutedHere(mutes, activeServerId, channel.id) &&
+      isChannelUnread(unread, channel.id);
+    return (
               <div
                 key={channel.id}
                 {...dragProps("text", channel.id)}
@@ -377,7 +384,11 @@ export default function ChannelList({ onSelectText, onSelectVoice }: Props) {
                 }}
               >
                 <span className="channel-item-name">
-                  <ChannelIcon type={channel.type} /> {channel.name}
+                  <span className={`ch-icon-wrap ${fresh ? "has-new" : ""}`}>
+                    <ChannelIcon type={channel.type} name={channel.name} />
+                    {fresh && <span className="ch-new-dot" title={tr("Ново съобщение", "New message")} />}
+                  </span>{" "}
+                  {channel.name}
                   {isMutedHere(mutes, activeServerId, channel.id) && <span className="muted-icon" title={tr("Заглушен", "Muted")}> 🔕</span>}
                 </span>
                 {!!mentionCounts[channel.id] && channel.id !== activeTextChannelId && (
@@ -398,7 +409,8 @@ export default function ChannelList({ onSelectText, onSelectVoice }: Props) {
                   </button>
                 )}
               </div>
-  );
+    );
+  };
 
   return (
     <div className="channel-sidebar">

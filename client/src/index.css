@@ -3936,3 +3936,39 @@ input[type="range"] {
 }
 .stream-fs-stats b { color: #fff; }
 .stream-fs-hint { margin-top: 4px; color: #ffd27a; }
+
+/* 🔔 new message in a text channel: a glowing dot on its icon until it's opened (2026-12-10, pref unreadIconDot) */
+.ch-icon-wrap {
+  position: relative;
+  display: inline-block;
+}
+.ch-new-dot {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--c-panel), 0 0 7px rgba(var(--accent-rgb), 0.95);
+  pointer-events: auto;
+  animation: ch-new-pop 0.35s ease-out, ch-new-pulse 1.4s ease-in-out 0.35s 3;
+}
+@keyframes ch-new-pop {
+  from { transform: scale(0); }
+  70% { transform: scale(1.35); }
+  to { transform: scale(1); }
+}
+@keyframes ch-new-pulse {
+  50% { box-shadow: 0 0 0 2px var(--c-panel), 0 0 13px 3px rgba(var(--accent-rgb), 0.9); }
+}
+.reduce-motion .ch-new-dot {
+  animation: none;
+}
+/* the Path of Exile sigil is a touch bigger than an emoji so "PoE" reads */
+.ch-icon-poe {
+  width: 1.55em;
+  height: 1.55em;
+  vertical-align: -0.42em;
+  filter: drop-shadow(0 0 3px rgba(200, 90, 30, 0.45));
+}

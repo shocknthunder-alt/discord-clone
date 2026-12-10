@@ -257,6 +257,8 @@ interface Draft {
   showSeconds: boolean;
   desktopNotifications: boolean;
   unreadMarkers: boolean;
+  unreadIconDot: boolean;
+  channelThemes: boolean;
   joinSound: boolean;
   leaveSound: boolean;
   streamSound: boolean;
@@ -319,6 +321,8 @@ function readCurrent(): Draft {
     showSeconds: p.showSeconds,
     desktopNotifications: p.desktopNotifications,
     unreadMarkers: p.unreadMarkers,
+    unreadIconDot: p.unreadIconDot,
+    channelThemes: p.channelThemes,
     joinSound: p.joinSound,
     leaveSound: p.leaveSound,
     streamSound: p.streamSound,
@@ -518,6 +522,8 @@ export default function UserSettingsModal({ onClose }: Props) {
         showSeconds: d.showSeconds,
         desktopNotifications: d.desktopNotifications,
         unreadMarkers: d.unreadMarkers,
+        unreadIconDot: d.unreadIconDot,
+        channelThemes: d.channelThemes,
         joinSound: d.joinSound,
         leaveSound: d.leaveSound,
         streamSound: d.streamSound,
@@ -1098,6 +1104,18 @@ export default function UserSettingsModal({ onClose }: Props) {
                   hint={t("Текстов канал с нови съобщения, които не си видял, светва с удебелено име и черта отляво.", "A text channel with messages you haven't seen lights up with a bold name and a bar on the left.")}
                   checked={draft.unreadMarkers}
                   onChange={(on) => edit({ unreadMarkers: on })}
+                />
+                <Toggle
+                  label={t("Точка върху иконата на канала", "Dot on the channel icon")}
+                  hint={t("Когато в текстов канал има ново съобщение, върху иконата му светва точка, докато не го отвориш. Заглушените канали (🔕) не светват.", "When a text channel gets a new message, a dot lights up on its icon until you open it. Muted channels (🔕) stay dark.")}
+                  checked={draft.unreadIconDot}
+                  onChange={(on) => edit({ unreadIconDot: on })}
+                />
+                <Toggle
+                  label={t("Тематични фонове на каналите", "Themed channel backgrounds")}
+                  hint={t("Всеки текстов канал получава тъмен фон според името си (Path of Exile, музика, игри, мемета, клипове…). Канал със собствена картинка я пази.", "Every text channel gets a dark background that fits its name (Path of Exile, music, games, memes, clips…). A channel with its own picture keeps it.")}
+                  checked={draft.channelThemes}
+                  onChange={(on) => edit({ channelThemes: on })}
                 />
                 <Toggle
                   label={t("Напомняния за събития", "Event reminders")}

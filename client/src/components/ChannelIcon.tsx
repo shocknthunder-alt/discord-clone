@@ -103,10 +103,56 @@ function BatIcon() {
   );
 }
 
-export function ChannelIcon({ type }: { type?: string }) {
+/** A Path of Exile channel (by name): our own gothic sigil — gold-rimmed dark medallion with an ember glow and "PoE". */
+function PoeIcon() {
+  return (
+    <svg className="ch-icon-svg ch-icon-poe" viewBox="0 0 32 32" aria-hidden="true">
+      <defs>
+        <linearGradient id="chp-gold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff1c2" />
+          <stop offset="0.45" stopColor="#d9a54a" />
+          <stop offset="1" stopColor="#7a4a14" />
+        </linearGradient>
+        <radialGradient id="chp-ember" cx="0.5" cy="0.62" r="0.55">
+          <stop offset="0" stopColor="#c2361b" />
+          <stop offset="0.55" stopColor="#4a0f08" />
+          <stop offset="1" stopColor="#120605" />
+        </radialGradient>
+      </defs>
+      {/* four ornament spikes behind the ring */}
+      <path d="M16 0.5 L18 6 L14 6 Z M16 31.5 L14 26 L18 26 Z M0.5 16 L6 14 L6 18 Z M31.5 16 L26 18 L26 14 Z" fill="url(#chp-gold)" stroke="#2a1606" strokeWidth="0.6" />
+      <circle cx="16" cy="16" r="11.6" fill="url(#chp-ember)" stroke="url(#chp-gold)" strokeWidth="2.4" />
+      <circle cx="16" cy="16" r="9.3" fill="none" stroke="rgba(255,214,140,0.35)" strokeWidth="0.6" />
+      <text
+        x="16"
+        y="19.6"
+        textAnchor="middle"
+        fontFamily="'Trajan Pro', 'Cinzel', Georgia, 'Times New Roman', serif"
+        fontWeight="700"
+        fontSize="10.5"
+        letterSpacing="-0.4"
+        fill="url(#chp-gold)"
+        stroke="#1a0b04"
+        strokeWidth="0.5"
+        paintOrder="stroke"
+      >
+        PoE
+      </text>
+    </svg>
+  );
+}
+
+/** Text channels named after Path of Exile get its sigil instead of "#". */
+export function isPoeChannelName(name?: string): boolean {
+  const n = (name ?? "").toLowerCase().replace(/[-_]+/g, " ");
+  return /path\s*of\s*exile|\bpoe\s*2?\b/.test(n);
+}
+
+export function ChannelIcon({ type, name }: { type?: string; name?: string }) {
   if (type === "bat") return <BatIcon />;
   if (type === "survivors") return <SurvivorsIcon />;
   if (type === "match") return <MatchIcon />;
   if (type === "blocks") return <BlocksIcon />;
+  if ((!type || type === "text") && isPoeChannelName(name)) return <PoeIcon />;
   return <>{type === "trivia" ? "🎲" : type === "forum" ? "🗂️" : type === "draw" ? "🎨" : "#"}</>;
 }

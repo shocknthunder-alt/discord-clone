@@ -1,4 +1,5 @@
-import { formatTime, notifyDesktop } from "../utils/appPrefs";
+import { formatTime, notifyDesktop, useAppPrefs } from "../utils/appPrefs";
+import { useChannelTheme } from "../utils/channelThemes";
 import { ChannelIcon } from "./ChannelIcon";
 import { playNotifySound } from "../utils/voiceSounds";
 import MobileNavButton from "./MobileNavButton";
@@ -196,6 +197,8 @@ export default function TextChatView({ channelId }: Props) {
 
   const channel = textChannels.find((c) => c.id === channelId);
   const background = useChannelBackground(channel?.id, channel?.backgroundUrl);
+  const themesOn = useAppPrefs((s) => s.channelThemes);
+  const theme = useChannelTheme(channel?.name, channel?.type, themesOn && !background);
   const activeServer = servers.find((s) => s.id === activeServerId);
   const isOwner = useMembersStore((s) => hasPerm(s.myPermissions, Perm.MANAGE_CHANNELS)) || activeServer?.ownerId === currentUserId;
   const membersPanelOpen = useMembersStore((s) => s.panelOpen);
@@ -394,7 +397,7 @@ export default function TextChatView({ channelId }: Props) {
     <div className="main-content" data-drop-zone>
       <div className="chat-header">
         <MobileNavButton />
-        <span className="chat-header-title"><ChannelIcon type={channel?.type} /> {channel?.name ?? ""}</span>
+        <span className="chat-header-title"><ChannelIcon type={channel?.type} name={channel?.name} /> {channel?.name ?? ""}</span>
         {channel?.type !== "draw" && channel?.type !== "blocks" && channel?.type !== "match" && channel?.type !== "survivors" && channel?.type !== "bat" && (
           <button
             className={`server-settings-button pins-toggle ${showPins ? "on" : ""}`}
@@ -440,7 +443,7 @@ export default function TextChatView({ channelId }: Props) {
       <div className="chat-body">
         <div className="chat-main-column">
           <div
-            className="message-list"
+            className={`message-list ${theme.style ? `ch-theme ch-theme-${theme.key}` : ""}`}
             style={
               background
                 ? {
@@ -448,7 +451,7 @@ export default function TextChatView({ channelId }: Props) {
                     backgroundSize: "cover",
                     backgroundPosition: "center",
                   }
-                : undefined
+                : theme.style
             }
           >
             {rootMessages.map((message) => {
