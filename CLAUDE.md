@@ -593,10 +593,11 @@ Owner pronouns unknown: use they/them.
   (public domain) with `Song.chordBars` 1, `lead` celesta, `bells` (sleigh bells instead of the shaker).
 - **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors/bat (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`. ⛶ full screen for draw/match/survivors = `useGameFullscreen` (GameFullscreen.tsx) in TextChatView: header button + wrapper `.game-fs-wrap`, 🗗 bottom-left to leave; Шметрис keeps its own.
 - **🔔 New-message dot + 🎨 channel backgrounds** (2026-12-10): a glowing accent dot on a text channel's icon while it has unseen
-  messages (/ in ChannelList, same unreadStore as the bold name; not for muted / the open channel; pref
-  ). Text channels named Path of Exile / PoE get our own gold "PoE" sigil (, ChannelIcon  prop).
-  Themed message-list backgrounds by channel NAME (: poe / music / media / memes / news / code / trivia / games /
-  general; inline SVG tiles at ~5% + soft glows, light-theme variants via ), only when the channel has no own picture; pref .
+  messages (`.ch-icon-wrap` / `.ch-new-dot` in ChannelList, same unreadStore as the bold name; not for muted / the open channel; pref
+  `unreadIconDot`). Text channels named Path of Exile / PoE get our own gold "PoE" sigil (`isPoeChannelName`, ChannelIcon `name` prop).
+  Themed message-list backgrounds by channel NAME (`utils/channelThemes.ts`: poe / music / media / memes / news / code / trivia / games /
+  general; inline SVG tiles at ~5% + soft glows, light-theme variants via `html[data-mode]`), only when the channel has no own picture;
+  pref `channelThemes`.
 - **Channel icons** (2026-12-02): `components/ChannelIcon.tsx` draws SVG icons for survivors (fur hat + huge mustache), match (cut gem),
   blocks (falling T); other types stay emoji. The "🎮 Игри" title shimmers lilac (`.games-title-text`, like `.owner-name-text`).
   e2e helper `openTextChannel` accepts names without an emoji prefix.
