@@ -13,6 +13,9 @@ Owner pronouns unknown: use they/them.
   user `shmirka` in `~/discord-clone`: git pull, `npm ci -w media-server`, `npm run build -w media-server`;
   `systemctl restart shmirka-media.service` (restart drops calls). nginx + certbot, ufw (22/80/443, 44444 tcp+udp).
   URL https://65.21.151.146.nip.io = Vercel env `VITE_MEDIA_SERVER_URL` (change there + Redeploy).
+  UDP buffers (2026-12-16): the one WebRtcServer socket had the 208 KB default and the kernel dropped packets of 40 Mbps
+  streams (viewers 23 of 44 fps; check `ss -uamn "sport = :44444"` d<N> / `RcvbufErrors`) → `/etc/sysctl.d/90-shmirka-udp.conf`
+  (rmem/wmem max 16 MB, default 8 MB) + `recvBufferSize`/`sendBufferSize` 8 MB in mediasoupConfig.ts.
   Measured: 1 viewer of a ~35 Mbps stream ≈ 24% CPU — upgrade to CPX22 via Rescale if 4+ viewers stutter.
   Old Oracle SFU (https://130.61.251.202.nip.io, `~/.ssh/oracle_sfu_ed25519 ubuntu@`) still running as fallback.
 - `packages/shared` types + socket events (rebuild with `npm run build -w packages/shared` before tsc).
