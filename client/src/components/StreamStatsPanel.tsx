@@ -107,6 +107,9 @@ function ViewerSide({ userId, senderFps, senderCaptureFps }: { userId: string; s
   const lossy = rx.lossPercent >= 2 || (rx.freezes > 0 && (rx.lossPercent >= 0.5 || (rx.jitterMs ?? 0) > 30) && rx.droppedFrames < 4);
   if (lossy) {
     verdict = tr("Губят се пакети по пътя до теб — мрежата (твоят download/Wi-Fi или пътят до сървъра) насича картината.", "Packets are lost on the way to you — the network (your download/Wi-Fi or the route to the server) makes the picture stutter.");
+  } else if (senderFps >= 20 && rx.fps > 0 && rx.fps < senderFps * 0.75) {
+    // 2026-12-16: 44 sent, 23 shown, 0% loss here = packets lost BEFORE the media server and resent late
+    verdict = tr(`Стриймърът праща ${senderFps}/сек, а тук стигат ${rx.fps} — кадри се губят или закъсняват по пътя (връзката на стриймъра или сървъра). Light/Standard качество обикновено помага.`, `The streamer sends ${senderFps}/s, but only ${rx.fps} arrive here — frames are lost or late on the way (the streamer's link or the server). Light/Standard quality usually helps.`);
   } else if (rx.droppedFrames >= 4) {
     verdict = tr("Кадрите стигат, но този компютър ги изпуска при показване — затвори тежки програми / провери драйвера на видеокартата.", "Frames arrive, but this PC drops them when showing — close heavy programs / check the graphics driver.");
   } else if (senderFps > 0 && senderFps < 45 && senderCaptureFps > 0 && senderFps >= senderCaptureFps - 3) {

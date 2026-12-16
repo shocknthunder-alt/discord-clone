@@ -65,9 +65,15 @@ export const workerSettings: mediasoup.types.WorkerSettings = {
   rtcMaxPort: 44445,
 };
 
+// ONE UDP socket carries every stream in and out. With the kernel's 208 KB default a ~40 Mbps
+// screen share overflowed it on keyframe bursts: the kernel dropped packets (RcvbufErrors,
+// `ss -uamn` d900629 on 2026-12-16) → losses + NACK waits → viewers saw 23 fps of a 44 fps stream.
+// The kernel caps these at net.core.rmem_max / wmem_max (/etc/sysctl.d/90-shmirka-udp.conf = 16 MB).
+const UDP_BUFFER = 8 * 1024 * 1024;
+
 export function webRtcServerListenInfos(announcedIp: string, port: number): mediasoup.types.TransportListenInfo[] {
   return [
-    { protocol: "udp", ip: "0.0.0.0", announcedAddress: announcedIp, port },
+    { protocol: "udp", ip: "0.0.0.0", announcedAddress: announcedIp, port, recvBufferSize: UDP_BUFFER, sendBufferSize: UDP_BUFFER },
     { protocol: "tcp", ip: "0.0.0.0", announcedAddress: announcedIp, port },
   ];
 }
