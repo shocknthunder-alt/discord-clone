@@ -53,11 +53,21 @@ registerProcessor("shmirka-pcm-player", PcmPlayer);
 
 let context: AudioContext | null = null;
 let unsubscribe: (() => void) | null = null;
+let lastError = "";
+
+/** Why the last startNativeAppAudio() gave no track ("" = it worked). */
+export function nativeAppAudioError() {
+  return lastError;
+}
 
 /** Starts feeding the native capture into a new audio track. Resolves null if it can't be set up. */
 export async function startNativeAppAudio(): Promise<MediaStreamTrack | null> {
   const desktop = window.shmirkaDesktop;
-  if (!desktop || typeof desktop.onAppAudio !== "function") return null;
+  lastError = "";
+  if (!desktop || typeof desktop.onAppAudio !== "function") {
+    lastError = "no onAppAudio";
+    return null;
+  }
   releaseLocal();
   try {
     const ctx = new AudioContext({ sampleRate: 48000 });
@@ -76,9 +86,12 @@ export async function startNativeAppAudio(): Promise<MediaStreamTrack | null> {
       const copy = data.slice().buffer;
       node.port.postMessage(copy, [copy]);
     });
-    return destination.stream.getAudioTracks()[0] ?? null;
+    const track = destination.stream.getAudioTracks()[0] ?? null;
+    if (!track) lastError = "no track";
+    return track;
   } catch (err) {
     console.warn("native app audio unavailable", err);
+    lastError = [(err as Error)?.name, (err as Error)?.message].filter(Boolean).join(": ").slice(0, 80) || "error";
     stopNativeAppAudio();
     return null;
   }

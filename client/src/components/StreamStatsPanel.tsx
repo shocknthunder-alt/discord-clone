@@ -6,6 +6,30 @@ import { getReceivedStreamStats, getScreenShareStats, refreshScreenShare } from 
 import type { ReceivedStreamStats, ScreenShareStats } from "../webrtc/SfuMediaManager";
 import { tr } from "../i18n";
 
+/** The streamer's reason for a share without sound (`audioWhy` = code[:detail]), in plain words. */
+function audioWhyText(why: string | undefined): string {
+  if (!why) return "";
+  const [code, ...rest] = why.split(":");
+  const detail = rest.join(":").trim();
+  const d = detail ? ` (${detail})` : "";
+  switch (code) {
+    case "capture":
+      return tr(`Причина: заснемането със звук се провали и тръгна само картина${d}. Рестарт на приложението / смяна на устройството за звук (изход) в Windows.`, `Reason: capture with sound failed, so only the picture went out${d}. Restart the app / check the Windows output device.`);
+    case "native":
+      return tr(`Причина: звукът на програмата не можа да се хване в приложението${d}.`, `Reason: the app couldn't turn the program's sound into a track${d}.`);
+    case "loopback":
+      return tr("Причина: Windows не даде системен звук (стар Windows или няма устройство за изход).", "Reason: Windows gave no system sound (old Windows or no output device).");
+    case "oldshell":
+      return tr("Причина: стара версия на десктоп приложението — да го обнови.", "Reason: an old desktop app — it should be updated.");
+    case "browser":
+      return tr("Причина: в браузъра не е отметнато „Share audio“.", "Reason: \"Share audio\" wasn't ticked in the browser.");
+    case "off":
+      return tr("Причина: звукът е изключен в избора на екран.", "Reason: sound was switched off in the screen picker.");
+    default:
+      return tr(`Причина: ${why}`, `Reason: ${why}`);
+  }
+}
+
 /** Plain-language advice from the numbers, or null when everything is fine. */
 function adviceFor(stats: ScreenShareStats, targetFps: number, own: boolean): string | null {
   const who = own ? tr("Компютърът ти", "Your PC") : tr("Компютърът на стриймъра", "The streamer's PC");
@@ -43,9 +67,11 @@ function adviceFor(stats: ScreenShareStats, targetFps: number, own: boolean): st
       : tr("Upload-ът на стриймъра е тесен.", "The streamer's upload is narrow.");
   }
   if (!stats.audio) {
+    const why = audioWhyText(stats.audioWhy);
     return own
-      ? tr("Стриймът е БЕЗ звук. В десктоп приложението избери отново екрана/прозореца; в браузър трябва да отметнеш „Share audio“.", "The stream has NO sound. In the desktop app pick the screen/window again; in a browser tick \"Share audio\".")
-      : tr("Този стрийм е без звук.", "This stream has no sound.");
+      ? tr("Стриймът е БЕЗ звук. В десктоп приложението избери отново екрана/прозореца; в браузър трябва да отметнеш „Share audio“.", "The stream has NO sound. In the desktop app pick the screen/window again; in a browser tick \"Share audio\".") +
+          (why ? ` ${why}` : "")
+      : tr("Този стрийм е без звук.", "This stream has no sound.") + (why ? ` ${why}` : "");
   }
   // The capture itself gives few frames: the game draws that many, or the picture stands still
   // (screen capture only sends a frame when something changes) — not an encoder/network problem.
@@ -241,7 +267,10 @@ function StatsPill({ title, stats, own, userId }: { title: string; stats: Remote
               </>
             )}
             <dt>{tr("Звук", "Sound")}</dt>
-            <dd>{stats.audio ? tr("има", "yes") : tr("няма", "no")}</dd>
+            <dd title={stats.audioWhy || undefined}>
+              {stats.audio ? tr("има", "yes") : tr("няма", "no")}
+              {!stats.audio && stats.audioWhy ? ` · ${stats.audioWhy}` : ""}
+            </dd>
             <dt>{tr("Ограничение", "Limited by")}</dt>
             <dd>{LIMIT_TEXT()[stats.limitation]}</dd>
           </dl>

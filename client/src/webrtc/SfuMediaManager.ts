@@ -1234,6 +1234,8 @@ export interface ScreenShareStats {
   limitation: "none" | "cpu" | "bandwidth" | "other";
   /** Whether the stream is carrying a live audio track. */
   audio: boolean;
+  /** Why there is no sound (code[: detail]), see audioWhyText in StreamStatsPanel. */
+  audioWhy?: string;
   /** Frames/size coming out of the capture, before encoding (0 = unknown / older client). */
   captureFps?: number;
   captureWidth?: number;

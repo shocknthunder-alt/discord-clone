@@ -263,6 +263,7 @@ export function registerVoiceGateway(io: IOServer, socket: Socket) {
               encoder: typeof stats.encoder === "string" ? stats.encoder.slice(0, 80) : "",
               hardware: stats.hardware === true,
               audio: stats.audio === true,
+              ...(typeof stats.audioWhy === "string" && stats.audioWhy ? { audioWhy: stats.audioWhy.slice(0, 100) } : {}),
               limitation: limitations.includes(String(stats.limitation)) ? String(stats.limitation) : "none",
               captureFps: Math.round(num(stats.captureFps, 240)),
               captureWidth: Math.round(num(stats.captureWidth, 16384)),

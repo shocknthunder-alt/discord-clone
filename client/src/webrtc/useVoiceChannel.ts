@@ -1,6 +1,6 @@
 import { extractYoutubeId, SocketEvents, type MusicState, type VoicePeerInfo } from "@discord-clone/shared";
 import { requestDesktopScreenSource } from "../store/screenPickerStore";
-import { startNativeAppAudio, stopNativeAppAudio } from "./appAudio";
+import { nativeAppAudioError, startNativeAppAudio, stopNativeAppAudio } from "./appAudio";
 import { mixGameAudio, stopGameAudioMix } from "./gameAudioTap";
 import { closePopout } from "./streamPopouts";
 import { useCallback, useMemo } from "react";
@@ -361,8 +361,13 @@ function captureDisplay(quality: "low" | "standard" | "high"): Promise<MediaStre
 }
 
 /** Live numbers about the screen share being sent (null when not sharing). */
-export function getScreenShareStats() {
-  return activeMediaManager?.getScreenStats() ?? Promise.resolve(null);
+/** Why my current share has no sound (short code + detail; "" = it has sound / unknown). Shown in 📊. */
+let screenAudioWhy = "";
+
+export async function getScreenShareStats() {
+  const stats = await (activeMediaManager?.getScreenStats() ?? Promise.resolve(null));
+  if (stats && !stats.audio && screenAudioWhy) stats.audioWhy = screenAudioWhy;
+  return stats;
 }
 
 /** Voice tracks of the call for a clip: the others' mics and/or your own (processed, silent when muted). */
@@ -1082,6 +1087,8 @@ export function useVoiceChannel() {
       desktopIsScreen = choice.id.startsWith("screen:");
       desktopAudioMode = await window.shmirkaDesktop.selectScreenSource(choice.id, choice.audio);
     }
+    screenAudioWhy = "";
+    let captureError = "";
     let screenStream: MediaStream;
     try {
       screenStream = await captureDisplay(quality);
@@ -1089,15 +1096,33 @@ export function useVoiceChannel() {
       const name = (err as DOMException)?.name;
       if (name === "NotAllowedError" && !window.shmirkaDesktop) return; // cancelled in the browser picker
       console.error("screen capture failed", err);
+      captureError = [name, (err as Error)?.message].filter(Boolean).join(": ").slice(0, 80);
       if (desktopAudioMode === "native") stopNativeAppAudio();
-      // Second try: video only, no size/fps wishes. On some PCs the sound part (no playback device,
-      // a broken loopback driver) or the 60 fps / size constraints make the whole capture fail.
-      try {
-        if (window.shmirkaDesktop && desktopChoiceId) {
-          await window.shmirkaDesktop.selectScreenSource(desktopChoiceId, false);
+      // Retries without the size/fps/audio wishes. On some PCs the sound part (no playback device, a broken
+      // loopback driver, own-audio exclusion not supported) or the 60 fps / size constraints make the whole
+      // capture fail. Desktop app: first once more WITH sound (plain constraints; per-app sound doesn't even
+      // ride on getDisplayMedia), only then video alone — it used to drop the sound at once.
+      let retried: MediaStream | null = null;
+      if (window.shmirkaDesktop && desktopChoiceId && desktopAudioMode && desktopAudioMode !== "none") {
+        try {
+          desktopAudioMode = await window.shmirkaDesktop.selectScreenSource(desktopChoiceId, true);
+          retried = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: desktopAudioMode === "loopback" });
+        } catch (errA) {
+          console.error("screen capture retry with sound failed", errA);
+          if (desktopAudioMode === "native") stopNativeAppAudio();
         }
-        screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
-        desktopAudioMode = "none";
+      }
+      try {
+        if (retried) {
+          screenStream = retried;
+        } else {
+          if (window.shmirkaDesktop && desktopChoiceId) {
+            await window.shmirkaDesktop.selectScreenSource(desktopChoiceId, false);
+          }
+          screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+          desktopAudioMode = "none";
+          screenAudioWhy = `capture:${captureError}`;
+        }
       } catch (err2) {
         const name2 = (err2 as DOMException)?.name;
         if (name2 === "NotAllowedError" && !window.shmirkaDesktop) return;
@@ -1115,6 +1140,18 @@ export function useVoiceChannel() {
     if (desktopAudioMode === "native") {
       const appAudioTrack = await startNativeAppAudio();
       if (appAudioTrack) screenStream.addTrack(appAudioTrack);
+      else screenAudioWhy = `native:${nativeAppAudioError() || "?"}`;
+    }
+    if (!screenAudioWhy && screenStream.getAudioTracks().length === 0) {
+      screenAudioWhy = !window.shmirkaDesktop
+        ? "browser"
+        : desktopAudioMode === undefined
+          ? "oldshell"
+          : desktopAudioMode === "loopback"
+            ? "loopback"
+            : desktopAudioMode === "none"
+              ? "off"
+              : "unknown";
     }
     // 🎮 a whole screen never carries our own app's sound (that keeps the voices out) — so the games' music and
     // effects are mixed in here. A window of another program, or a desktop "loopback" (whole system), needs nothing.
