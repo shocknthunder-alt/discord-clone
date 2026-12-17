@@ -140,16 +140,52 @@ async function rollRecurring(io: IOServer) {
   }
 }
 
+/**
+ * When the database next needs a look (ms). The tick used to query every 30 s, and with the server kept
+ * awake that never let the Neon database go to sleep — the free plan's compute hours ran out mid-month
+ * (2026-12-17, whole app down). Now one query works out the next reminder / repeat time and the DB is left
+ * alone until then (at most `MAX_SLEEP_MS`); any change to the events board asks for a fresh look.
+ */
+let nextDbCheck = 0;
+const MAX_SLEEP_MS = 6 * 3600_000;
+
+/** Call after an event is created / edited / deleted. */
+export function eventsChanged() {
+  nextDbCheck = 0;
+}
+
+async function planNextCheck() {
+  const now = Date.now();
+  const rows = await prisma.serverEvent.findMany({
+    where: {
+      OR: [
+        { reminderSentAt: null, startsAt: { gt: new Date(now - LATE_GRACE_MS) } },
+        { recurrence: { in: ["daily", "weekly"] } },
+      ],
+    },
+    select: { startsAt: true, endsAt: true, reminderSentAt: true, recurrence: true },
+  });
+  let next = now + MAX_SLEEP_MS;
+  for (const e of rows) {
+    const start = e.startsAt.getTime();
+    if (!e.reminderSentAt && start > now - LATE_GRACE_MS) next = Math.min(next, start - REMINDER_BEFORE_MS);
+    if (STEP_MS[e.recurrence]) next = Math.min(next, e.endsAt ? e.endsAt.getTime() : start + EVENT_DEFAULT_LENGTH_MS);
+  }
+  nextDbCheck = Math.max(next, now + TICK_MS);
+}
+
 export function startEventScheduler(io: IOServer) {
   let running = false;
   const tick = async () => {
-    if (running) return;
+    if (running || Date.now() < nextDbCheck) return;
     running = true;
     try {
       await sendReminders(io);
       await rollRecurring(io);
+      await planNextCheck();
     } catch (err) {
       console.error("event scheduler error", err);
+      nextDbCheck = Date.now() + 5 * 60_000; // DB down / over quota: don't hammer it
     } finally {
       running = false;
     }

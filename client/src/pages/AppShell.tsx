@@ -415,8 +415,12 @@ export default function AppShell() {
       .then((name) => name && showHotkeyToast(`🎉 ${tr("Влезе в", "Joined")} ${name}`))
       .catch((err) => window.alert(joinErrorText(err)));
     void useEventsStore.getState().reload().catch(console.error);
-    // Safety net for missed pushes (and for repeating events moving to their next date).
-    const id = setInterval(() => scheduleEventsReload(), 5 * 60_000);
+    // Safety net for missed pushes (the server pushes changes and repeat moves itself). Rare and only while
+    // the window is seen: every 5 min from apps left open all day kept the Neon DB from ever sleeping and
+    // used up the free plan's compute hours (2026-12-17, whole app down).
+    const id = setInterval(() => {
+      if (!document.hidden) scheduleEventsReload();
+    }, 30 * 60_000);
     return () => clearInterval(id);
   }, [setServers]);
 

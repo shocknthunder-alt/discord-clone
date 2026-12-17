@@ -12,6 +12,7 @@ import {
 } from "@discord-clone/shared";
 import type { Server as IOServer } from "socket.io";
 import { prisma } from "../db.js";
+import { eventsChanged } from "../events/scheduler.js";
 import { can, memberContext } from "../permissions.js";
 
 const MAX_UPCOMING_PER_SERVER = 50;
@@ -65,6 +66,7 @@ export async function emitToMembers(io: IOServer | undefined, serverId: string, 
 }
 
 function notifyChanged(req: Request, serverId: string) {
+  eventsChanged(); // the reminder scheduler takes a fresh look at the DB
   void emitToMembers(req.app.get("io"), serverId, SocketEvents.EventsChanged, { serverId }).catch(console.error);
 }
 
