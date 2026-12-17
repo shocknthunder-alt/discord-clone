@@ -673,6 +673,12 @@ Owner pronouns unknown: use they/them.
 5. Rename project "discord-clone" → "Шмирка" eventually (owner wants it, not urgent).
 
 ## Gotchas learned
+- 🛑 Neon compute quota (2026-12-17, WHOLE APP DOWN: "Your account or project has exceeded the quota"): the free plan = 100 CU-h
+  per month = 400 h at 0.25 CU, and the DB never slept (scale to zero after 5 min idle) because the events scheduler queried every
+  30 s on a server kept awake + every open client reloaded events every 5 min. Now the scheduler plans its next look
+  (`planNextCheck`, ≤ 6 h, `eventsChanged()` from the events controller) and clients reload every 30 min only when visible.
+  NEVER add a periodic server/client job that touches the DB more often than ~30 min. Owner moved to Neon Launch (usage-based,
+  $0.106/CU-h) the same day; can go back to Free if a month stays under 100 CU-h.
 - Render free plan sleeps after ~15 min idle (first visitor waited ~20 s for the server list): `.github/workflows/keep-awake.yml`
   pings `/health` every 10 min (744 h/month < 750 free); AppShell shows the cached server list at once (localStorage
   `serversCache:<userId>`) and a "⏳ Сървърът се събужда…" toast after 3 s. Also a cron on the Hetzner box
