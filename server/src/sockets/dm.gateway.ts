@@ -39,7 +39,7 @@ export function registerDmGateway(io: IOServer, socket: Socket) {
 
       const message = await prisma.directMessage.create({
         data: { content: trimmedContent, imageUrl: safeImageUrl, conversationId, authorId: userId },
-        include: { author: { select: { username: true } } },
+        include: { author: { select: { username: true, avatarUrl: true } } },
       });
 
       io.to(`dm:${conversationId}`).emit(SocketEvents.DmNew, {
@@ -57,7 +57,14 @@ export function registerDmGateway(io: IOServer, socket: Socket) {
       // (i.e. that conversation is actively open) — this targets the recipient's personal
       // room so an unread indicator can show up even while they're elsewhere in the app.
       const recipientId = conversation.userAId === userId ? conversation.userBId : conversation.userAId;
-      io.to(`user:${recipientId}`).emit(SocketEvents.DmUnread, { conversationId });
+      // Who wrote + a short preview (additive: older clients only read conversationId) → "X ти писа" toast.
+      io.to(`user:${recipientId}`).emit(SocketEvents.DmUnread, {
+        conversationId,
+        authorId: userId,
+        authorUsername: message.author.username,
+        authorAvatarUrl: message.author.avatarUrl,
+        preview: (message.content || (message.imageUrl ? "📎" : "")).slice(0, 140),
+      });
       void pushToUsers(io, [recipientId], {
         title: message.author.username,
         body: pushText(message.content || (message.imageUrl ? "📎" : "")),

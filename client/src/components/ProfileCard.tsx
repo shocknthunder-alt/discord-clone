@@ -8,6 +8,7 @@ import { memberResetLink, updateProfile } from "../api/auth.api";
 import { getSocket } from "../socket/socket";
 import { useAuthStore } from "../store/authStore";
 import { useDmStore } from "../store/dmStore";
+import { useMobileStore } from "../store/mobileStore";
 import { rankOf, roleOf, useMembersStore } from "../store/membersStore";
 import { useServerStore } from "../store/serverStore";
 import { useVoiceStore } from "../store/voiceStore";
@@ -137,21 +138,29 @@ export default function ProfileCard({ member, x, y, onClose, onJoinVoice, peerSo
     }
   }
 
-  // Quick message straight from the card (Enter sends, the DM opens only if you ask for it).
+  // Quick message straight from the card: Enter sends (Shift+Enter = new line) and the private chat
+  // with them opens at once, so the answer is seen there.
   const [draft, setDraft] = useState("");
-  const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
   async function quickSend() {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || sending) return;
     setError(null);
+    setSending(true);
     try {
       const c = await startConversationWith(member.userId);
-      useDmStore.getState().upsertConversation(c);
+      const dm = useDmStore.getState();
+      dm.upsertConversation(c);
       getSocket()?.emit(SocketEvents.DmSend, { conversationId: c.id, content: text });
       setDraft("");
-      setSent(true);
+      dm.setActiveConversation(c.id);
+      dm.setView("dms");
+      useMobileStore.getState().showContent();
+      onClose();
     } catch (err) {
       setError(apiError(err, tr("Не успях.", "That didn't work.")));
+    } finally {
+      setSending(false);
     }
   }
 
@@ -173,7 +182,7 @@ export default function ProfileCard({ member, x, y, onClose, onJoinVoice, peerSo
     const left = Math.max(8, Math.min(wanted, window.innerWidth - width - 8));
     const top = Math.max(8, Math.min(y - 40, window.innerHeight - height - 8));
     setPos((p) => (p.left === left && p.top === top ? p : { left, top }));
-  }, [x, y, editingStatus, showModeration, error, resetInfo, sent, !!peer]);
+  }, [x, y, editingStatus, showModeration, error, resetInfo, !!peer]);
 
   const accent = role?.color ?? (member.isOwner ? "#f0b232" : null);
   return createPortal(
@@ -314,21 +323,31 @@ export default function ProfileCard({ member, x, y, onClose, onJoinVoice, peerSo
         )}
 
         {!isMe && (
-          <div className="profile-message">
-            <input
+          <>
+          <div className="profile-message-box">
+            <div className="profile-message-label">💬 {tr("Лично съобщение до", "Private message to")} <b>{member.username}</b></div>
+            <textarea
+              className="profile-message-input"
               value={draft}
+              rows={2}
               maxLength={2000}
-              placeholder={sent ? tr("✓ Изпратено — още нещо?", "✓ Sent — anything else?") : `${tr("Съобщение до", "Message")} @${member.username}`}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                setSent(false);
-              }}
+              placeholder={tr(`Напиши на ${member.username}…`, `Write to ${member.username}…`)}
+              onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") void quickSend();
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void quickSend();
+                }
               }}
             />
-            <button title={tr("Отвори разговора", "Open the conversation")} onClick={() => void message()}>
-              💬
+            <div className="profile-message-hint">{tr("Enter — изпрати и отвори чата · Shift+Enter — нов ред", "Enter — send and open the chat · Shift+Enter — new line")}</div>
+          </div>
+          <div className="profile-message">
+            <button className="pm-send" disabled={!draft.trim() || sending} onClick={() => void quickSend()}>
+              {tr("Изпрати", "Send")} ➤
+            </button>
+            <button className="pm-open" title={tr("Отвори разговора", "Open the conversation")} onClick={() => void message()}>
+              💬 {tr("Чат", "Chat")}
             </button>
             {onCall && (
               <button
@@ -343,6 +362,7 @@ export default function ProfileCard({ member, x, y, onClose, onJoinVoice, peerSo
               </button>
             )}
           </div>
+          </>
         )}
 
         {isMe &&

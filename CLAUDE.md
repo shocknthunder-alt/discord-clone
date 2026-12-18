@@ -595,6 +595,9 @@ Owner pronouns unknown: use they/them.
   ice gates with a twinkling `garland` (gateTops.ts) + holly / a present at the foot; song „Коледа“ = Jingle Bells chorus
   (public domain) with `Song.chordBars` 1, `lead` celesta, `bells` (sleigh bells instead of the shaker).
 - **🎮 Games section** (2026-11-24): ChannelList puts channels of type trivia/draw/blocks/match/survivors/bat (`GAME_TYPES`) in a folding "🎮 Игри (N)" section under the text channels (localStorage `gamesSectionOpen`; collapsed = only the open game + a dot for unread/mentions). New game types must be added to `GAME_TYPES`. ⛶ full screen for draw/match/survivors = `useGameFullscreen` (GameFullscreen.tsx) in TextChatView: header button + wrapper `.game-fs-wrap`, 🗗 bottom-left to leave; Шметрис keeps its own.
+- **💬 DM quick message + toasts** (2026-12-18): ProfileCard has a labelled textarea `.profile-message-input` (Enter sends, Shift+Enter new line) + Изпрати ➤ / 💬 Чат; sending OPENS the DM.
+  `dm:unread` now also carries authorId / authorUsername / authorAvatarUrl / preview (additive) → `DmToasts.tsx` (`useDmToastStore`, one card per
+  conversation at the top centre, count, 10 s, click = `openDmConversation`); desktop notification title = 💬 name. e2e 03.
 - **🔔 New-message dot + 🎨 channel backgrounds** (2026-12-10): a glowing accent dot on a text channel's icon while it has unseen
   messages (`.ch-icon-wrap` / `.ch-new-dot` in ChannelList, same unreadStore as the bold name; not for muted / the open channel; pref
   `unreadIconDot`). Text channels named Path of Exile / PoE get our own gold "PoE" sigil (`isPoeChannelName`, ChannelIcon `name` prop).

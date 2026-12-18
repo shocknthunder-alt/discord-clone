@@ -215,6 +215,31 @@
 }
 .profile-message input:focus { outline: none; border-color: var(--card-accent); }
 .member-menu .profile-message button { padding: 0 10px; background: rgba(255, 255, 255, 0.07); font-size: 15px; }
+/* 💬 the quick private message: a clear box with a label, big enough to see at once. */
+.profile-message-box {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px;
+  background: color-mix(in srgb, var(--card-accent) 12%, rgba(0, 0, 0, 0.25));
+  border: 1px solid color-mix(in srgb, var(--card-accent) 45%, transparent);
+}
+.profile-message-label { font-size: 12.5px; color: var(--t-2); }
+.profile-message-label b { color: var(--t-1); }
+.profile-message-input {
+  width: 100%; box-sizing: border-box; min-height: 58px; max-height: 160px; resize: vertical;
+  padding: 10px 12px; border-radius: 8px; border: 2px solid rgba(255, 255, 255, 0.16);
+  background: var(--c-input, rgba(0, 0, 0, 0.35)); color: var(--t-1); font: inherit; font-size: 14.5px; line-height: 1.35;
+}
+.profile-message-input::placeholder { color: var(--t-2); opacity: 0.85; }
+.profile-message-input:focus {
+  outline: none; border-color: var(--card-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--card-accent) 30%, transparent);
+}
+.profile-message-hint { font-size: 11px; color: var(--t-2); opacity: 0.8; }
+.member-menu .profile-message .pm-send {
+  flex: 1; padding: 9px 12px; font-size: 14px; font-weight: 700; color: #fff; border-radius: 8px;
+  background: var(--card-accent);
+}
+.member-menu .profile-message .pm-send:disabled { opacity: 0.45; cursor: default; }
+.member-menu .profile-message .pm-open { padding: 9px 12px; font-size: 13.5px; border-radius: 8px; }
 .member-menu .profile-action { width: 100%; padding: 7px 9px; }
 .profile-mod .member-menu-row { padding: 2px 0; }
 .profile-mod .member-menu-row select { max-width: 170px; }

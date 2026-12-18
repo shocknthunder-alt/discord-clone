@@ -33,16 +33,22 @@ test.describe("Хора: членове, профилна карта, лични
     await a.page.locator(".member-row", { hasText: bob.username }).click();
     const card = a.page.locator(".profile-card");
     await expect(card.locator(".profile-name")).toContainText(bob.username);
-    const quick = card.locator(".profile-message input");
+    const quick = card.locator(".profile-message-input");
+    await expect(quick).toBeVisible();
     await quick.fill("тайно съобщение");
     await quick.press("Enter");
-    await expect(quick).toHaveAttribute("placeholder", /Изпратено/);
+    // Изпращането отваря личния чат с Боб веднага — съобщението се вижда там.
+    await expect(card).toHaveCount(0);
+    await expect(messageRow(a.page, "тайно съобщение")).toBeVisible();
 
-    // При Боб: брояч на 💬 → отваря личните → вижда съобщението.
+    // При Боб: брояч на 💬 + известие горе „ana ти писа“ → цъкване отваря разговора.
     const dmIcon = b.page.locator(".server-icon[title='Лични съобщения']");
     await expect(b.page.locator(".server-icon-wrap", { has: dmIcon }).locator(".server-icon-badge")).toHaveText("1");
-    await dmIcon.click();
-    await b.page.locator(".channel-sidebar .channel-item", { hasText: ana.username }).click();
+    const toast = b.page.locator(".dm-toast", { hasText: ana.username });
+    await expect(toast).toContainText("ти писа");
+    await expect(toast).toContainText("тайно съобщение");
+    await toast.click();
+    await expect(toast).toHaveCount(0);
     await expect(messageRow(b.page, "тайно съобщение")).toBeVisible();
     const dmBox = b.page.locator(".chat-textarea").last();
     await dmBox.fill("получих го");

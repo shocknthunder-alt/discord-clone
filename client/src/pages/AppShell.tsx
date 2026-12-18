@@ -59,6 +59,7 @@ import { appPlugin, listenerOf, nativePlugin } from "../native/native";
 import { startHotkeys } from "../hotkeys/hotkeys";
 import { runHotkey, type HotkeyContext } from "../hotkeys/hotkeyActions";
 import HotkeyToast, { showHotkeyToast } from "../hotkeys/HotkeyToast";
+import DmToasts, { useDmToastStore } from "../components/DmToasts";
 import { joinErrorText, joinPendingInvite } from "../utils/invite";
 
 export default function AppShell() {
@@ -280,13 +281,31 @@ export default function AppShell() {
       setIncomingRing(ring);
     });
 
-    socket.on(SocketEvents.DmUnread, ({ conversationId }: { conversationId: string }) => {
-      const dmState = useDmStore.getState();
-      const isActivelyViewing = dmState.view === "dms" && dmState.activeConversationId === conversationId;
-      if (!isActivelyViewing) dmState.incrementUnread(conversationId);
-      if (!isActivelyViewing || !document.hasFocus()) playNotifySound();
-      if (!isActivelyViewing || !document.hasFocus()) notifyDesktop("ШмиркаТа", tr("Ново лично съобщение", "New direct message"));
-    });
+    socket.on(
+      SocketEvents.DmUnread,
+      (p: { conversationId: string; authorId?: string; authorUsername?: string; authorAvatarUrl?: string | null; preview?: string }) => {
+        const { conversationId } = p;
+        const dmState = useDmStore.getState();
+        const isActivelyViewing = dmState.view === "dms" && dmState.activeConversationId === conversationId;
+        if (!isActivelyViewing) dmState.incrementUnread(conversationId);
+        // 💬 "X ти писа" card at the top (an older server sends no name: fall back to the conversation list).
+        const other = dmState.conversations.find((c) => c.id === conversationId)?.otherUser;
+        const name = p.authorUsername || other?.username || tr("Някой", "Someone");
+        if (!isActivelyViewing) {
+          useDmToastStore.getState().push({
+            conversationId,
+            authorId: p.authorId ?? other?.id ?? "",
+            name,
+            avatarUrl: p.authorAvatarUrl ?? other?.avatarUrl ?? null,
+            preview: p.preview ?? "",
+          });
+        }
+        if (!isActivelyViewing || !document.hasFocus()) playNotifySound();
+        if (!isActivelyViewing || !document.hasFocus()) {
+          notifyDesktop(`💬 ${name}`, p.preview || tr("Ново лично съобщение", "New direct message"));
+        }
+      },
+    );
 
     socket.on(
       SocketEvents.VoiceChannelOccupants,
@@ -494,6 +513,7 @@ export default function AppShell() {
     <div className={`app-shell ${mobile ? `mobile pane-${pane}${activeVoiceChannelId ? " in-voice" : ""}` : ""}`}>
       <VoiceAudioBridge />
       <HotkeyToast />
+      <DmToasts />
       {mobile ? (
         <MobileVoiceBar
           onOpenVoice={() => {
