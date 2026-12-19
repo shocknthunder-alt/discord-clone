@@ -23,11 +23,34 @@ function isSupported() {
   return build >= 20348;
 }
 
+// user32 GetWindowThreadProcessId through koffi (instant; the PowerShell way below can be blocked by
+// antivirus / policy or take seconds, and a failed lookup used to drop to Chromium's loopback).
+let user32 = null;
+function windowPidNative(hwnd) {
+  try {
+    if (user32 === null) {
+      const koffi = require("koffi");
+      const lib = koffi.load("user32.dll");
+      user32 = { GetWindowThreadProcessId: lib.func("uint32_t __stdcall GetWindowThreadProcessId(intptr hWnd, _Out_ uint32_t *pid)") };
+    }
+    if (!user32) return null;
+    const out = [0];
+    user32.GetWindowThreadProcessId(Number(hwnd), out);
+    return out[0] > 0 ? out[0] : null;
+  } catch (err) {
+    console.warn("appAudio: koffi pid lookup failed:", err && err.message);
+    user32 = false;
+    return null;
+  }
+}
+
 // Window source ids look like "window:<HWND>:0"; ask Windows which process owns that window.
 function windowProcessId(sourceId) {
   const match = /^window:(\d+):/.exec(sourceId);
   if (!match) return Promise.resolve(null);
   const hwnd = match[1]; // digits only (validated above), safe to embed
+  const fast = windowPidNative(hwnd);
+  if (fast) return Promise.resolve(fast);
   const script =
     "Add-Type -Namespace W -Name U -MemberDefinition '[DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);';" +
     `$p=[uint32]0; [void][W.U]::GetWindowThreadProcessId([IntPtr][long]${hwnd}, [ref]$p); $p`;
@@ -63,19 +86,32 @@ function stop() {
 async function start(sourceId, onChunk) {
   stop();
   if (!isSupported()) return "loopback";
+  // A window: only its program's sound.
+  if (!sourceId.startsWith("screen:")) {
+    const pid = await windowProcessId(sourceId);
+    if (pid && pid !== process.pid) {
+      try {
+        const next = new loopback.LoopbackCapture();
+        next.start(pid, (chunk) => onChunk(chunk));
+        capture = next;
+        return "native";
+      } catch (err) {
+        console.warn("appAudio: window capture failed, trying all sound but ours:", err && err.message);
+      }
+    } else {
+      console.warn("appAudio: no process for", sourceId, "- trying all sound but ours");
+    }
+  }
+  // A screen — or a window whose program couldn't be captured: all sound EXCEPT ours (the voices).
+  // (2026-12-19) A failed window used to go straight to Chromium's whole-system loopback, which on some
+  // PCs can't open the playback device at all (NotReadableError) → a stream with no sound.
   try {
     const next = new loopback.LoopbackCapture();
-    if (sourceId.startsWith("screen:")) {
-      next.startSystemAudio((chunk) => onChunk(chunk), process.pid);
-    } else {
-      const pid = await windowProcessId(sourceId);
-      if (!pid || pid === process.pid) return "loopback";
-      next.start(pid, (chunk) => onChunk(chunk));
-    }
+    next.startSystemAudio((chunk) => onChunk(chunk), process.pid);
     capture = next;
     return "native";
   } catch (err) {
-    console.warn("per-app audio capture failed, using whole-system audio:", err.message);
+    console.warn("per-app audio capture failed, using whole-system audio:", err && err.message);
     return "loopback";
   }
 }

@@ -773,4 +773,8 @@ Owner pronouns unknown: use they/them.
   ScreenSharePlayer has a guard: no frame shown 6 s (visible, not popped out) → `healScreenStream` (SfuMediaManager.healScreen:
   frames still decoded = fresh stream, no live video consumer = re-consume). e2e 09 now checks frames SHOWN (totalVideoFrames)
   after two encoder refreshes, not only bytes. Not reproduced headless — the old code passed too.
+  Stream sound (2026-12-19, a friend's 📊: `capture:NotReadableError: Could not start audio source` = Chromium's whole-system
+  loopback couldn't open the playback device): desktop **1.11.1** `appAudio.js` finds a window's process with koffi (PowerShell only
+  as a fallback) and, when the window's program can't be captured, uses process loopback "all sound but ours" before ever falling
+  to Chromium's loopback. Windows < 20348 (Windows 10) still only has Chromium's loopback — 📊 lists the Windows sound settings to check.
   Browser sharers on Firefox show "H264 · процесор", no "Енкодер" row, ~30 fps — tell them to use the desktop app.
