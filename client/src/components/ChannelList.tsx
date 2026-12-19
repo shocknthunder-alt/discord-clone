@@ -17,7 +17,7 @@ import MuteMenu from "./MuteMenu";
 import { useAppPrefs } from "../utils/appPrefs";
 import { useMembersStore } from "../store/membersStore";
 import { resetAllPositions } from "../utils/floatingPositions";
-import { voiceStatusIcons } from "../utils/voiceStatus";
+import { VoiceStatusIcons } from "./VoiceStatus";
 import { useVoiceChannel, watchStream } from "../webrtc/useVoiceChannel";
 import { useSpeakingDetection } from "../webrtc/useSpeakingDetection";
 import ChannelContextMenu from "./ChannelContextMenu";
@@ -106,9 +106,7 @@ function ParticipantRow({
         {peer.userId && peer.username && !peer.isScreenSharing ? <AuthorName userId={peer.userId} name={peer.username} className="" /> : peer.username || tr("свързва се…", "connecting…")}
       </span>
       <PlayingIcon userId={peer.userId} />
-      {voiceStatusIcons(peer.isMuted, peer.isDeafened) && (
-        <span className="voice-status-icons"> {voiceStatusIcons(peer.isMuted, peer.isDeafened)}</span>
-      )}
+      <VoiceStatusIcons isMuted={peer.isMuted} isDeafened={peer.isDeafened} />
       {" "}
       <PeerConnectionBadge quality={peer.connectionQuality} rttMs={peer.rttMs} size={10} />
       {peer.isScreenSharing && (
@@ -144,9 +142,7 @@ function OccupantRow({ occupant, canMove, onOpen }: { occupant: VoicePeerInfo; c
         {occupant.isScreenSharing ? occupant.username : <AuthorName userId={occupant.userId} name={occupant.username} className="" />}
       </span>
       <PlayingIcon userId={occupant.userId} />
-      {voiceStatusIcons(occupant.isMuted, occupant.isDeafened) && (
-        <span className="voice-status-icons"> {voiceStatusIcons(occupant.isMuted, occupant.isDeafened)}</span>
-      )}
+      <VoiceStatusIcons isMuted={occupant.isMuted} isDeafened={occupant.isDeafened} />
     </div>
   );
 }
@@ -544,9 +540,7 @@ export default function ChannelList({ onSelectText, onSelectVoice }: Props) {
                             {isScreenSharing ? currentUsername : <AuthorName userId={currentUserId} name={currentUsername} className="" />}
                           </span>
                           <PlayingIcon userId={currentUserId} />
-                          {voiceStatusIcons(isMuted, isDeafened) && (
-                            <span className="voice-status-icons"> {voiceStatusIcons(isMuted, isDeafened)}</span>
-                          )}
+                          <VoiceStatusIcons isMuted={isMuted} isDeafened={isDeafened} />
                           {" "}
                           <PeerConnectionBadge quality={selfQuality} rttMs={selfRtt} size={10} />
                           {isScreenSharing && localScreenStream && (

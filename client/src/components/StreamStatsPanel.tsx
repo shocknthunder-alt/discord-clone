@@ -14,6 +14,15 @@ function audioWhyText(why: string | undefined): string {
   const d = detail ? ` (${detail})` : "";
   switch (code) {
     case "capture":
+      // (2026-12-19) Chromium's whole-system loopback couldn't open the Windows playback device (Windows 10 has no
+      // per-app capture, so this is the only way there): unplugged/disabled default device, exclusive mode, or a
+      // sound "enhancement" driver (Nahimic / Sonic / Dolby / 7.1 virtual surround).
+      if (/NotReadableError/i.test(detail)) {
+        return tr(
+          `Причина: Windows не пусна звука на компютъра${d}. Стриймърът да провери: 1) Настройки на звука → правилното устройство за изход да е „по подразбиране“ (не изключено, не Bluetooth „Hands-Free“); 2) Свойства на устройството → Разширени → махни „Позволи на приложенията да поемат изключителен контрол“; 3) изключи подобрения / виртуален съраунд (Nahimic, Sonic, Dolby, 7.1) или пробвай 48000 Hz, 2 канала; после спри и пусни стрийма пак.`,
+          `Reason: Windows wouldn't hand over the PC's sound${d}. The streamer should check: 1) Sound settings → the right output device is the default (not disabled, not Bluetooth "Hands-Free"); 2) device Properties → Advanced → untick "Allow applications to take exclusive control"; 3) turn off enhancements / virtual surround (Nahimic, Sonic, Dolby, 7.1) or try 48000 Hz, 2 channels; then stop and restart the stream.`,
+        );
+      }
       return tr(`Причина: заснемането със звук се провали и тръгна само картина${d}. Рестарт на приложението / смяна на устройството за звук (изход) в Windows.`, `Reason: capture with sound failed, so only the picture went out${d}. Restart the app / check the Windows output device.`);
     case "native":
       return tr(`Причина: звукът на програмата не можа да се хване в приложението${d}.`, `Reason: the app couldn't turn the program's sound into a track${d}.`);

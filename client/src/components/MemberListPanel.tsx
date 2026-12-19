@@ -4,6 +4,7 @@ import { roleOf, useMembersStore } from "../store/membersStore";
 import { tr } from "../i18n";
 import GameIcon from "./GameIcon";
 import ProfileCard, { useVoiceWhereabouts } from "./ProfileCard";
+import { VoiceStatusIcons } from "./VoiceStatus";
 import "./members.css";
 
 /** Right-hand member list: online people grouped by rank, then offline. */
@@ -65,7 +66,7 @@ export default function MemberListPanel({ onJoinVoice }: { onJoinVoice?: (voiceC
               {g.label} — {g.people.length}
             </div>
             {g.people.map((m) => (
-              <MemberRow key={m.userId} m={m} voice={where.get(m.userId)?.name} onClick={(e) => setMenu({ member: m, x: e.clientX, y: e.clientY })} />
+              <MemberRow key={m.userId} m={m} voice={where.get(m.userId)} onClick={(e) => setMenu({ member: m, x: e.clientX, y: e.clientY })} />
             ))}
           </div>
         ))}
@@ -92,7 +93,7 @@ export default function MemberListPanel({ onJoinVoice }: { onJoinVoice?: (voiceC
   );
 }
 
-function MemberRow({ m, voice, offline, onClick }: { m: MemberDTO; voice?: string; offline?: boolean; onClick: (e: React.MouseEvent) => void }) {
+function MemberRow({ m, voice, offline, onClick }: { m: MemberDTO; voice?: { name: string; isMuted: boolean; isDeafened: boolean }; offline?: boolean; onClick: (e: React.MouseEvent) => void }) {
   const roles = useMembersStore((s) => s.roles);
   const color = roleOf(m, roles)?.color ?? undefined;
   return (
@@ -120,7 +121,7 @@ function MemberRow({ m, voice, offline, onClick }: { m: MemberDTO; voice?: strin
         {/* (2026-12-06) "🔊 Dota 2" read like a game being played — it is the VOICE CHANNEL's name */}
         {voice && (
           <span className="member-sub" title={tr("Гласов канал", "Voice channel")}>
-            🔊 {tr("в канал", "in")} {voice}
+            🔊 {tr("в канал", "in")} {voice.name} <VoiceStatusIcons isMuted={voice.isMuted} isDeafened={voice.isDeafened} size={12} />
           </span>
         )}
       </span>

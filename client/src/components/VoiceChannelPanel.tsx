@@ -8,7 +8,7 @@ import { useAuthStore } from "../store/authStore";
 import { useDmStore } from "../store/dmStore";
 import { useServerStore } from "../store/serverStore";
 import { useVoiceStore, type RemotePeer } from "../store/voiceStore";
-import { voiceStatusIcons } from "../utils/voiceStatus";
+import { VoiceStatusBadges, VoiceStatusPill } from "./VoiceStatus";
 import PeerConnectionBadge from "./PeerConnectionBadge";
 import ScreenSharePlayer from "./ScreenSharePlayer";
 import VoicePeerContextMenu from "./VoicePeerContextMenu";
@@ -23,12 +23,29 @@ import { closePopout, usePopoutStore } from "../webrtc/streamPopouts";
 import { shareLabel, tr } from "../i18n";
 import { useChannelBackground } from "../utils/personalLooks";
 
-function TileAvatar({ avatarUrl, name, speaking }: { avatarUrl: string | null; name: string; speaking: boolean }) {
+function TileAvatar({
+  avatarUrl,
+  name,
+  speaking,
+  isMuted,
+  isDeafened,
+}: {
+  avatarUrl: string | null;
+  name: string;
+  speaking: boolean;
+  isMuted: boolean;
+  isDeafened: boolean;
+}) {
   const className = `voice-tile-avatar ${speaking ? "speaking" : ""}`;
-  return avatarUrl ? (
-    <img className={className} src={avatarUrl} alt="" draggable={false} />
-  ) : (
-    <div className={`${className} placeholder`}>{(name || "?").slice(0, 2).toUpperCase()}</div>
+  return (
+    <div className="voice-tile-avatar-wrap">
+      {avatarUrl ? (
+        <img className={className} src={avatarUrl} alt="" draggable={false} />
+      ) : (
+        <div className={`${className} placeholder`}>{(name || "?").slice(0, 2).toUpperCase()}</div>
+      )}
+      <VoiceStatusBadges isMuted={isMuted} isDeafened={isDeafened} />
+    </div>
   );
 }
 
@@ -108,7 +125,7 @@ function PeerTile({
   return (
     <div
       ref={movable.ref}
-      className={`voice-tile clickable ${movable.className}`}
+      className={`voice-tile clickable ${movable.className} ${peer.isDeafened ? "vs-deafened" : peer.isMuted ? "vs-muted" : ""}`}
       style={movable.style}
       {...movable.handlers}
       onClick={(e) => onContextMenu(e, peer)}
@@ -118,15 +135,16 @@ function PeerTile({
         <div className={`voice-tile-video-wrap ${speaking ? "speaking" : ""}`}>
           <TileVideo stream={peer.cameraStream} />
           <CamExpandButton camKey={peer.socketId} />
+          <VoiceStatusBadges isMuted={peer.isMuted} isDeafened={peer.isDeafened} />
         </div>
       ) : (
-        <TileAvatar avatarUrl={peer.avatarUrl} name={peer.username} speaking={speaking} />
+        <TileAvatar avatarUrl={peer.avatarUrl} name={peer.username} speaking={speaking} isMuted={peer.isMuted} isDeafened={peer.isDeafened} />
       )}
       <div className="tile-name">
         {peer.username || tr("свързва се…", "connecting…")}
         <GameIcon userId={peer.userId} className="tile-game-icon" />
       </div>
-      <div>{voiceStatusIcons(peer.isMuted, peer.isDeafened) || "🎤"}</div>
+      <VoiceStatusPill isMuted={peer.isMuted} isDeafened={peer.isDeafened} />
       <PeerConnectionBadge quality={peer.connectionQuality} rttMs={peer.rttMs} />
       {peer.isScreenSharing && (
         <>
@@ -322,20 +340,21 @@ export default function VoiceChannelPanel() {
             .map((peer) => (
               <PeerTile key={peer.socketId} peer={peer} onContextMenu={handlePeerContextMenu} />
             ))}
-          <div ref={selfMovable.ref} className={`voice-tile self ${selfMovable.className}`} style={selfMovable.style} {...selfMovable.handlers}>
+          <div ref={selfMovable.ref} className={`voice-tile self ${selfMovable.className} ${isDeafened ? "vs-deafened" : isMuted ? "vs-muted" : ""}`} style={selfMovable.style} {...selfMovable.handlers}>
             {localCameraStream ? (
               <div className={`voice-tile-video-wrap ${selfSpeaking ? "speaking" : ""}`}>
                 <TileVideo stream={localCameraStream} mirrored />
                 <CamExpandButton camKey={SELF_STREAM_KEY} />
+                <VoiceStatusBadges isMuted={isMuted} isDeafened={isDeafened} />
               </div>
             ) : (
-              <TileAvatar avatarUrl={currentUser?.avatarUrl ?? null} name={currentUsername} speaking={selfSpeaking} />
+              <TileAvatar avatarUrl={currentUser?.avatarUrl ?? null} name={currentUsername} speaking={selfSpeaking} isMuted={isMuted} isDeafened={isDeafened} />
             )}
             <div className="tile-name">
               {currentUsername}
               <GameIcon userId={currentUser?.id} className="tile-game-icon" />
             </div>
-            <div>{voiceStatusIcons(isMuted, isDeafened) || "🎤"}</div>
+            <VoiceStatusPill isMuted={isMuted} isDeafened={isDeafened} />
             {isScreenSharing && (
               <div className="screen-share-badge self">
                 <LiveIcon size={12} color="#ffffff" /> {tr("Стриймваш", "You're sharing")}

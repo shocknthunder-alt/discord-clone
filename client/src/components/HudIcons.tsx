@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 interface IconProps {
   size?: number;
   color?: string;
@@ -30,36 +32,55 @@ export function CallIcon({ size = 16, color = "#3ba55d" }: IconProps) {
   );
 }
 
-export function MicIcon({ size = 16, color = "#ffffff", muted = false }: IconProps & { muted?: boolean }) {
+/** The slash over a crossed-out icon, with a see-through gap round it (a mask), so it reads
+ * even when the slash has the icon's own colour. `slash` = its colour (default red). */
+function Slashed({ on, slash, children }: { on: boolean; slash: string; children: React.ReactNode }) {
+  const id = useId().replace(/:/g, "");
+  if (!on) return <>{children}</>;
+  return (
+    <>
+      <mask id={`sl${id}`} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+        <rect width="24" height="24" fill="white" />
+        <line x1="4" y1="4" x2="20" y2="20" stroke="black" strokeWidth="5.4" strokeLinecap="round" />
+      </mask>
+      <g mask={`url(#sl${id})`}>{children}</g>
+      <line x1="4" y1="4" x2="20" y2="20" stroke={slash} strokeWidth="2.4" strokeLinecap="round" />
+    </>
+  );
+}
+
+export function MicIcon({ size = 16, color = "#ffffff", muted = false, slash = "#da373c" }: IconProps & { muted?: boolean; slash?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3z"
-        fill={color}
-      />
-      <path
-        d="M19 11a7 7 0 0 1-14 0M12 18v3"
-        stroke={color}
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      {muted && <line x1="4" y1="4" x2="20" y2="20" stroke="#da373c" strokeWidth="2.4" strokeLinecap="round" />}
+      <Slashed on={muted} slash={slash}>
+        <path
+          d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3z"
+          fill={color}
+        />
+        <path
+          d="M19 11a7 7 0 0 1-14 0M12 18v3"
+          stroke={color}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+      </Slashed>
     </svg>
   );
 }
 
-export function HeadphoneIcon({ size = 16, color = "#ffffff", muted = false }: IconProps & { muted?: boolean }) {
+export function HeadphoneIcon({ size = 16, color = "#ffffff", muted = false, slash = "#da373c" }: IconProps & { muted?: boolean; slash?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M4 13v-1a8 8 0 0 1 16 0v1"
-        stroke={color}
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <rect x="2.5" y="13" width="4" height="6" rx="1.5" fill={color} />
-      <rect x="17.5" y="13" width="4" height="6" rx="1.5" fill={color} />
-      {muted && <line x1="4" y1="4" x2="20" y2="20" stroke="#da373c" strokeWidth="2.4" strokeLinecap="round" />}
+      <Slashed on={muted} slash={slash}>
+        <path
+          d="M4 13v-1a8 8 0 0 1 16 0v1"
+          stroke={color}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+        <rect x="2.5" y="13" width="4" height="6" rx="1.5" fill={color} />
+        <rect x="17.5" y="13" width="4" height="6" rx="1.5" fill={color} />
+      </Slashed>
     </svg>
   );
 }

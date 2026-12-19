@@ -21,8 +21,8 @@ export function useVoiceWhereabouts() {
   const occupants = useVoiceStore((s) => s.channelOccupants);
   const voiceChannels = useServerStore((s) => s.voiceChannels);
   return useMemo(() => {
-    const map = new Map<string, { id: string; name: string }>();
-    for (const vc of voiceChannels) for (const p of occupants.get(vc.id) ?? []) map.set(p.userId, { id: vc.id, name: vc.name });
+    const map = new Map<string, { id: string; name: string; isMuted: boolean; isDeafened: boolean }>();
+    for (const vc of voiceChannels) for (const p of occupants.get(vc.id) ?? []) map.set(p.userId, { id: vc.id, name: vc.name, isMuted: !!p.isMuted, isDeafened: !!p.isDeafened });
     return map;
   }, [occupants, voiceChannels]);
 }
