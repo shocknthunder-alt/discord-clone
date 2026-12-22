@@ -448,8 +448,47 @@ export function stopWatchingStream(key: string) {
 }
 
 /** A watched stream that stopped showing frames: re-attach / re-consume it (see SfuMediaManager.healScreen). */
-export function healScreenStream(userId: string) {
-  return activeMediaManager?.healScreen(userId) ?? Promise.resolve("none" as const);
+export function healScreenStream(userId: string, black = false) {
+  return activeMediaManager?.healScreen(userId, black) ?? Promise.resolve("none" as const);
+}
+
+/** Viewer: the picture stays black even after a fresh consumer → ask the streamer's app to restart its encoder. */
+export function askStreamerToHeal(userId: string) {
+  getSocket()?.emit(SocketEvents.StreamHealRequest, { toUserId: userId });
+}
+
+/**
+ * Streamer: a viewer gets no picture. Restart the encoder (= stop + start the share without the picker); a capture
+ * that died on its own (track ended / gives no frames) can't be fixed from here → tell the streamer. At most once in 20 s.
+ */
+let lastHealAt = 0;
+let healTimes: number[] = [];
+export function registerStreamHeal(socket: { on: (ev: string, fn: (p: { fromUsername?: string }) => void) => void }) {
+  socket.on(SocketEvents.StreamHealRequested, (p) => {
+    if (!useVoiceStore.getState().isScreenSharing || !activeMediaManager) return;
+    if (Date.now() - lastHealAt < 20_000) return;
+    lastHealAt = Date.now();
+    healTimes = [...healTimes.filter((t) => lastHealAt - t < 150_000), lastHealAt];
+    // Asked again soon after a restart = the capture itself gives black frames (a restarted encoder didn't help).
+    const again = healTimes.length >= 2;
+    const who = typeof p?.fromUsername === "string" ? p.fromUsername : tr("Зрител", "A viewer");
+    void activeMediaManager
+      .healOwnScreen()
+      .then((ok) => {
+        console.warn(`[stream] ${who} saw a black picture → encoder ${ok ? "restarted" : "could not be restarted"}`);
+        if (!ok || again) {
+          useVoiceStore
+            .getState()
+            .setScreenShareNotice(
+              tr(
+                `${who} вижда черен екран${ok ? " и рестартът на енкодера не помогна" : ", а заснемането спря да дава кадри"}. Спри стрийма и го пусни пак (по-добре сподели прозореца на играта / Borderless режим).`,
+                `${who} sees a black picture and the capture stopped giving frames. Stop and restart the share.`,
+              ),
+            );
+        }
+      })
+      .catch((err) => console.warn("[stream] heal failed", err));
+  });
 }
 
 /** Someone else's screen share as it arrives here (null when not receiving it). */

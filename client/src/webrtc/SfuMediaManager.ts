@@ -448,7 +448,7 @@ export class SfuMediaManager {
       setTimeout(() => {
         const stillSharing = [...this.screenPayloads.values()].some((p) => p.userId === userId);
         if (!stillSharing) this.watchedScreens.delete(userId);
-      }, 4000);
+      }, 12_000); // (2026-12-22) was 4 s: a slow encoder refresh on a busy PC lost the viewer → black
     }
     const consumer = this.consumers.get(producerId);
     const meta = this.producerMeta.get(producerId);
@@ -464,7 +464,7 @@ export class SfuMediaManager {
     } else if (meta.isScreen) {
       const stream = this.remoteScreenStreams.get(meta.userId);
       if (stream && consumer.track.kind === "video") {
-        // Keep the last (frozen) frame up to 2.5 s: a refreshed encoder brings the new picture in that time and swaps
+        // Keep the last (frozen) frame up to 6 s (was 2.5): a refreshed encoder brings the new picture in that time and swaps
         // it in (see consume); a stream that really ended is let go after that.
         const dead = consumer.track;
         const userId = meta.userId;
@@ -474,7 +474,7 @@ export class SfuMediaManager {
           const still = stream.getTracks().length > 0;
           this.callbacks.onScreenStream(userId, still ? stream : null);
           if (!still) this.remoteScreenStreams.delete(userId);
-        }, 2500);
+        }, 6000);
         return;
       }
       stream?.removeTrack(consumer.track);
@@ -493,19 +493,23 @@ export class SfuMediaManager {
    * the share). Frames still decoded → a fresh MediaStream (the player re-sets srcObject); no live video consumer at
    * all while the user still shares → consume it again. Returns what was done.
    */
-  async healScreen(userId: string): Promise<"reattached" | "reconsumed" | "none"> {
-    if (!this.watchedScreens.has(userId)) return "none";
+  async healScreen(userId: string, black = false): Promise<"reattached" | "reconsumed" | "none"> {
+    // (2026-12-22) No longer needs watchedScreens: an encoder refresh slower than 4 s dropped the user from it while the
+    // player still showed the (now black) stream, and then this did nothing — black until the share was restarted.
     let video: MsTypes.Consumer | null = null;
     for (const [producerId, consumer] of this.consumers) {
       const meta = this.producerMeta.get(producerId);
       if (meta?.userId === userId && meta.isScreen && consumer.kind === "video" && !consumer.closed) video = consumer;
     }
     const sharing = [...this.screenPayloads.values()].some((p) => p.userId === userId && p.appData.type === "screen-video");
-    if (!video || video.track.readyState !== "live") {
-      if (!sharing) return "none";
+    const reconsume = async () => {
       this.unwatchScreen(userId);
       await this.watchScreen(userId);
-      return "reconsumed";
+      return "reconsumed" as const;
+    };
+    if (!video || video.track.readyState !== "live") {
+      if (!sharing) return "none";
+      return reconsume();
     }
     const decoded = async () => {
       let n = 0;
@@ -516,7 +520,9 @@ export class SfuMediaManager {
     };
     const a = await decoded();
     await new Promise((r) => setTimeout(r, 1000));
-    if ((await decoded()) - a < 2) return "none"; // nothing arrives: the streamer's side, nothing to fix here
+    // Nothing arrives: a still picture (fine) — or, when it is BLACK, a consumer that lost its keyframe / a producer we
+    // never switched to: a fresh consumer gets a new keyframe. (Still black after that → the player asks the streamer.)
+    if ((await decoded()) - a < 2) return black && sharing ? reconsume() : "none";
     const current = this.remoteScreenStreams.get(userId);
     const fresh = new MediaStream([...(current?.getTracks().filter((t) => t.kind !== "video") ?? []), video.track]);
     this.remoteScreenStreams.set(userId, fresh);
@@ -734,6 +740,14 @@ export class SfuMediaManager {
   }
 
   private refreshingScreen = false;
+
+  /** A viewer asked (picture black): restart the encoder if the capture is still alive. false = the capture died. */
+  async healOwnScreen(): Promise<boolean> {
+    const track = this.screenVideoTrack;
+    if (!track || track.readyState !== "live") return false;
+    if (this.refreshingScreen) return true;
+    return this.refreshScreenVideo();
+  }
 
   private async produceScreenVideo(
     videoTrack: MediaStreamTrack,

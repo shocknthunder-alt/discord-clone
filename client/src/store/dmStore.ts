@@ -16,6 +16,8 @@ interface DmState {
   typingByConversation: Record<string, Set<string>>;
   incomingRing: IncomingRing | null;
   unreadCounts: Record<string, number>;
+  /** Who wrote the unread messages of a conversation (from the dm:unread event), newest first by `at`. */
+  unreadFrom: Record<string, UnreadSender>;
 
   setView: (view: "servers" | "dms") => void;
   setConversations: (conversations: DmConversationDTO[]) => void;
@@ -27,7 +29,14 @@ interface DmState {
   removeMessage: (conversationId: string, messageId: string) => void;
   setTyping: (conversationId: string, userId: string, isTyping: boolean) => void;
   setIncomingRing: (ring: IncomingRing | null) => void;
-  incrementUnread: (conversationId: string) => void;
+  incrementUnread: (conversationId: string, from?: Omit<UnreadSender, "at">) => void;
+}
+
+export interface UnreadSender {
+  name: string;
+  avatarUrl: string | null;
+  preview: string;
+  at: number;
 }
 
 export const useDmStore = create<DmState>((set) => ({
@@ -38,6 +47,7 @@ export const useDmStore = create<DmState>((set) => ({
   typingByConversation: {},
   incomingRing: null,
   unreadCounts: {},
+  unreadFrom: {},
 
   setView: (view) => set({ view }),
   setConversations: (conversations) => set({ conversations }),
@@ -57,8 +67,10 @@ export const useDmStore = create<DmState>((set) => ({
       // so every call site (DM list click, right-click "Message", incoming call accept)
       // gets this for free instead of each needing to remember to clear it.
       const { [conversationId]: _cleared, ...rest } = s.unreadCounts;
+      const { [conversationId]: _from, ...restFrom } = s.unreadFrom;
       void _cleared;
-      return { activeConversationId: conversationId, unreadCounts: rest };
+      void _from;
+      return { activeConversationId: conversationId, unreadCounts: rest, unreadFrom: restFrom };
     }),
   setMessages: (conversationId, messages) =>
     set((s) => ({ messagesByConversation: { ...s.messagesByConversation, [conversationId]: messages } })),
@@ -101,8 +113,9 @@ export const useDmStore = create<DmState>((set) => ({
     }),
   setIncomingRing: (ring) => set({ incomingRing: ring }),
 
-  incrementUnread: (conversationId) =>
+  incrementUnread: (conversationId, from) =>
     set((s) => ({
       unreadCounts: { ...s.unreadCounts, [conversationId]: (s.unreadCounts[conversationId] ?? 0) + 1 },
+      unreadFrom: from ? { ...s.unreadFrom, [conversationId]: { ...from, at: Date.now() } } : s.unreadFrom,
     })),
 }));

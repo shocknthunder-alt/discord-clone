@@ -598,6 +598,10 @@ Owner pronouns unknown: use they/them.
 - **💬 DM quick message + toasts** (2026-12-18): ProfileCard has a labelled textarea `.profile-message-input` (Enter sends, Shift+Enter new line) + Изпрати ➤ / 💬 Чат; sending OPENS the DM.
   `dm:unread` now also carries authorId / authorUsername / authorAvatarUrl / preview (additive) → `DmToasts.tsx` (`useDmToastStore`, one card per
   conversation at the top centre, count, 10 s, click = `openDmConversation`); desktop notification title = 💬 name. e2e 03.
+  2026-12-22 clearer unread DMs: `dmStore.unreadFrom` (name / avatar / preview per conversation, from dm:unread); the 💬 button
+  (`.dm-home.has-unread`) turns red, pulses + wiggles, big badge + "НОВО" tag; under it one avatar per person with unread messages
+  (`.dm-unread-avatar`, ≤ 5, newest first, click = open that chat). DM list: "Непрочетени" section on top (red bar, bold name,
+  message preview), 34 px avatars + online dot, 🔎 search when > 3 chats.
 - **🔔 New-message dot + 🎨 channel backgrounds** (2026-12-10): a glowing accent dot on a text channel's icon while it has unseen
   messages (`.ch-icon-wrap` / `.ch-new-dot` in ChannelList, same unreadStore as the bold name; not for muted / the open channel; pref
   `unreadIconDot`). Text channels named Path of Exile / PoE get our own gold "PoE" sigil (`isPoeChannelName`, ChannelIcon `name` prop).
@@ -773,6 +777,11 @@ Owner pronouns unknown: use they/them.
   ScreenSharePlayer has a guard: no frame shown 6 s (visible, not popped out) → `healScreenStream` (SfuMediaManager.healScreen:
   frames still decoded = fresh stream, no live video consumer = re-consume). e2e 09 now checks frames SHOWN (totalVideoFrames)
   after two encoder refreshes, not only bytes. Not reproduced headless — the old code passed too.
+  2026-12-22 (still black for a friend until the share was restarted): `healScreen` no longer needs `watchedScreens` (an encoder
+  refresh slower than the 4 s grace dropped the viewer from it → heal did nothing); grace 4 → 12 s, frozen frame 2.5 → 6 s. The
+  player guard also checks for a BLACK picture (32×18 canvas probe): black + nothing arriving = re-consume (new keyframe); still black
+  at the next try = `stream:heal-request` → server relays (same voice channel) → streamer's `registerStreamHeal` →
+  `healOwnScreen()` = `refreshScreenVideo` (≤ 1 per 20 s); asked again within 2.5 min or capture dead = notice to restart the share.
   Stream sound (2026-12-19, a friend's 📊: `capture:NotReadableError: Could not start audio source` = Chromium's whole-system
   loopback couldn't open the playback device): desktop **1.11.1** `appAudio.js` finds a window's process with koffi (PowerShell only
   as a fallback) and, when the window's program can't be captured, uses process loopback "all sound but ours" before ever falling

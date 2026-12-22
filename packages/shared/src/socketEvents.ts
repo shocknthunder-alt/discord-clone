@@ -127,6 +127,10 @@ export const SocketEvents = {
   ControlInputIn: "control:input-in",
   ControlStop: "control:stop", // either side ends it: { reason? }
   ControlStopped: "control:stopped",
+  // (2026-12-22) A viewer whose picture of a stream stays black even after re-consuming asks the streamer's app to
+  // restart its encoder (what "stop + start the share" did by hand): { toUserId } → { fromUserId, fromUsername }.
+  StreamHealRequest: "stream:heal-request",
+  StreamHealRequested: "stream:heal-requested",
 
   // 🎨 "Рисувай и познай" (channels with type "draw"); see draw.ts for the payloads.
   DrawWatch: "draw:watch", // client → server: { channelId } (the channel is on screen)

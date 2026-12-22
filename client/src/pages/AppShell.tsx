@@ -41,7 +41,7 @@ import { getAppPrefs } from "../utils/appPrefs";
 import { playMentionSound, playNotifySound } from "../utils/voiceSounds";
 import { scheduleEventsReload, useEventsStore } from "../store/eventsStore";
 import { useEventReminders } from "../hooks/useEventReminders";
-import { useVoiceChannel } from "../webrtc/useVoiceChannel";
+import { registerStreamHeal, useVoiceChannel } from "../webrtc/useVoiceChannel";
 import { rememberVoiceForRestart, takeVoiceResume } from "../webrtc/voiceResume";
 import { registerRemoteControl } from "../webrtc/remoteControl";
 import RemoteControlPrompt from "../components/RemoteControlPrompt";
@@ -178,6 +178,7 @@ export default function AppShell() {
     });
 
     registerRemoteControl(socket);
+    registerStreamHeal(socket);
     const stopVisibility = reportVisibility(socket);
 
     socket.on(SocketEvents.PresenceUpdate, ({ userId, status }: { userId: string; status: string }) => {
@@ -287,10 +288,16 @@ export default function AppShell() {
         const { conversationId } = p;
         const dmState = useDmStore.getState();
         const isActivelyViewing = dmState.view === "dms" && dmState.activeConversationId === conversationId;
-        if (!isActivelyViewing) dmState.incrementUnread(conversationId);
         // 💬 "X ти писа" card at the top (an older server sends no name: fall back to the conversation list).
         const other = dmState.conversations.find((c) => c.id === conversationId)?.otherUser;
         const name = p.authorUsername || other?.username || tr("Някой", "Someone");
+        if (!isActivelyViewing) {
+          dmState.incrementUnread(conversationId, {
+            name,
+            avatarUrl: p.authorAvatarUrl ?? other?.avatarUrl ?? null,
+            preview: p.preview ?? "",
+          });
+        }
         if (!isActivelyViewing) {
           useDmToastStore.getState().push({
             conversationId,

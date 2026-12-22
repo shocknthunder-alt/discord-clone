@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useDmStore } from "../store/dmStore";
+import { useDmStore, type UnreadSender } from "../store/dmStore";
+import { openDmConversation } from "./DmToasts";
 import { isRunning, todaysEvent, upcomingOf, useEventsStore } from "../store/eventsStore";
 import { useServerStore } from "../store/serverStore";
 import { serverMentionCount, useMentionStore } from "../store/mentionStore";
@@ -29,6 +30,19 @@ export default function ServerSidebar() {
   useNow(60_000);
 
   const totalUnread = Object.values(unreadCounts).reduce((sum, n) => sum + n, 0);
+  const unreadFrom = useDmStore((s) => s.unreadFrom);
+  const conversations = useDmStore((s) => s.conversations);
+  const unreadSenders = Object.entries(unreadCounts)
+    .filter(([, n]) => n > 0)
+    .map(([id, count]) => {
+      const other = conversations.find((c) => c.id === id)?.otherUser;
+      const from: UnreadSender | null =
+        unreadFrom[id] ?? (other ? { name: other.username, avatarUrl: other.avatarUrl ?? null, preview: "", at: 0 } : null);
+      return from ? { id, count, from } : null;
+    })
+    .filter((x): x is { id: string; count: number; from: UnreadSender } => !!x)
+    .sort((a, b) => b.from.at - a.from.at)
+    .slice(0, 5);
 
   const actionButtons: Record<string, React.ReactNode> = {
     create: (
@@ -45,12 +59,36 @@ export default function ServerSidebar() {
 
   return (
     <div className="server-sidebar">
-      <div className="server-icon-wrap">
-        <button className={`server-icon ${view === "dms" ? "active" : ""}`} title={tr("Лични съобщения", "Direct Messages")} onClick={() => setView("dms")}>
-          💬
+      <div className={`server-icon-wrap dm-home ${totalUnread > 0 ? "has-unread" : ""}`}>
+        <button
+          className={`server-icon ${view === "dms" ? "active" : ""}`}
+          title={
+            totalUnread > 0
+              ? tr(`Лични съобщения — ${totalUnread} непрочетени`, `Direct Messages — ${totalUnread} unread`)
+              : tr("Лични съобщения", "Direct Messages")
+          }
+          onClick={() => setView("dms")}
+        >
+          <span className="dm-home-glyph">💬</span>
         </button>
-        {totalUnread > 0 && <span className="server-icon-badge">{totalUnread > 99 ? "99+" : totalUnread}</span>}
+        {totalUnread > 0 && <span className="server-icon-badge dm-home-badge">{totalUnread > 99 ? "99+" : totalUnread}</span>}
+        {totalUnread > 0 && <span className="dm-home-label">{tr("НОВО", "NEW")}</span>}
       </div>
+
+      {/* One avatar per person with unread messages (newest first): click = open that chat. */}
+      {unreadSenders.map(({ id, count, from }) => (
+        <div key={id} className="server-icon-wrap dm-unread-wrap">
+          <button
+            className="server-icon dm-unread-avatar"
+            title={`💬 ${from.name}${from.preview ? `: ${from.preview}` : ""}`}
+            onClick={() => openDmConversation(id)}
+          >
+            {from.avatarUrl ? <img src={from.avatarUrl} alt="" /> : <span>{from.name.slice(0, 2).toUpperCase()}</span>}
+          </button>
+          <span className="server-icon-badge dm-home-badge">{count > 99 ? "99+" : count}</span>
+        </div>
+      ))}
+      {unreadSenders.length > 0 && <div className="dm-unread-sep" />}
 
       {servers.map((server) => {
         const today = todaysEvent(upcomingOf(events, server.id));

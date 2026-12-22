@@ -124,6 +124,7 @@ export function registerVoiceGateway(io: IOServer, socket: Socket) {
   relayControl(SocketEvents.ControlResponse, SocketEvents.ControlAnswered);
   relayControl(SocketEvents.ControlInput, SocketEvents.ControlInputIn);
   relayControl(SocketEvents.ControlStop, SocketEvents.ControlStopped);
+  relayControl(SocketEvents.StreamHealRequest, SocketEvents.StreamHealRequested, 100);
 
   // Drag & drop in the channel list: move someone to another voice channel of the same server
   // (voiceChannelId null = disconnect them). Needs "move members" and a higher rank than theirs.

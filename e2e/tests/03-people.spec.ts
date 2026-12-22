@@ -42,19 +42,24 @@ test.describe("Хора: членове, профилна карта, лични
     await expect(messageRow(a.page, "тайно съобщение")).toBeVisible();
 
     // При Боб: брояч на 💬 + известие горе „ana ти писа“ → цъкване отваря разговора.
-    const dmIcon = b.page.locator(".server-icon[title='Лични съобщения']");
-    await expect(b.page.locator(".server-icon-wrap", { has: dmIcon }).locator(".server-icon-badge")).toHaveText("1");
+    // 💬 бутонът свети (has-unread) с брояч + аватар на ana под него в лявата лента.
+    await expect(b.page.locator(".dm-home.has-unread .server-icon-badge")).toHaveText("1");
+    await expect(b.page.locator(".dm-home .server-icon")).toHaveAttribute("title", /1 непрочетени/);
+    const senderIcon = b.page.locator(".dm-unread-avatar", { hasText: ana.username.slice(0, 2).toUpperCase() });
+    await expect(senderIcon).toHaveAttribute("title", /тайно съобщение/);
     const toast = b.page.locator(".dm-toast", { hasText: ana.username });
     await expect(toast).toContainText("ти писа");
     await expect(toast).toContainText("тайно съобщение");
     await toast.click();
     await expect(toast).toHaveCount(0);
     await expect(messageRow(b.page, "тайно съобщение")).toBeVisible();
+    await expect(b.page.locator(".dm-home.has-unread")).toHaveCount(0);
+    await expect(b.page.locator(".dm-unread-avatar")).toHaveCount(0);
     const dmBox = b.page.locator(".chat-textarea").last();
     await dmBox.fill("получих го");
     await dmBox.press("Enter");
 
-    await a.page.locator(".server-icon[title='Лични съобщения']").click();
+    await a.page.locator(".dm-home .server-icon").click();
     await a.page.locator(".channel-sidebar .channel-item", { hasText: bob.username }).click();
     await expect(messageRow(a.page, "получих го")).toBeVisible();
     expectNoCrashes(a.page);

@@ -3,7 +3,7 @@ import { canPopOutWindows, closePopout, popOutStream, usePopoutStore } from "../
 import { cancelControl, requestControl, sendControlInput, useControlStore } from "../webrtc/remoteControl";
 import { tr } from "../i18n";
 import { ClipBuffer, clipsSupported } from "../webrtc/clipBuffer";
-import { getClipVoiceTracks, getReceivedStreamStats, healScreenStream } from "../webrtc/useVoiceChannel";
+import { askStreamerToHeal, getClipVoiceTracks, getReceivedStreamStats, healScreenStream } from "../webrtc/useVoiceChannel";
 import { cadenceHint, watchFrameCadence, type FrameCadence } from "../webrtc/frameCadence";
 import { useHotkeyTarget } from "../hotkeys/hotkeys";
 import { useAppPrefs } from "../utils/appPrefs";
@@ -47,28 +47,67 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
   const healUserId = !preview && popout ? popout.nameKey : null;
   useEffect(() => {
     if (!healUserId || poppedOut) return;
+    // (2026-12-22, a friend's stream went black after a while until the streamer restarted it) + a BLACK picture counts
+    // too (frames may still arrive): 1st try = fix it here (fresh stream / new consumer + keyframe), still black at the
+    // next try = ask the streamer's app to restart its encoder (what stopping + starting the share did).
     let lastFrames = -1;
     let stillSince = Date.now();
+    let blackSince = 0;
     let lastHeal = 0;
+    let lastAsk = 0;
+    let strikes = 0;
     let busy = false;
+    let n = 0;
+    const probe = document.createElement("canvas");
+    probe.width = 32;
+    probe.height = 18;
+    const isBlack = (el: HTMLVideoElement) => {
+      if (!el.videoWidth) return true;
+      try {
+        const g = probe.getContext("2d", { willReadFrequently: true });
+        if (!g) return false;
+        g.drawImage(el, 0, 0, 32, 18);
+        const px = g.getImageData(0, 0, 32, 18).data;
+        for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 36) return false;
+        return true;
+      } catch {
+        return false;
+      }
+    };
     const timer = setInterval(() => {
       const el = ref.current;
       if (!el || document.hidden || busy) {
         stillSince = Date.now();
+        blackSince = 0;
         return;
+      }
+      n++;
+      if (n % 2 === 0) {
+        const black = isBlack(el);
+        if (!black) strikes = 0;
+        blackSince = black ? blackSince || Date.now() : 0;
       }
       const frames = el.getVideoPlaybackQuality?.().totalVideoFrames ?? 0;
-      if (frames !== lastFrames) {
+      const moving = frames !== lastFrames;
+      if (moving) {
         lastFrames = frames;
         stillSince = Date.now();
-        return;
       }
-      if (Date.now() - stillSince < 6000 || Date.now() - lastHeal < 15_000) return;
+      const stalled = !moving && Date.now() - stillSince >= 6000;
+      const longBlack = blackSince > 0 && Date.now() - blackSince >= 8000;
+      if ((!stalled && !longBlack) || Date.now() - lastHeal < 15_000) return;
       lastHeal = Date.now();
+      const black = blackSince > 0;
+      if (black) strikes++;
+      if (black && strikes >= 2 && Date.now() - lastAsk > 30_000) {
+        lastAsk = Date.now();
+        console.warn("[stream] still black after a local fix → asking the streamer to restart the encoder");
+        askStreamerToHeal(healUserId);
+      }
       busy = true;
-      void healScreenStream(healUserId)
+      void healScreenStream(healUserId, black)
         .then((what) => {
-          if (what !== "none") console.warn(`[stream] picture stalled, ${what}`);
+          if (what !== "none") console.warn(`[stream] picture ${black ? "black" : "stalled"}, ${what}`);
           if (el.paused) void el.play().catch(() => {});
         })
         .finally(() => {
