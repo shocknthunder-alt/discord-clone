@@ -104,7 +104,11 @@ function applyMicTransmitState() {
   const { localStream, isMuted, micMode, isPushToTalkActive } = useVoiceStore.getState();
   if (!localStream) return;
   const shouldTransmit = !isMuted && (micMode === "voice-activation" || isPushToTalkActive);
-  localStream.getAudioTracks().forEach((t) => (t.enabled = shouldTransmit));
+  // (2026-12-23) Push-to-talk no longer switches the RAW mic off between presses: the cleaning chain (GTCRN, the
+  // "voice only" detector, the gate) then sat on silence and needed a moment to wake up on every press → the first
+  // syllable was cut ("choppy" for a friend on PTT). The raw mic follows mute only; PTT pauses the producer (= its
+  // processed track is disabled, nothing is sent).
+  localStream.getAudioTracks().forEach((t) => (t.enabled = !isMuted));
   activeMediaManager?.setMicEnabled(shouldTransmit);
 }
 
@@ -122,11 +126,26 @@ function pttMouseCode(button: number): string | null {
 // Shared by the window key events (browser + focused desktop app) and the desktop app's
 // system-wide key events (game in the foreground). Duplicates are harmless: both are no-ops
 // when the state already matches.
+/** Keep sending this long after the key is let go: releasing mid-word cut the last syllable off. */
+const PTT_RELEASE_MS = 250;
+let pttReleaseTimer: ReturnType<typeof setTimeout> | null = null;
 function handlePushToTalkKey(code: string, down: boolean) {
   const { micMode, pushToTalkKey, isPushToTalkActive } = useVoiceStore.getState();
-  if (micMode !== "push-to-talk" || !pushToTalkKey || code !== pushToTalkKey || isPushToTalkActive === down) return;
-  useVoiceStore.getState().setPushToTalkActive(down);
-  applyMicTransmitState();
+  if (micMode !== "push-to-talk" || !pushToTalkKey || code !== pushToTalkKey) return;
+  if (down) {
+    if (pttReleaseTimer) clearTimeout(pttReleaseTimer);
+    pttReleaseTimer = null;
+    if (isPushToTalkActive) return;
+    useVoiceStore.getState().setPushToTalkActive(true);
+    applyMicTransmitState();
+    return;
+  }
+  if (!isPushToTalkActive || pttReleaseTimer) return;
+  pttReleaseTimer = setTimeout(() => {
+    pttReleaseTimer = null;
+    useVoiceStore.getState().setPushToTalkActive(false);
+    applyMicTransmitState();
+  }, PTT_RELEASE_MS);
 }
 
 function attachPushToTalkListeners() {
@@ -544,7 +563,7 @@ export function voiceReport(): string | null {
   const micLoss = h.map((x) => x.micLoss).filter((x): x is number => x !== null);
   const micJit = h.map((x) => x.micJitter).filter((x): x is number => x !== null);
   lines.push(
-    `Моят микрофон до сървъра: загуба ср. ${pct(avg(micLoss))} / макс ${pct(max(micLoss))} · трептене макс ${Math.round(max(micJit))} ms`,
+    `Моят микрофон (${s.micMode === "push-to-talk" ? `push-to-talk, клавиш ${s.pushToTalkKey ?? "няма"}` : "гласова активация"}${s.isMuted ? ", заглушен" : ""}) до сървъра: загуба ср. ${pct(avg(micLoss))} / макс ${pct(max(micLoss))} · трептене макс ${Math.round(max(micJit))} ms`,
   );
   const lags = h.map((x) => x.lag);
   const mh = micHealth();

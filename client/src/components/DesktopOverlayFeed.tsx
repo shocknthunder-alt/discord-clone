@@ -3,7 +3,7 @@ import { SocketEvents, hasMention, type MentionPayload, type MessageDTO } from "
 import { getSocket } from "../socket/socket";
 import { isMutedHere, useMuteStore } from "../store/muteStore";
 import { useAuthStore } from "../store/authStore";
-import { useVoiceStore, type RemotePeer } from "../store/voiceStore";
+import { isTransmitting, useVoiceStore, type RemotePeer } from "../store/voiceStore";
 import { useAppPrefs } from "../utils/appPrefs";
 import { attachmentLabel } from "../utils/attachments";
 import { useSpeakingDetection } from "../webrtc/useSpeakingDetection";
@@ -55,7 +55,8 @@ function Feed({ update }: { update: (state: unknown) => void }) {
   const isMuted = useVoiceStore((s) => s.isMuted);
   const isDeafened = useVoiceStore((s) => s.isDeafened);
   const isSharing = useVoiceStore((s) => s.isScreenSharing);
-  const selfSpeaking = useSpeakingDetection(localStream, !isMuted);
+  const transmitting = useVoiceStore(isTransmitting);
+  const selfSpeaking = useSpeakingDetection(localStream, transmitting);
   const [speaking, setSpeaking] = useState<Record<string, boolean>>({});
   const [toasts, setToasts] = useState<OverlayToast[]>([]);
   const report = useRef((id: string, on: boolean) =>

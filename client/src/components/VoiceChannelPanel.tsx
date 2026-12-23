@@ -7,7 +7,7 @@ import { getSocket } from "../socket/socket";
 import { useAuthStore } from "../store/authStore";
 import { useDmStore } from "../store/dmStore";
 import { useServerStore } from "../store/serverStore";
-import { useVoiceStore, type RemotePeer } from "../store/voiceStore";
+import { isTransmitting, useVoiceStore, type RemotePeer } from "../store/voiceStore";
 import { VoiceStatusBadges, VoiceStatusPill } from "./VoiceStatus";
 import PeerConnectionBadge from "./PeerConnectionBadge";
 import ScreenSharePlayer from "./ScreenSharePlayer";
@@ -174,7 +174,8 @@ export default function VoiceChannelPanel() {
   const screenShareNotice = useVoiceStore((s) => s.screenShareNotice);
   const { activeVoiceChannelId, peers, isScreenSharing, isMuted, isDeafened, localStream, localCameraStream } = useVoiceStore();
   const selfMovable = useMovableTile("self");
-  const selfSpeaking = useSpeakingDetection(localStream, !isMuted);
+  const transmitting = useVoiceStore(isTransmitting);
+  const selfSpeaking = useSpeakingDetection(localStream, transmitting);
   const voiceChannels = useServerStore((s) => s.voiceChannels);
   const channel = voiceChannels.find((c) => c.id === activeVoiceChannelId);
   const background = useChannelBackground(channel?.id, channel?.backgroundUrl);

@@ -8,7 +8,7 @@ import { useAuthStore } from "../store/authStore";
 import { useDmStore } from "../store/dmStore";
 import { useServerStore } from "../store/serverStore";
 import { useLayoutLockStore } from "../store/layoutLockStore";
-import { useVoiceStore, type RemotePeer } from "../store/voiceStore";
+import { isTransmitting, useVoiceStore, type RemotePeer } from "../store/voiceStore";
 import { SELF_STREAM_KEY, useWatchStore } from "../store/watchStore";
 import { isChannelUnread, useUnreadStore } from "../store/unreadStore";
 import { useMentionStore } from "../store/mentionStore";
@@ -192,7 +192,8 @@ export default function ChannelList({ onSelectText, onSelectVoice }: Props) {
   const [muteMenu, setMuteMenu] = useState<{ id: string; name: string; x: number; y: number } | null>(null);
   const selfWatching = useWatchStore((s) => s.watching.has(SELF_STREAM_KEY));
   const localScreenStream = useVoiceStore((s) => s.localScreenStream);
-  const selfSpeaking = useSpeakingDetection(localStream, !isMuted);
+  const transmitting = useVoiceStore(isTransmitting);
+  const selfSpeaking = useSpeakingDetection(localStream, transmitting);
   // my own ping to the voice server, next to my name like everyone else's
   const selfRtt = useVoiceStore((s) => s.localRttMs);
   const selfQuality = useVoiceStore((s) => s.connectionQuality);

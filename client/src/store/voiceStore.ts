@@ -321,3 +321,7 @@ export const useVoiceStore = create<VoiceState>((set) => ({
       isPushToTalkActive: false,
     }),
 }));
+
+/** My mic is actually going out (not muted, and in push-to-talk mode the key is held). */
+export const isTransmitting = (s: { isMuted: boolean; micMode: string; isPushToTalkActive: boolean }) =>
+  !s.isMuted && (s.micMode !== "push-to-talk" || s.isPushToTalkActive);

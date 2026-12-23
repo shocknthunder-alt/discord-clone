@@ -760,6 +760,9 @@ Owner pronouns unknown: use they/them.
   🩺 button in VoiceStatusBar → `voiceReport()` (useVoiceChannel) from `SfuMediaManager.voiceHistory` (every 2.5 s in pollStats, last 2 min:
   per-peer inbound audio loss / concealed-sample ratio (= heard as choppy) / jitter, my mic's remote-inbound loss, page timer lag, link
   UDP/TCP/relay) + a verdict (network to the server / one person / busy PC / TCP). Copies to the clipboard. e2e 05 "отчет".
+  Same day, push-to-talk (that friend uses it): the RAW mic stays enabled between presses (it follows mute only; PTT pauses the
+  producer) so GTCRN / the gate don't wake up on every press and cut the first syllable; `PTT_RELEASE_MS` 250 tail after the key
+  is let go; own speaking indicators use `isTransmitting` (voiceStore). e2e 05 "push-to-talk".
 - Socket rooms (`server:`, `channel:`, `dm:`, voice) are per connection: anything that joins a room must join again on
   `socket.on("connect")` (reconnects after Wi-Fi drops / Render restarts / sleep). Missing this froze voice lists and chat (fixed 2026-11-23, e2e 13-reconnect).
 - SFU link drops (fixed 2026-12-02, e2e 20-sfu-reconnect): the media server forgets a peer the moment its socket

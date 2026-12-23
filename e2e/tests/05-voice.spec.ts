@@ -96,6 +96,36 @@ test.describe("Глас (SFU, фалшив микрофон и камера)", (
     await closeAll(a.context, b.context, c.context);
   });
 
+  test("push-to-talk: без клавиша Ана не чува Боб, с клавиша чува (и микрофонната обработка не спира между натисканията)", async ({ browser }) => {
+    const { server, a, b, c } = await voiceTrio(browser);
+    await b.page.evaluate(() => {
+      localStorage.setItem("micMode", "push-to-talk");
+      localStorage.setItem("pushToTalkKey", "F8");
+    });
+    await b.page.reload();
+    await openServer(b.page, server.name);
+    await joinVoice(a.page, "General");
+    await joinVoice(b.page, "General");
+    const rate = async () => {
+      const x = await received(a.page, "audio");
+      await a.page.waitForTimeout(3000);
+      return ((await received(a.page, "audio")) - x) / 3;
+    };
+    await a.page.waitForTimeout(4000);
+    const silent = await rate();
+    await b.page.keyboard.down("F8");
+    await a.page.waitForTimeout(1500);
+    const talking = await rate();
+    await b.page.keyboard.up("F8");
+    await a.page.waitForTimeout(1500);
+    const after = await rate();
+    console.log(`PTT bytes/s: released ${Math.round(silent)}, held ${Math.round(talking)}, released again ${Math.round(after)}`);
+    expect(talking).toBeGreaterThan(silent * 3 + 1000);
+    expect(after).toBeLessThan(talking / 3);
+    expectNoCrashes(b.page);
+    await closeAll(a.context, b.context, c.context);
+  });
+
   test("камера: Боб вижда видеото на Ана (байтове видео идват)", async ({ browser }) => {
     const { a, b, c } = await voiceTrio(browser);
     await joinVoice(a.page, "General");
