@@ -280,6 +280,16 @@ function StatsPill({ title, stats, own, userId }: { title: string; stats: Remote
               {stats.audio ? tr("има", "yes") : tr("няма", "no")}
               {!stats.audio && stats.audioWhy ? ` · ${stats.audioWhy}` : ""}
             </dd>
+            {own && stats.voiceRemoval && (
+              <>
+                <dt>{tr("Гласовете от стрийма", "Voices in the stream")}</dt>
+                <dd title={tr("Windows 10 хваща целия звук на компютъра, затова гласовете от разговора се махат от него", "Windows 10 captures the whole PC's sound, so the call's voices are taken out of it")}>
+                  {stats.voiceRemoval.delayMs < 0
+                    ? tr("търся ги… (някой трябва да говори)", "looking for them… (someone has to talk)")
+                    : `${tr("махат се", "removed")} · −${Math.max(0, stats.voiceRemoval.erle).toFixed(0)} dB · ${Math.round(stats.voiceRemoval.delayMs)} ms`}
+                </dd>
+              </>
+            )}
             <dt>{tr("Ограничение", "Limited by")}</dt>
             <dd>{LIMIT_TEXT()[stats.limitation]}</dd>
           </dl>

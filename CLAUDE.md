@@ -796,4 +796,10 @@ Owner pronouns unknown: use they/them.
   Desktop **1.12.0** (2026-12-23, FakeTaxi on Windows 10 still got NotReadableError): before Chromium's loopback, `appAudio.start` tries OUR classic
   WASAPI loopback of the default output (`startWholeOutput` = loopback-capture `startSystemAudio()` without an exclude pid, Windows converts to
   48 kHz stereo) → mode "native-all" (whole PC incl. voices; client treats it like native but skips `mixGameAudio`). Win11 path unchanged.
+  🎙️➖ The call's voices are then taken back OUT of that capture (2026-12-23, viewers heard themselves): `startNativeAppAudio({removeVoices})`
+  feeds every peer's audioStream (× its volume, 0 when muted/deafened) into the PCM worklet (`webrtc/appAudioWorklet.ts`): GCC-PHAT on 8 kHz
+  copies finds the delay (every 0.5 s while voices talk), a 32-tap least-squares filter round it (3 s forgetting, solved 4×/s) subtracts them.
+  An adaptive per-block filter (NLMS / FDAF) was tried first and lost to a loud game (3–13 dB); LS ≈ 27–31 dB in headless Chromium, no
+  underruns. 📊 row "Гласовете от стрийма" (delay + dB, `nativeVoiceRemovalInfo`), console `[stream-aec]`. Only the voices: our own
+  soundboard / music player still go into the stream.
   Browser sharers on Firefox show "H264 · процесор", no "Енкодер" row, ~30 fps — tell them to use the desktop app.

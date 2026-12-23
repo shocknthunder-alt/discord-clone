@@ -1,59 +1,78 @@
 // Desktop app only: turns the raw PCM the native shell captures for the shared window/screen
 // (16-bit stereo 48 kHz, see desktop/appAudio.js) into a MediaStreamTrack that can be added to the
 // screen-share stream next to the video.
+//
+// "native-all" (Windows 10: the whole PC's sound, the call's voices included): the voices this page plays are fed
+// into the worklet as a reference and taken back out of the capture (see appAudioWorklet.ts), so viewers don't
+// hear themselves.
+import { PCM_WORKLET_SOURCE } from "./appAudioWorklet";
+import { useVoiceStore } from "../store/voiceStore";
 
-const WORKLET_SOURCE = `
-class PcmPlayer extends AudioWorkletProcessor {
-  constructor() {
-    super();
-    this.capacity = sampleRate * 2; // 2 s ring buffer per channel
-    this.left = new Float32Array(this.capacity);
-    this.right = new Float32Array(this.capacity);
-    this.read = 0;
-    this.write = 0;
-    this.size = 0;
-    this.maxLatency = Math.round(sampleRate * 0.25);
-    this.port.onmessage = (e) => {
-      const pcm = new Int16Array(e.data);
-      for (let i = 0; i + 1 < pcm.length; i += 2) {
-        this.left[this.write] = pcm[i] / 32768;
-        this.right[this.write] = pcm[i + 1] / 32768;
-        this.write = (this.write + 1) % this.capacity;
-        if (this.size < this.capacity) this.size++;
-        else this.read = (this.read + 1) % this.capacity;
-      }
-      // Never drift: if the sender got ahead, drop the oldest audio instead of adding delay.
-      if (this.size > this.maxLatency) {
-        const drop = this.size - Math.round(this.maxLatency / 2);
-        this.read = (this.read + drop) % this.capacity;
-        this.size -= drop;
-      }
-    };
-  }
-  process(inputs, outputs) {
-    const out = outputs[0];
-    const l = out[0];
-    const r = out[1] || out[0];
-    for (let i = 0; i < l.length; i++) {
-      if (this.size > 0) {
-        l[i] = this.left[this.read];
-        r[i] = this.right[this.read];
-        this.read = (this.read + 1) % this.capacity;
-        this.size--;
-      } else {
-        l[i] = 0;
-        r[i] = 0;
-      }
-    }
-    return true;
-  }
-}
-registerProcessor("shmirka-pcm-player", PcmPlayer);
-`;
 
 let context: AudioContext | null = null;
 let unsubscribe: (() => void) | null = null;
 let lastError = "";
+let stopVoiceRef: (() => void) | null = null;
+let aecInfo: { delayMs: number; conf: number; erle: number } | null = null;
+
+/** How the voice removal is doing (null = not running): delay found, its confidence, dB taken out. */
+export function nativeVoiceRemovalInfo() {
+  return aecInfo;
+}
+
+// Feeds every peer's voice (at the volume this page plays it) into the worklet's input.
+function feedVoices(ctx: AudioContext, node: AudioWorkletNode) {
+  const bus = ctx.createGain();
+  bus.channelCount = 1;
+  bus.channelCountMode = "explicit";
+  bus.connect(node);
+  const wired = new Map<string, { stream: MediaStream; src: MediaStreamAudioSourceNode; gain: GainNode }>();
+  const sync = () => {
+    const s = useVoiceStore.getState();
+    const seen = new Set<string>();
+    for (const peer of s.peers.values()) {
+      if (!peer.audioStream || peer.audioStream.getAudioTracks().length === 0) continue;
+      seen.add(peer.socketId);
+      let w = wired.get(peer.socketId);
+      if (w && w.stream !== peer.audioStream) {
+        w.src.disconnect();
+        w.gain.disconnect();
+        w = undefined;
+      }
+      if (!w) {
+        try {
+          const src = ctx.createMediaStreamSource(peer.audioStream);
+          const gain = ctx.createGain();
+          src.connect(gain).connect(bus);
+          w = { stream: peer.audioStream, src, gain };
+          wired.set(peer.socketId, w);
+        } catch {
+          continue;
+        }
+      }
+      // same as VoiceAudioBridge's <audio>: volume 0..100 %, muted / deafened = silent
+      const vol = s.isDeafened || peer.localMuted ? 0 : Math.min(Math.max(peer.localVolume, 0), 100) / 100;
+      w.gain.gain.value = vol;
+    }
+    for (const [id, w] of wired) {
+      if (seen.has(id)) continue;
+      w.src.disconnect();
+      w.gain.disconnect();
+      wired.delete(id);
+    }
+  };
+  sync();
+  const unsub = useVoiceStore.subscribe(sync);
+  return () => {
+    unsub();
+    for (const w of wired.values()) {
+      w.src.disconnect();
+      w.gain.disconnect();
+    }
+    wired.clear();
+    bus.disconnect();
+  };
+}
 
 /** Why the last startNativeAppAudio() gave no track ("" = it worked). */
 export function nativeAppAudioError() {
@@ -61,7 +80,7 @@ export function nativeAppAudioError() {
 }
 
 /** Starts feeding the native capture into a new audio track. Resolves null if it can't be set up. */
-export async function startNativeAppAudio(): Promise<MediaStreamTrack | null> {
+export async function startNativeAppAudio(opts: { removeVoices?: boolean } = {}): Promise<MediaStreamTrack | null> {
   const desktop = window.shmirkaDesktop;
   lastError = "";
   if (!desktop || typeof desktop.onAppAudio !== "function") {
@@ -71,13 +90,31 @@ export async function startNativeAppAudio(): Promise<MediaStreamTrack | null> {
   releaseLocal();
   try {
     const ctx = new AudioContext({ sampleRate: 48000 });
-    const url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: "application/javascript" }));
+    const url = URL.createObjectURL(new Blob([PCM_WORKLET_SOURCE], { type: "application/javascript" }));
     try {
       await ctx.audioWorklet.addModule(url);
     } finally {
       URL.revokeObjectURL(url);
     }
-    const node = new AudioWorkletNode(ctx, "shmirka-pcm-player", { numberOfInputs: 0, outputChannelCount: [2] });
+    const removeVoices = !!opts.removeVoices;
+    const node = new AudioWorkletNode(ctx, "shmirka-pcm-player", {
+      numberOfInputs: removeVoices ? 1 : 0,
+      outputChannelCount: [2],
+      processorOptions: { aec: removeVoices },
+    });
+    if (removeVoices) {
+      stopVoiceRef = feedVoices(ctx, node);
+      aecInfo = { delayMs: -1, conf: 0, erle: 0 };
+      let logged = -2;
+      node.port.onmessage = (e) => {
+        aecInfo = e.data;
+        const d = Math.round(aecInfo?.delayMs ?? -1);
+        if (Math.abs(d - logged) > 2) {
+          logged = d;
+          console.info("[stream-aec]", aecInfo);
+        }
+      };
+    }
     const destination = ctx.createMediaStreamDestination();
     node.connect(destination);
     context = ctx;
@@ -99,6 +136,9 @@ export async function startNativeAppAudio(): Promise<MediaStreamTrack | null> {
 
 // Tears down the page side only (the shell keeps capturing) — used when (re)starting.
 function releaseLocal() {
+  stopVoiceRef?.();
+  stopVoiceRef = null;
+  aecInfo = null;
   unsubscribe?.();
   unsubscribe = null;
   void context?.close();

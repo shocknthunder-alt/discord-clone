@@ -1,6 +1,6 @@
 import { extractYoutubeId, SocketEvents, type MusicState, type VoicePeerInfo } from "@discord-clone/shared";
 import { requestDesktopScreenSource } from "../store/screenPickerStore";
-import { nativeAppAudioError, startNativeAppAudio, stopNativeAppAudio } from "./appAudio";
+import { nativeAppAudioError, nativeVoiceRemovalInfo, startNativeAppAudio, stopNativeAppAudio } from "./appAudio";
 import { mixGameAudio, stopGameAudioMix } from "./gameAudioTap";
 import { closePopout } from "./streamPopouts";
 import { useCallback, useMemo } from "react";
@@ -386,6 +386,7 @@ let screenAudioWhy = "";
 export async function getScreenShareStats() {
   const stats = await (activeMediaManager?.getScreenStats() ?? Promise.resolve(null));
   if (stats && !stats.audio && screenAudioWhy) stats.audioWhy = screenAudioWhy;
+  if (stats) stats.voiceRemoval = nativeVoiceRemovalInfo();
   return stats;
 }
 
@@ -1273,7 +1274,7 @@ export function useVoiceChannel() {
     }
     // Desktop app with per-app capture: add the shared program's own sound as the stream's audio track.
     if (nativeLike()) {
-      const appAudioTrack = await startNativeAppAudio();
+      const appAudioTrack = await startNativeAppAudio({ removeVoices: desktopAudioMode === "native-all" });
       if (appAudioTrack) screenStream.addTrack(appAudioTrack);
       else screenAudioWhy = `native:${nativeAppAudioError() || "?"}`;
     }
