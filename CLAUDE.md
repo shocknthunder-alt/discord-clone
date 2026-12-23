@@ -793,4 +793,7 @@ Owner pronouns unknown: use they/them.
   loopback couldn't open the playback device): desktop **1.11.1** `appAudio.js` finds a window's process with koffi (PowerShell only
   as a fallback) and, when the window's program can't be captured, uses process loopback "all sound but ours" before ever falling
   to Chromium's loopback. Windows < 20348 (Windows 10) still only has Chromium's loopback — 📊 lists the Windows sound settings to check.
+  Desktop **1.12.0** (2026-12-23, FakeTaxi on Windows 10 still got NotReadableError): before Chromium's loopback, `appAudio.start` tries OUR classic
+  WASAPI loopback of the default output (`startWholeOutput` = loopback-capture `startSystemAudio()` without an exclude pid, Windows converts to
+  48 kHz stereo) → mode "native-all" (whole PC incl. voices; client treats it like native but skips `mixGameAudio`). Win11 path unchanged.
   Browser sharers on Firefox show "H264 · процесор", no "Енкодер" row, ~30 fps — tell them to use the desktop app.

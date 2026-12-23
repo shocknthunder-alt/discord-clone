@@ -5,8 +5,10 @@
 //  - sharing a SCREEN  -> all system sound EXCEPT this app's own (the friends' voices), so viewers
 //                         never hear themselves back.
 //
-// Uses Windows' "process loopback" (build 20348+ i.e. Windows 11 / recent Win10). Anywhere it isn't
-// available start() answers "loopback" and the caller falls back to Chromium's whole-system loopback.
+// Uses Windows' "process loopback" (build 20348+ i.e. Windows 11 / recent Win10). Where that isn't available
+// (Windows 10) or fails, 1.12.0 first tries OUR OWN classic WASAPI loopback of the default output ("native-all":
+// everything the PC plays, voices included — 16-bit 48 kHz stereo converted by Windows), and only then answers
+// "loopback" = Chromium's whole-system loopback, which on some PCs can't open the device (NotReadableError).
 const { execFile } = require("node:child_process");
 const os = require("node:os");
 
@@ -19,6 +21,10 @@ try {
 
 function isSupported() {
   if (!loopback || process.platform !== "win32") return false;
+  return processLoopbackSupported();
+}
+
+function processLoopbackSupported() {
   const build = Number(os.release().split(".")[2]);
   return build >= 20348;
 }
@@ -83,9 +89,23 @@ function stop() {
  * Starts capturing for the chosen source and streams 16-bit stereo 48 kHz PCM chunks to onChunk.
  * Resolves "native" when running, "loopback" when the caller should use Chromium's system loopback.
  */
+/** Our classic loopback of the default output device (works on Windows 10). "native-all" or null. */
+function startWholeOutput(onChunk) {
+  if (!loopback || process.platform !== "win32") return null;
+  try {
+    const next = new loopback.LoopbackCapture();
+    next.startSystemAudio((chunk) => onChunk(chunk));
+    capture = next;
+    return "native-all";
+  } catch (err) {
+    console.warn("appAudio: whole-output loopback failed, using Chromium's loopback:", err && err.message);
+    return null;
+  }
+}
+
 async function start(sourceId, onChunk) {
   stop();
-  if (!isSupported()) return "loopback";
+  if (!isSupported()) return startWholeOutput(onChunk) || "loopback";
   // A window: only its program's sound.
   if (!sourceId.startsWith("screen:")) {
     const pid = await windowProcessId(sourceId);
@@ -111,8 +131,8 @@ async function start(sourceId, onChunk) {
     capture = next;
     return "native";
   } catch (err) {
-    console.warn("per-app audio capture failed, using whole-system audio:", err && err.message);
-    return "loopback";
+    console.warn("per-app audio capture failed, trying the whole output:", err && err.message);
+    return startWholeOutput(onChunk) || "loopback";
   }
 }
 

@@ -13,7 +13,8 @@ interface Window {
     /** System-wide key events (works while a game has focus). Returns an unsubscribe function. */
     getScreenSources(): Promise<DesktopScreenSource[]>;
     /** "native" = the shell streams per-app audio (see onAppAudio); "loopback" = system audio rides on the video; older shells return undefined. */
-    selectScreenSource(id: string, audio: boolean): Promise<"native" | "loopback" | "none" | undefined>;
+    /** "native-all" (1.12.0+) = our own WASAPI loopback of the whole default output (Windows 10), voices + games included. */
+    selectScreenSource(id: string, audio: boolean): Promise<"native" | "native-all" | "loopback" | "none" | undefined>;
     onAppAudio(cb: (pcm: Uint8Array) => void): () => void;
     stopAppAudio(): void;
     onGlobalKey(cb: (code: string, down: boolean) => void): () => void;

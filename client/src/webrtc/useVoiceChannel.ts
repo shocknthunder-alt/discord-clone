@@ -1209,7 +1209,9 @@ export function useVoiceChannel() {
 
     const quality = useVoiceStore.getState().screenShareQuality;
     const mode = useVoiceStore.getState().screenShareMode;
-    let desktopAudioMode: "native" | "loopback" | "none" | undefined;
+    let desktopAudioMode: "native" | "native-all" | "loopback" | "none" | undefined;
+    // Our own PCM track (the desktop app's capture): per-app / all-but-ours ("native") or the whole output ("native-all").
+    const nativeLike = () => desktopAudioMode === "native" || desktopAudioMode === "native-all";
     let desktopIsScreen = false;
     let desktopChoiceId: string | null = null;
     // Desktop app: pick the screen/window ourselves (browsers show their own native picker).
@@ -1230,7 +1232,7 @@ export function useVoiceChannel() {
       if (name === "NotAllowedError" && !window.shmirkaDesktop) return; // cancelled in the browser picker
       console.error("screen capture failed", err);
       captureError = [name, (err as Error)?.message].filter(Boolean).join(": ").slice(0, 80);
-      if (desktopAudioMode === "native") stopNativeAppAudio();
+      if (nativeLike()) stopNativeAppAudio();
       // Retries without the size/fps/audio wishes. On some PCs the sound part (no playback device, a broken
       // loopback driver, own-audio exclusion not supported) or the 60 fps / size constraints make the whole
       // capture fail. Desktop app: first once more WITH sound (plain constraints; per-app sound doesn't even
@@ -1242,7 +1244,7 @@ export function useVoiceChannel() {
           retried = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: desktopAudioMode === "loopback" });
         } catch (errA) {
           console.error("screen capture retry with sound failed", errA);
-          if (desktopAudioMode === "native") stopNativeAppAudio();
+          if (nativeLike()) stopNativeAppAudio();
         }
       }
       try {
@@ -1270,7 +1272,7 @@ export function useVoiceChannel() {
       }
     }
     // Desktop app with per-app capture: add the shared program's own sound as the stream's audio track.
-    if (desktopAudioMode === "native") {
+    if (nativeLike()) {
       const appAudioTrack = await startNativeAppAudio();
       if (appAudioTrack) screenStream.addTrack(appAudioTrack);
       else screenAudioWhy = `native:${nativeAppAudioError() || "?"}`;
@@ -1287,7 +1289,8 @@ export function useVoiceChannel() {
               : "unknown";
     }
     // 🎮 a whole screen never carries our own app's sound (that keeps the voices out) — so the games' music and
-    // effects are mixed in here. A window of another program, or a desktop "loopback" (whole system), needs nothing.
+    // effects are mixed in here. A window of another program, or a desktop "loopback" / "native-all" (whole system,
+    // our games included), needs nothing.
     const wholeScreen = window.shmirkaDesktop
       ? desktopAudioMode === "native" && desktopIsScreen
       : screenStream.getVideoTracks()[0]?.getSettings().displaySurface === "monitor";
