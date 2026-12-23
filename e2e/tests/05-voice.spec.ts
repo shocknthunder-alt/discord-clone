@@ -77,6 +77,25 @@ test.describe("Глас (SFU, фалшив микрофон и камера)", (
     await closeAll(a.context, b.context, c.context);
   });
 
+  test("🩺 отчет за гласа: показва как идва гласът на другия, връзката и извод", async ({ browser }) => {
+    const { ana, a, b, c } = await voiceTrio(browser);
+    await joinVoice(a.page, "General");
+    await joinVoice(b.page, "General");
+    await expect.poll(() => received(b.page, "audio"), { timeout: 20_000 }).toBeGreaterThan(5000);
+    await b.page.waitForTimeout(9000); // a few 2.5 s samples
+    await b.page.locator(".voice-report-button").click();
+    const text = b.page.locator(".voice-report-text");
+    await expect(text).toContainText("Отчет за гласа");
+    await expect(text).toContainText(ana.username);
+    await expect(text).toContainText(/Връзка: (UDP|TCP)/);
+    await expect(text).toContainText("Извод:");
+    console.log(await text.innerText());
+    await b.page.getByRole("button", { name: "Затвори" }).click();
+    await expect(text).toHaveCount(0);
+    expectNoCrashes(b.page);
+    await closeAll(a.context, b.context, c.context);
+  });
+
   test("камера: Боб вижда видеото на Ана (байтове видео идват)", async ({ browser }) => {
     const { a, b, c } = await voiceTrio(browser);
     await joinVoice(a.page, "General");

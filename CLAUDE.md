@@ -756,6 +756,10 @@ Owner pronouns unknown: use they/them.
   e2e 23-auth-refresh. The MEDIA server refuses an expired token (`connect_error` "Invalid or expired token", socket.io never
   retries a server refusal): `mediaSocket.ts` then runs `keepLoginFresh()` and reconnects (≤ 5 tries) — a desktop app open for days
   couldn't join voice (2026-12-03, nginx log: 40-byte polling replies = that error).
+- 🩺 Voice report (2026-12-23, one friend's call stuttered now and then, others fine; Hetzner showed 0 UDP drops, ~25% CPU):
+  🩺 button in VoiceStatusBar → `voiceReport()` (useVoiceChannel) from `SfuMediaManager.voiceHistory` (every 2.5 s in pollStats, last 2 min:
+  per-peer inbound audio loss / concealed-sample ratio (= heard as choppy) / jitter, my mic's remote-inbound loss, page timer lag, link
+  UDP/TCP/relay) + a verdict (network to the server / one person / busy PC / TCP). Copies to the clipboard. e2e 05 "отчет".
 - Socket rooms (`server:`, `channel:`, `dm:`, voice) are per connection: anything that joins a room must join again on
   `socket.on("connect")` (reconnects after Wi-Fi drops / Render restarts / sleep). Missing this froze voice lists and chat (fixed 2026-11-23, e2e 13-reconnect).
 - SFU link drops (fixed 2026-12-02, e2e 20-sfu-reconnect): the media server forgets a peer the moment its socket

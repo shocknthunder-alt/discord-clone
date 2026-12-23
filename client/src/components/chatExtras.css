@@ -1417,3 +1417,77 @@ html.win-blur .dm-home.has-unread .dm-home-glyph {
   background: var(--accent);
   color: #fff;
 }
+
+/* 🩺 Voice report (VoiceStatusBar) */
+.voice-report-button {
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  font-size: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.voice-report-button:hover {
+  background: var(--c-h1);
+}
+.voice-report-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.voice-report-modal {
+  width: min(760px, 94vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--c-main);
+  border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.12));
+  color: var(--t-1);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.voice-report-modal h3 {
+  margin: 0;
+}
+.voice-report-text {
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--c-deepest, rgba(0, 0, 0, 0.3));
+}
+.voice-report-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.voice-report-actions button {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.voice-report-actions button:last-child {
+  background: var(--c-h1);
+  color: var(--t-1);
+}
+.voice-report-hint {
+  flex: 1;
+  font-size: 12px;
+  color: var(--t-2);
+}

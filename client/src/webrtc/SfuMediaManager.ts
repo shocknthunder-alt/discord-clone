@@ -45,6 +45,16 @@ interface SfuMediaManagerCallbacks {
 
 const STATS_POLL_INTERVAL_MS = 2500;
 
+/** 🩺 one 2.5 s look at the call (see SfuMediaManager.voiceHistory); fractions 0..1, times in ms */
+export interface VoiceHealthSample {
+  at: number;
+  rtt: number | null;
+  peers: Record<string, { loss: number; conceal: number; jitter: number }>;
+  micLoss: number | null;
+  micJitter: number | null;
+  lag: number;
+}
+
 function request<T>(socket: Socket, event: string, payload: object): Promise<T> {
   return new Promise((resolve, reject) => {
     // Without a time limit a request sent while the link is down could hang forever (and with it a re-join).
@@ -1126,6 +1136,108 @@ export class SfuMediaManager {
     this.screenShareArgs = null;
   }
 
+  /**
+   * 🩺 (2026-12-23, a friend: "the call stutters now and then", only him) — a rolling 2-minute history of how the voices
+   * arrive here (loss, gaps the browser had to fill = what you hear as choppy, jitter), how my mic arrives at the server,
+   * the link (UDP/TCP, relay) and how late this page's timers run (a busy PC). `voiceReport` in useVoiceChannel turns it
+   * into a text people paste in chat.
+   */
+  voiceHistory: VoiceHealthSample[] = [];
+  private voicePrev = new Map<string, { lost: number; recv: number; conceal: number; total: number }>();
+  private micPrev: { lost: number; sent: number } | null = null;
+  voiceLink: { protocol: string; candidate: string; relay: boolean; outKbps: number | null } | null = null;
+  private lagMax = 0;
+  private lagTimer: ReturnType<typeof setInterval> | null = null;
+  private startLagMeter() {
+    if (this.lagTimer) return;
+    let last = performance.now();
+    this.lagTimer = setInterval(() => {
+      const now = performance.now();
+      if (!document.hidden) this.lagMax = Math.max(this.lagMax, now - last - 250); // hidden tabs run timers ≤ 1/s
+      last = now;
+    }, 250);
+  }
+  private async sampleVoiceHealth(rttMs: number | null) {
+    this.startLagMeter();
+    const peers: VoiceHealthSample["peers"] = {};
+    for (const [producerId, consumer] of this.consumers) {
+      const meta = this.producerMeta.get(producerId);
+      if (!meta || meta.isScreen || meta.isCamera || consumer.kind !== "audio" || consumer.closed) continue;
+      try {
+        (await consumer.getStats()).forEach((s: any) => {
+          if (s.type !== "inbound-rtp") return;
+          const cur = {
+            lost: Math.max(0, Number(s.packetsLost ?? 0)),
+            recv: Number(s.packetsReceived ?? 0),
+            conceal: Number(s.concealedSamples ?? 0) - Number(s.silentConcealedSamples ?? 0),
+            total: Number(s.totalSamplesReceived ?? 0),
+          };
+          const prev = this.voicePrev.get(producerId);
+          this.voicePrev.set(producerId, cur);
+          if (!prev) return;
+          const dl = Math.max(0, cur.lost - prev.lost);
+          const dr = Math.max(0, cur.recv - prev.recv);
+          const dc = Math.max(0, cur.conceal - prev.conceal);
+          const dt = Math.max(0, cur.total - prev.total);
+          if (dr + dl < 5) return; // they're quiet (DTX) — nothing to judge
+          peers[meta.userId] = {
+            loss: dl / (dr + dl),
+            conceal: dt > 0 ? Math.min(1, dc / dt) : 0,
+            jitter: Number(s.jitter ?? 0) * 1000,
+          };
+        });
+      } catch {
+        // skip this one
+      }
+    }
+    let micLoss: number | null = null;
+    let micJitter: number | null = null;
+    try {
+      const p = this.micProducer;
+      if (p && !p.closed) {
+        let lost = 0;
+        let sent = 0;
+        (await p.getStats()).forEach((s: any) => {
+          if (s.type === "remote-inbound-rtp") {
+            lost += Math.max(0, Number(s.packetsLost ?? 0));
+            micJitter = Number(s.jitter ?? 0) * 1000;
+          }
+          if (s.type === "outbound-rtp") sent += Number(s.packetsSent ?? 0);
+        });
+        if (this.micPrev && sent - this.micPrev.sent > 5) {
+          micLoss = Math.max(0, lost - this.micPrev.lost) / (sent - this.micPrev.sent);
+        }
+        this.micPrev = { lost, sent };
+      }
+    } catch {
+      // fine
+    }
+    try {
+      const t = this.recvTransport ?? this.sendTransport;
+      if (t) {
+        const report = await t.getStats();
+        const byId = new Map<string, any>();
+        report.forEach((s: any) => byId.set(s.id, s));
+        report.forEach((s: any) => {
+          if (s.type !== "candidate-pair" || !(s.nominated || s.state === "succeeded")) return;
+          const local = byId.get(s.localCandidateId);
+          if (!local) return;
+          this.voiceLink = {
+            protocol: String(local.relayProtocol || local.protocol || "?").toUpperCase(),
+            candidate: String(local.candidateType ?? "?"),
+            relay: local.candidateType === "relay",
+            outKbps: typeof s.availableOutgoingBitrate === "number" ? Math.round(s.availableOutgoingBitrate / 1000) : this.voiceLink?.outKbps ?? null,
+          };
+        });
+      }
+    } catch {
+      // fine
+    }
+    this.voiceHistory.push({ at: Date.now(), rtt: rttMs, peers, micLoss, micJitter, lag: Math.round(this.lagMax) });
+    this.lagMax = 0;
+    if (this.voiceHistory.length > 48) this.voiceHistory.shift();
+  }
+
   private async pollStats() {
     if (!this.recvTransport && !this.sendTransport) return;
     try {
@@ -1180,6 +1292,7 @@ export class SfuMediaManager {
 
       this.callbacks.onQualityChange?.(baseQuality);
       this.callbacks.onLocalRtt?.(rttMs === null ? null : Math.round(rttMs));
+      await this.sampleVoiceHealth(rttMs);
     } catch (err) {
       console.error("Failed to read SFU connection stats", err);
     }
@@ -1197,6 +1310,8 @@ export class SfuMediaManager {
       clearInterval(this.statsInterval);
       this.statsInterval = null;
     }
+    if (this.lagTimer) clearInterval(this.lagTimer);
+    this.lagTimer = null;
 
     this.stopScreenBitrateAdaptation();
     if (this.screenAutoRefreshTimer) clearInterval(this.screenAutoRefreshTimer);

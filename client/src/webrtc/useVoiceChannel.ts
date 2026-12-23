@@ -32,7 +32,7 @@ import {
   getAutoDenoiseMic,
 } from "./devicePrefs";
 import { denoiserOf, findDenoiseMic, isDenoiseMicDead, markDenoiseMicDead, watchForDeadMic } from "./denoiseMic";
-import { startMicProcessing, type MicProcessingHandle } from "./micProcessing";
+import { micHealth, startMicProcessing, type MicProcessingHandle } from "./micProcessing";
 import { SfuMediaManager } from "./SfuMediaManager";
 import { playMuteSound, playSelfJoinSound, playStreamStartSound, playVoiceJoinSound, playVoiceLeaveSound } from "../utils/voiceSounds";
 import { unlockMusicAudio } from "../music/musicPlayerEngine";
@@ -489,6 +489,81 @@ export function registerStreamHeal(socket: { on: (ev: string, fn: (p: { fromUser
       })
       .catch((err) => console.warn("[stream] heal failed", err));
   });
+}
+
+/**
+ * 🩺 Voice report: the last ~2 minutes of the call as seen from THIS computer + a verdict (network on the way to the
+ * server / one person's connection / this PC is too busy / all fine). People paste it in chat when the call stutters.
+ */
+export function voiceReport(): string | null {
+  const m = activeMediaManager;
+  if (!m) return null;
+  const h = m.voiceHistory;
+  const s = useVoiceStore.getState();
+  const names = new Map<string, string>();
+  for (const peers of s.channelOccupants.values()) for (const p of peers) names.set(p.userId, p.username);
+  const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+  const max = (a: number[]) => (a.length ? Math.max(...a) : 0);
+  const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+  const lines: string[] = [];
+  const secs = Math.round((h.length * 2.5));
+  lines.push(`🩺 Отчет за гласа · ${new Date().toLocaleString("bg-BG")} · последните ${secs} с`);
+  lines.push(`Приложение: ${window.shmirkaDesktop ? "десктоп" : "браузър"} · ${navigator.userAgent.match(/(Chrome|Firefox|Edg|Electron)\/[\d.]+/g)?.join(" ") ?? navigator.userAgent.slice(0, 60)}`);
+  const link = m.voiceLink;
+  const rtts = h.map((x) => x.rtt).filter((x): x is number => x !== null);
+  lines.push(
+    `Връзка: ${link ? `${link.protocol}${link.relay ? " през TURN relay" : ""} (${link.candidate})` : "?"} · пинг сега ${rtts.length ? Math.round(rtts[rtts.length - 1]) : "?"} ms, най-много ${Math.round(max(rtts))} ms${link?.outKbps ? ` · качване ~${link.outKbps} kbps` : ""}`,
+  );
+  if (h.length < 3) {
+    lines.push("Още няма достатъчно данни — изчакай 10 секунди в разговора и натисни пак.");
+    return lines.join("\n");
+  }
+  // Per person: how their voice arrives here.
+  const ids = new Set<string>();
+  for (const x of h) for (const id of Object.keys(x.peers)) ids.add(id);
+  const bad: string[] = [];
+  let allLoss: number[] = [];
+  let allConceal: number[] = [];
+  let allJitter: number[] = [];
+  lines.push("Как чувам другите (загуба на пакети · насичане = дупки, запълнени от браузъра · трептене):");
+  for (const id of ids) {
+    const xs = h.map((x) => x.peers[id]).filter((x): x is NonNullable<typeof x> => !!x);
+    const loss = xs.map((x) => x.loss);
+    const conceal = xs.map((x) => x.conceal);
+    const jit = xs.map((x) => x.jitter);
+    allLoss = allLoss.concat(loss);
+    allConceal = allConceal.concat(conceal);
+    allJitter = allJitter.concat(jit);
+    const choppy = conceal.filter((c) => c > 0.03).length;
+    if (choppy >= 2) bad.push(id);
+    lines.push(
+      `  · ${names.get(id) ?? id}: загуба ср. ${pct(avg(loss))} / макс ${pct(max(loss))} · насичане макс ${pct(max(conceal))} (${choppy} от ${xs.length} момента) · трептене макс ${Math.round(max(jit))} ms`,
+    );
+  }
+  if (ids.size === 0) lines.push("  · никой не е говорил, докато мерих");
+  const micLoss = h.map((x) => x.micLoss).filter((x): x is number => x !== null);
+  const micJit = h.map((x) => x.micJitter).filter((x): x is number => x !== null);
+  lines.push(
+    `Моят микрофон до сървъра: загуба ср. ${pct(avg(micLoss))} / макс ${pct(max(micLoss))} · трептене макс ${Math.round(max(micJit))} ms`,
+  );
+  const lags = h.map((x) => x.lag);
+  const mh = micHealth();
+  lines.push(
+    `Компютър: най-дълго засичане на страницата ${Math.round(max(lags))} ms (над 150 ms: ${lags.filter((l) => l > 150).length} пъти) · микрофонна обработка ${mh.live ? `${mh.chain.join(" → ")}, скорост ${(mh.worst * 100).toFixed(0)}%${mh.gtcrnDropped ? " (GTCRN спрян — компютърът не смогваше)" : ""}` : "изкл."}`,
+  );
+  // Verdict.
+  const v: string[] = [];
+  const lossy = max(allLoss) > 0.03 || avg(allLoss) > 0.01 || max(micLoss) > 0.03;
+  const choppyAll = ids.size > 0 && bad.length === ids.size;
+  const pcBusy = lags.filter((l) => l > 150).length >= 2 || max(lags) > 400 || mh.gtcrnDropped || (mh.live && mh.worst < 0.95);
+  if (link && link.protocol === "TCP") v.push("Връзката е през TCP (UDP е спрян — firewall/антивирус/рутер). При TCP всяка загуба забавя всичко → насичане. Разреши UDP за Shmirka / браузъра.");
+  if (lossy && (choppyAll || ids.size <= 1)) v.push("Губят се пакети между ТОЗИ компютър и сървъра — най-често Wi-Fi (пробвай кабел или по-близо до рутера), някой у вас тегли/стриймва, или доставчикът.");
+  else if (bad.length > 0 && !choppyAll) v.push(`Насича само ${bad.map((id) => names.get(id) ?? id).join(", ")} — проблемът е в неговата/нейната връзка, не в твоята.`);
+  if (!lossy && choppyAll && max(allJitter) > 60) v.push("Пакетите пристигат, но неравномерно (голямо трептене) — типично за Wi-Fi или натоварена мрежа.");
+  if (pcBusy) v.push("Компютърът засича (страницата закъснява) — игра/процесорът е на 100%. Затвори излишни програми, в Шмирката изключи AI шумопотискането (Настройки → Глас).");
+  if (!v.length) v.push(bad.length || lossy ? "Има малко загуби, но нищо сериозно в този прозорец — натисни пак ВЕДНАГА след като насече." : "Всичко изглежда наред в последните 2 минути. Ако насече пак — натисни веднага след това.");
+  lines.push("Извод: " + v.join(" "));
+  return lines.join("\n");
 }
 
 /** Someone else's screen share as it arrives here (null when not receiving it). */
