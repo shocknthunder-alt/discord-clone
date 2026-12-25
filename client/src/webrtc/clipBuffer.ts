@@ -106,7 +106,44 @@ export class ClipBuffer {
     private voices?: () => MediaStreamTrack[],
   ) {}
 
+  /**
+   * (2026-12-25) Only ONE watched stream keeps a clip buffer: each one is a second full-size H.264 encode of the decoded
+   * picture, and with 2–3 streams watched the decoders + encoders together choked the viewer's GPU (choppy streams,
+   * a keyframe request every second). The newest watched stream gets it; when it closes, the previous one takes over.
+   */
+  private static all: ClipBuffer[] = [];
+  private wanted = false;
+
   start() {
+    if (this.wanted) return;
+    this.wanted = true;
+    const all = ClipBuffer.all;
+    for (const other of all) other.park();
+    all.push(this);
+    this.run();
+  }
+
+  /** this stream can be clipped right now (only the newest watched one can) */
+  get active() {
+    return !!this.worker;
+  }
+
+  /** clip THIS stream from now on (the clip button on a stream that wasn't the buffered one) */
+  takeOver() {
+    if (!this.wanted || this.worker) return;
+    const all = ClipBuffer.all;
+    for (const other of all) other.park();
+    all.splice(all.indexOf(this), 1);
+    all.push(this);
+    this.run();
+  }
+
+  private park() {
+    if (!this.worker) return;
+    this.halt();
+  }
+
+  private run() {
     if (this.worker || !clipsSupported()) return;
     const videoTrack = this.stream.getVideoTracks()[0];
     if (!videoTrack) return;
@@ -141,7 +178,7 @@ export class ClipBuffer {
       this.worker.postMessage({ type: "start", video, audio }, audio ? [video, audio] : [video]);
     } catch (err) {
       console.warn("clip buffer unavailable", err);
-      this.stop();
+      this.halt();
     }
   }
 
@@ -161,6 +198,16 @@ export class ClipBuffer {
   }
 
   stop() {
+    const all = ClipBuffer.all;
+    const i = all.indexOf(this);
+    if (i >= 0) all.splice(i, 1);
+    const wasActive = !!this.worker;
+    this.wanted = false;
+    this.halt();
+    if (wasActive) all[all.length - 1]?.run();
+  }
+
+  private halt() {
     this.worker?.postMessage({ type: "stop" });
     this.worker = null;
     this.tracks.forEach((t) => t.stop());

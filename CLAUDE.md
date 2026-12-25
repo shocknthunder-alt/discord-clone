@@ -802,4 +802,11 @@ Owner pronouns unknown: use they/them.
   An adaptive per-block filter (NLMS / FDAF) was tried first and lost to a loud game (3–13 dB); LS ≈ 27–31 dB in headless Chromium, no
   underruns. 📊 row "Гласовете от стрийма" (delay + dB, `nativeVoiceRemovalInfo`), console `[stream-aec]`. Only the voices: our own
   soundboard / music player still go into the stream.
+  👀 Watching 2–3 streams (2026-12-25, server logs 2026-12-24): viewers asked for keyframes 35–280×/min (≈1 with one stream)
+  at ~0 loss = their DECODER failing (stayed choppy after closing the other stream until the share restarted); each request
+  = a keyframe for everyone (producer `keyFrameRequestDelay` 1000 already caps it at 1/s). Now only ONE watched stream keeps a
+  ✂️ clip buffer (`ClipBuffer.all`, newest wins, a parked one's Клип button = `takeOver()` "записвам от сега"), and
+  `SfuMediaManager.checkScreenDecoders` (in pollStats): ≥ 3 PLIs / 2.5 s (or > ⅓ frames dropped) for 15 s at < 2% loss, or
+  `powerEfficientDecoder` true → false = unwatch + watch (fresh decoder), ≤ 1/min, console "[stream] … fresh decoder". e2e 33.
+  Server per-viewer loss check: journalctl `[stream]` lines (in lost=0 = the sharer's upload is fine; out lost = that viewer's line).
   Browser sharers on Firefox show "H264 · процесор", no "Енкодер" row, ~30 fps — tell them to use the desktop app.

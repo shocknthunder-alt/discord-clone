@@ -123,6 +123,7 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
   const clipBuf = useRef<ClipBuffer | null>(null);
   const [clip, setClip] = useState<{ blob: Blob; seconds: number } | null>(null);
   const [clipping, setClipping] = useState(false);
+  const [clipFromNow, setClipFromNow] = useState(false);
   useEffect(() => {
     if (!clipEnabled) return;
     // + the voices of the call (Settings → Клипове), not only the game sound the stream carries.
@@ -141,6 +142,13 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
   async function makeClip() {
     const b = clipBuf.current;
     if (!b || clipping) return;
+    if (!b.active) {
+      // only the newest watched stream is buffered (see ClipBuffer.start) — this one starts now
+      b.takeOver();
+      setClipFromNow(true);
+      setTimeout(() => setClipFromNow(false), 5000);
+      return;
+    }
     setClipping(true);
     try {
       const c = await b.clip();
@@ -426,7 +434,9 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
           }}
           title={tr("Клип от последните 30 секунди — гледай го, прати го в канал или го запази", "Clip the last 30 seconds — watch it, post it to a channel or save it")}
         >
-          {clipping ? "⏳" : "✂️"} {tr("Клип", "Clip")}
+          {clipFromNow
+            ? tr("⏺ Записвам от сега — пак след малко", "⏺ Buffering from now — try again soon")
+            : <>{clipping ? "⏳" : "✂️"} {tr("Клип", "Clip")}</>}
         </button>
       )}
       {clip && popout && (

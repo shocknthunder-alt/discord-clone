@@ -1238,8 +1238,89 @@ export class SfuMediaManager {
     if (this.voiceHistory.length > 48) this.voiceHistory.shift();
   }
 
+  /**
+   * (2026-12-25) Watching 2–3 streams at once (server logs of 2026-12-24): the viewer's browser asked for a keyframe
+   * ~35–280 times a minute (≈ 1 with one stream) with almost no packet loss = its decoder kept failing, and the
+   * stream stayed choppy even after the other one was closed, until the streamer restarted the share (= a fresh
+   * decoder). Each keyframe request also makes the streamer's encoder send a huge frame and mushes the picture for
+   * everyone. So: a watched stream that keeps asking for keyframes (or whose decoder fell from the GPU to software)
+   * gets a fresh consumer = a fresh decoder, at most once a minute.
+   */
+  private decoderWatch = new Map<
+    string,
+    { pli: number; dropped: number; decoded: number; recv: number; lost: number; bad: number; hw: boolean; healedAt: number }
+  >();
+  private decoderHeals: { at: number; userId: string; why: string }[] = [];
+
+  private async checkScreenDecoders() {
+    const live = new Set<string>();
+    for (const [producerId, consumer] of [...this.consumers]) {
+      const meta = this.producerMeta.get(producerId);
+      if (!meta?.isScreen || consumer.kind !== "video" || consumer.closed) continue;
+      live.add(consumer.id);
+      let pli = 0;
+      let dropped = 0;
+      let decoded = 0;
+      let recv = 0;
+      let lost = 0;
+      let hw: boolean | null = null;
+      (await consumer.getStats().catch(() => new Map())).forEach((s: Record<string, unknown>) => {
+        if (s.type !== "inbound-rtp") return;
+        pli += Number(s.pliCount ?? 0) + Number(s.firCount ?? 0);
+        dropped += Number(s.framesDropped ?? 0);
+        decoded += Number(s.framesDecoded ?? 0);
+        recv += Number(s.packetsReceived ?? 0);
+        lost += Math.max(0, Number(s.packetsLost ?? 0));
+        if (typeof s.powerEfficientDecoder === "boolean") hw = s.powerEfficientDecoder;
+      });
+      const prev = this.decoderWatch.get(consumer.id);
+      const now = { pli, dropped, decoded, recv, lost, bad: 0, hw: hw === true || !!prev?.hw, healedAt: prev?.healedAt ?? Date.now() };
+      if (prev) {
+        const dPli = pli - prev.pli;
+        const dDec = decoded - prev.decoded;
+        const dDrop = dropped - prev.dropped;
+        const dRecv = recv - prev.recv;
+        const dLost = Math.max(0, lost - prev.lost);
+        // ≥ 3 keyframe requests in 2.5 s, or more than a third of the frames dropped while frames do arrive — and the
+        // network is NOT the reason (> 2% loss = a fresh decoder wouldn't help, that's the viewer's line)
+        const netLoss = dRecv + dLost > 0 ? dLost / (dRecv + dLost) : 0;
+        const sick = netLoss < 0.02 && (dPli >= 3 || (dDec + dDrop > 20 && dDrop * 3 > dDec + dDrop));
+        now.bad = sick ? prev.bad + 1 : 0;
+        const fellToSoftware = prev.hw && hw === false;
+        const why = fellToSoftware ? "decoder fell back to software" : now.bad >= 6 ? `${dPli} keyframe requests / ${dDrop} dropped in 2.5 s for 15 s` : "";
+        if (why && Date.now() - prev.healedAt > 60_000 && this.watchedScreens.has(meta.userId)) {
+          console.warn(`[stream] ${meta.userId}: ${why} → fresh decoder`);
+          this.decoderHeals.push({ at: Date.now(), userId: meta.userId, why });
+          if (this.decoderHeals.length > 20) this.decoderHeals.shift();
+          this.decoderWatch.delete(consumer.id);
+          const userId = meta.userId;
+          void (async () => {
+            this.unwatchScreen(userId);
+            await this.watchScreen(userId);
+            // the new consumer starts its own one-minute wait
+            for (const [pid, c] of this.consumers) {
+              const m = this.producerMeta.get(pid);
+              if (m?.userId === userId && m.isScreen && c.kind === "video") {
+                this.decoderWatch.set(c.id, { pli: Infinity, dropped: 0, decoded: 0, recv: 0, lost: 0, bad: 0, hw: false, healedAt: Date.now() });
+              }
+            }
+          })().catch((err) => console.warn("[stream] decoder heal failed", err));
+          continue;
+        }
+      }
+      this.decoderWatch.set(consumer.id, prev?.pli === Infinity ? { ...now, bad: 0 } : now);
+    }
+    for (const id of this.decoderWatch.keys()) if (!live.has(id)) this.decoderWatch.delete(id);
+  }
+
+  /** for the 📊 panel: fresh decoders given to watched streams lately */
+  recentDecoderHeals(userId: string) {
+    return this.decoderHeals.filter((h) => h.userId === userId && Date.now() - h.at < 10 * 60_000).length;
+  }
+
   private async pollStats() {
     if (!this.recvTransport && !this.sendTransport) return;
+    void this.checkScreenDecoders().catch(() => {});
     try {
       let rttMs: number | null = null;
       let fallbackRttMs: number | null = null;
