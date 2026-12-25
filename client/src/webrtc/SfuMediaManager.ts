@@ -1446,6 +1446,8 @@ export interface ScreenShareStats {
   audio: boolean;
   /** Why there is no sound (code[: detail]), see audioWhyText in StreamStatsPanel. */
   audioWhy?: string;
+  /** How the sound is captured (useVoiceChannel screenAudioMode). */
+  audioMode?: string;
   /** Windows 10 whole-PC sound: how the removal of the call's voices is doing (appAudio.ts). */
   voiceRemoval?: { delayMs: number; conf: number; erle: number } | null;
   /** Frames/size coming out of the capture, before encoding (0 = unknown / older client). */

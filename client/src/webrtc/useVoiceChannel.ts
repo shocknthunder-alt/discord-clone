@@ -382,11 +382,15 @@ function captureDisplay(quality: "low" | "standard" | "high"): Promise<MediaStre
 /** Live numbers about the screen share being sent (null when not sharing). */
 /** Why my current share has no sound (short code + detail; "" = it has sound / unknown). Shown in 📊. */
 let screenAudioWhy = "";
+/** How my share's sound is captured (📊): app = the shared program only, all-but-us = whole PC except Shmirka (Win 11),
+ *  whole = the whole PC (Win 10), loopback = Chromium's whole-system loopback, browser = the browser's own. */
+let screenAudioMode = "";
 
 export async function getScreenShareStats() {
   const stats = await (activeMediaManager?.getScreenStats() ?? Promise.resolve(null));
   if (stats && !stats.audio && screenAudioWhy) stats.audioWhy = screenAudioWhy;
   if (stats) stats.voiceRemoval = nativeVoiceRemovalInfo();
+  if (stats && screenAudioMode) stats.audioMode = screenAudioMode;
   return stats;
 }
 
@@ -1274,10 +1278,23 @@ export function useVoiceChannel() {
     }
     // Desktop app with per-app capture: add the shared program's own sound as the stream's audio track.
     if (nativeLike()) {
-      const appAudioTrack = await startNativeAppAudio({ removeVoices: desktopAudioMode === "native-all" });
+      // (2026-12-25) The voice filter runs in BOTH native modes: "all sound but ours" (Win 11 screen) still carried the
+      // voices for a friend — audio software that re-plays our sound through its own process (SteelSeries Sonar,
+      // Voicemeeter, Nahimic, …) isn't "us" to Windows. The filter subtracts only once it has locked onto the voices
+      // in the capture; a capture without them leaves it searching and touches nothing.
+      const appAudioTrack = await startNativeAppAudio({ removeVoices: true });
       if (appAudioTrack) screenStream.addTrack(appAudioTrack);
       else screenAudioWhy = `native:${nativeAppAudioError() || "?"}`;
     }
+    screenAudioMode = !window.shmirkaDesktop
+      ? "browser"
+      : desktopAudioMode === "native-all"
+        ? "whole"
+        : desktopAudioMode === "native"
+          ? desktopIsScreen
+            ? "all-but-us"
+            : "app"
+          : desktopAudioMode ?? "";
     if (!screenAudioWhy && screenStream.getAudioTracks().length === 0) {
       screenAudioWhy = !window.shmirkaDesktop
         ? "browser"

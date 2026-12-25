@@ -104,6 +104,14 @@ function adviceFor(stats: ScreenShareStats, targetFps: number, own: boolean): st
 
 const COLLAPSED_KEY = "streamStatsCollapsed";
 
+const AUDIO_MODE_TEXT = (): Record<string, string> => ({
+  app: tr("само от програмата", "the program only"),
+  "all-but-us": tr("целия компютър без Шмирката", "whole PC except Shmirka"),
+  whole: tr("целия компютър (Windows 10)", "whole PC (Windows 10)"),
+  loopback: tr("целия компютър (Chromium) — гласовете влизат", "whole PC (Chromium) — voices included"),
+  browser: tr("от браузъра", "from the browser"),
+});
+
 const LIMIT_TEXT = (): Record<ScreenShareStats["limitation"], string> => ({
   none: tr("няма", "none"),
   cpu: tr("процесор", "processor"),
@@ -279,13 +287,14 @@ function StatsPill({ title, stats, own, userId }: { title: string; stats: Remote
             <dd title={stats.audioWhy || undefined}>
               {stats.audio ? tr("има", "yes") : tr("няма", "no")}
               {!stats.audio && stats.audioWhy ? ` · ${stats.audioWhy}` : ""}
+              {own && stats.audio && stats.audioMode ? ` · ${AUDIO_MODE_TEXT()[stats.audioMode] ?? stats.audioMode}` : ""}
             </dd>
             {own && stats.voiceRemoval && (
               <>
                 <dt>{tr("Гласовете от стрийма", "Voices in the stream")}</dt>
-                <dd title={tr("Windows 10 хваща целия звук на компютъра, затова гласовете от разговора се махат от него", "Windows 10 captures the whole PC's sound, so the call's voices are taken out of it")}>
+                <dd title={tr("Ако гласовете от разговора попаднат в звука на стрийма (Windows 10 или програма за звук като Sonar / Voicemeeter / Nahimic), филтърът ги открива и маха", "If the call's voices end up in the stream's sound (Windows 10, or audio software like Sonar / Voicemeeter / Nahimic), the filter finds and removes them")}>
                   {stats.voiceRemoval.delayMs < 0
-                    ? tr("търся ги… (някой трябва да говори)", "looking for them… (someone has to talk)")
+                    ? tr("не са открити в звука (или никой не говори)", "not found in the sound (or nobody is talking)")
                     : `${tr("махат се", "removed")} · −${Math.max(0, stats.voiceRemoval.erle).toFixed(0)} dB · ${Math.round(stats.voiceRemoval.delayMs)} ms`}
                 </dd>
               </>

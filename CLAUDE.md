@@ -802,6 +802,10 @@ Owner pronouns unknown: use they/them.
   An adaptive per-block filter (NLMS / FDAF) was tried first and lost to a loud game (3–13 dB); LS ≈ 27–31 dB in headless Chromium, no
   underruns. 📊 row "Гласовете от стрийма" (delay + dB, `nativeVoiceRemovalInfo`), console `[stream-aec]`. Only the voices: our own
   soundboard / music player still go into the stream.
+  2026-12-25 Evgeni (Win 11?) still had the voices in his stream: the voice filter now runs in BOTH native modes (`removeVoices: true`)
+  — audio software that re-plays our sound through its own process (Sonar / Voicemeeter / Nahimic) defeats "all sound but ours".
+  Without voices in the capture it never locks (conf 4–5 < 9) and the game sound is untouched. 📊 Звук shows the capture mode
+  (`screenAudioMode`: app / all-but-us / whole / loopback / browser). "loopback" (Chromium) and browser shares have NO filter yet.
   👀 Watching 2–3 streams (2026-12-25, server logs 2026-12-24): viewers asked for keyframes 35–280×/min (≈1 with one stream)
   at ~0 loss = their DECODER failing (stayed choppy after closing the other stream until the share restarted); each request
   = a keyframe for everyone (producer `keyFrameRequestDelay` 1000 already caps it at 1/s). Now only ONE watched stream keeps a
