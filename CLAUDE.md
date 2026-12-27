@@ -806,6 +806,12 @@ Owner pronouns unknown: use they/them.
   — audio software that re-plays our sound through its own process (Sonar / Voicemeeter / Nahimic) defeats "all sound but ours".
   Without voices in the capture it never locks (conf 4–5 < 9) and the game sound is untouched. 📊 Звук shows the capture mode
   (`screenAudioMode`: app / all-but-us / whole / loopback / browser). "loopback" (Chromium) and browser shares have NO filter yet.
+  2026-12-27 FakeTaxi's 📊 "махат се · −0 dB · 42 ms" and the voices still in his stream: every person has their OWN <audio>
+  element = own playout delay, and the filter had ONE delay for all (+ a ±0.33 ms window but re-centred only past 0.5 ms, + underruns
+  not followed). Now one worklet input per person (`VOICE_SLOTS` 6, feedVoices; more people share the last), each with its own
+  GCC-PHAT delay + 96-tap LS filter (Levinson), underruns / drops shift every delay at once, dB measured on the correlation with each
+  voice (the whole sound under a game said −0 dB even when it worked). Headless test (scratchpad aec-multi.mjs: 2 voices 42/95 ms,
+  loud game, 40 ms jitter): old = nothing removed, new ≈ −28..−34 dB within ~4 s. 📊 "махат се · N гласа · −X dB".
   👀 Watching 2–3 streams (2026-12-25, server logs 2026-12-24): viewers asked for keyframes 35–280×/min (≈1 with one stream)
   at ~0 loss = their DECODER failing (stayed choppy after closing the other stream until the share restarted); each request
   = a keyframe for everyone (producer `keyFrameRequestDelay` 1000 already caps it at 1/s). Now only ONE watched stream keeps a

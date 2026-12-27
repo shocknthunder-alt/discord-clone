@@ -2,10 +2,10 @@
 // (16-bit stereo 48 kHz, see desktop/appAudio.js) into a MediaStreamTrack that can be added to the
 // screen-share stream next to the video.
 //
-// "native-all" (Windows 10: the whole PC's sound, the call's voices included): the voices this page plays are fed
-// into the worklet as a reference and taken back out of the capture (see appAudioWorklet.ts), so viewers don't
-// hear themselves.
-import { PCM_WORKLET_SOURCE } from "./appAudioWorklet";
+// Voice removal (every native mode: Windows 10 whole-PC capture, or audio software re-playing our sound): the voices
+// this page plays are fed into the worklet, one person per input, and taken back out of the capture (see
+// appAudioWorklet.ts), so viewers don't hear themselves.
+import { PCM_WORKLET_SOURCE, VOICE_SLOTS } from "./appAudioWorklet";
 import { useVoiceStore } from "../store/voiceStore";
 
 
@@ -13,20 +13,39 @@ let context: AudioContext | null = null;
 let unsubscribe: (() => void) | null = null;
 let lastError = "";
 let stopVoiceRef: (() => void) | null = null;
-let aecInfo: { delayMs: number; conf: number; erle: number } | null = null;
+export type VoiceRemovalInfo = {
+  delayMs: number;
+  conf: number;
+  /** dB of the voices taken out (the weakest voice that was heard), -1 = nobody talked in the last 2 s. */
+  erle: number;
+  /** voices whose delay was found */
+  found?: number;
+  voices?: { slot: number; delayMs: number; erle: number; lvl: number }[];
+};
+let aecInfo: VoiceRemovalInfo | null = null;
 
 /** How the voice removal is doing (null = not running): delay found, its confidence, dB taken out. */
 export function nativeVoiceRemovalInfo() {
   return aecInfo;
 }
 
-// Feeds every peer's voice (at the volume this page plays it) into the worklet's input.
+// Feeds every peer's voice (at the volume this page plays it) into its OWN worklet input: each person's <audio>
+// element is its own playout pipeline with its own delay, so the worklet finds and removes them one by one.
+// More people than inputs share the last one.
 function feedVoices(ctx: AudioContext, node: AudioWorkletNode) {
-  const bus = ctx.createGain();
-  bus.channelCount = 1;
-  bus.channelCountMode = "explicit";
-  bus.connect(node);
-  const wired = new Map<string, { stream: MediaStream; src: MediaStreamAudioSourceNode; gain: GainNode }>();
+  const wired = new Map<string, { stream: MediaStream; src: MediaStreamAudioSourceNode; gain: GainNode; slot: number }>();
+  const used = new Map<number, number>(); // slot -> people in it
+  const takeSlot = () => {
+    for (let s = 0; s < VOICE_SLOTS - 1; s++) if (!used.get(s)) return s;
+    return VOICE_SLOTS - 1;
+  };
+  const unwire = (w: { src: MediaStreamAudioSourceNode; gain: GainNode; slot: number }) => {
+    w.src.disconnect();
+    w.gain.disconnect();
+    const n = (used.get(w.slot) ?? 1) - 1;
+    used.set(w.slot, n);
+    if (n <= 0) node.port.postMessage({ reset: w.slot });
+  };
   const sync = () => {
     const s = useVoiceStore.getState();
     const seen = new Set<string>();
@@ -35,16 +54,21 @@ function feedVoices(ctx: AudioContext, node: AudioWorkletNode) {
       seen.add(peer.socketId);
       let w = wired.get(peer.socketId);
       if (w && w.stream !== peer.audioStream) {
-        w.src.disconnect();
-        w.gain.disconnect();
+        unwire(w);
+        wired.delete(peer.socketId);
         w = undefined;
       }
       if (!w) {
         try {
+          const slot = takeSlot();
           const src = ctx.createMediaStreamSource(peer.audioStream);
           const gain = ctx.createGain();
-          src.connect(gain).connect(bus);
-          w = { stream: peer.audioStream, src, gain };
+          gain.channelCount = 1;
+          gain.channelCountMode = "explicit";
+          src.connect(gain).connect(node, 0, slot);
+          used.set(slot, (used.get(slot) ?? 0) + 1);
+          if (used.get(slot) === 1) node.port.postMessage({ reset: slot });
+          w = { stream: peer.audioStream, src, gain, slot };
           wired.set(peer.socketId, w);
         } catch {
           continue;
@@ -56,8 +80,7 @@ function feedVoices(ctx: AudioContext, node: AudioWorkletNode) {
     }
     for (const [id, w] of wired) {
       if (seen.has(id)) continue;
-      w.src.disconnect();
-      w.gain.disconnect();
+      unwire(w);
       wired.delete(id);
     }
   };
@@ -70,7 +93,6 @@ function feedVoices(ctx: AudioContext, node: AudioWorkletNode) {
       w.gain.disconnect();
     }
     wired.clear();
-    bus.disconnect();
   };
 }
 
@@ -98,20 +120,22 @@ export async function startNativeAppAudio(opts: { removeVoices?: boolean } = {})
     }
     const removeVoices = !!opts.removeVoices;
     const node = new AudioWorkletNode(ctx, "shmirka-pcm-player", {
-      numberOfInputs: removeVoices ? 1 : 0,
+      numberOfInputs: removeVoices ? VOICE_SLOTS : 0,
+      channelCount: 1,
+      channelCountMode: "explicit",
       outputChannelCount: [2],
       processorOptions: { aec: removeVoices },
     });
     if (removeVoices) {
       stopVoiceRef = feedVoices(ctx, node);
-      aecInfo = { delayMs: -1, conf: 0, erle: 0 };
+      aecInfo = { delayMs: -1, conf: 0, erle: -1 };
       let logged = -2;
       node.port.onmessage = (e) => {
         aecInfo = e.data;
-        const d = Math.round(aecInfo?.delayMs ?? -1);
-        if (Math.abs(d - logged) > 2) {
+        const d = aecInfo?.found ?? (aecInfo && aecInfo.delayMs >= 0 ? 1 : 0);
+        if (d !== logged) {
           logged = d;
-          console.info("[stream-aec]", aecInfo);
+          console.info("[stream-aec]", JSON.stringify(aecInfo));
         }
       };
     }

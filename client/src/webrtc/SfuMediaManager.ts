@@ -1449,7 +1449,7 @@ export interface ScreenShareStats {
   /** How the sound is captured (useVoiceChannel screenAudioMode). */
   audioMode?: string;
   /** Windows 10 whole-PC sound: how the removal of the call's voices is doing (appAudio.ts). */
-  voiceRemoval?: { delayMs: number; conf: number; erle: number } | null;
+  voiceRemoval?: { delayMs: number; conf: number; erle: number; found?: number; voices?: { slot: number; delayMs: number; erle: number; lvl: number }[] } | null;
   /** Frames/size coming out of the capture, before encoding (0 = unknown / older client). */
   captureFps?: number;
   captureWidth?: number;

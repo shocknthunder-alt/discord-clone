@@ -112,6 +112,14 @@ const AUDIO_MODE_TEXT = (): Record<string, string> => ({
   browser: tr("от браузъра", "from the browser"),
 });
 
+// "removed · 2 voices · −28 dB" (dB = how much of the weakest voice heard in the last 2 s is gone)
+function voiceRemovalText(v: NonNullable<ScreenShareStats["voiceRemoval"]>) {
+  const found = v.found ?? 1;
+  const parts = [tr("махат се", "removed"), found === 1 ? tr("1 глас", "1 voice") : tr(`${found} гласа`, `${found} voices`)];
+  parts.push(v.erle >= 0 ? `−${Math.round(v.erle)} dB` : tr("сега никой не говори", "nobody talking now"));
+  return parts.join(" · ");
+}
+
 const LIMIT_TEXT = (): Record<ScreenShareStats["limitation"], string> => ({
   none: tr("няма", "none"),
   cpu: tr("процесор", "processor"),
@@ -295,7 +303,7 @@ function StatsPill({ title, stats, own, userId }: { title: string; stats: Remote
                 <dd title={tr("Ако гласовете от разговора попаднат в звука на стрийма (Windows 10 или програма за звук като Sonar / Voicemeeter / Nahimic), филтърът ги открива и маха", "If the call's voices end up in the stream's sound (Windows 10, or audio software like Sonar / Voicemeeter / Nahimic), the filter finds and removes them")}>
                   {stats.voiceRemoval.delayMs < 0
                     ? tr("не са открити в звука (или никой не говори)", "not found in the sound (or nobody is talking)")
-                    : `${tr("махат се", "removed")} · −${Math.max(0, stats.voiceRemoval.erle).toFixed(0)} dB · ${Math.round(stats.voiceRemoval.delayMs)} ms`}
+                    : voiceRemovalText(stats.voiceRemoval)}
                 </dd>
               </>
             )}
