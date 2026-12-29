@@ -475,6 +475,11 @@ export function stopWatchingStream(key: string) {
 export function healScreenStream(userId: string, black = false) {
   return activeMediaManager?.healScreen(userId, black) ?? Promise.resolve("none" as const);
 }
+if (import.meta.env.DEV) {
+  const w = window as unknown as Record<string, unknown>;
+  w.__healScreen = healScreenStream;
+  w.__reconsumeScreen = (userId: string) => activeMediaManager?.reconsumeScreen(userId);
+}
 
 /** Viewer: the picture stays black even after a fresh consumer → ask the streamer's app to restart its encoder. */
 export function askStreamerToHeal(userId: string) {

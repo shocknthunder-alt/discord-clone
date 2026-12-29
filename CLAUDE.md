@@ -818,5 +818,10 @@ Owner pronouns unknown: use they/them.
   ✂️ clip buffer (`ClipBuffer.all`, newest wins, a parked one's Клип button = `takeOver()` "записвам от сега"), and
   `SfuMediaManager.checkScreenDecoders` (in pollStats): ≥ 3 PLIs / 2.5 s (or > ⅓ frames dropped) for 15 s at < 2% loss, or
   `powerEfficientDecoder` true → false = unwatch + watch (fresh decoder), ≤ 1/min, console "[stream] … fresh decoder". e2e 33.
+  2026-12-29 (Chrome viewers: black stream; desktop viewers: fell out of full screen now and then): every self-heal (black guard,
+  decoder watchdog) did unwatch + watch = a null stream in between → the StreamFrame unmounted (full screen lost) and the player's
+  guard started over (no frame in 6 s → again → could loop black). Now `SfuMediaManager.reconsumeScreen` (unwatchScreen keepPicture)
+  keeps the old stream until the new consumer's first frame; the guard also re-plays a paused <video>. e2e 09 "нов консуматор"
+  (dev hooks `__healScreen` / `__reconsumeScreen`). Chrome's root cause not confirmed (no Electron streamer + Chrome viewer here).
   Server per-viewer loss check: journalctl `[stream]` lines (in lost=0 = the sharer's upload is fine; out lost = that viewer's line).
   Browser sharers on Firefox show "H264 · процесор", no "Енкодер" row, ~30 fps — tell them to use the desktop app.

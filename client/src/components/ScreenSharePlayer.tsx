@@ -82,6 +82,8 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
         return;
       }
       n++;
+      // a paused <video> (autoplay refused, or the srcObject was swapped) shows black although frames arrive
+      if (el.paused && el.srcObject && n % 3 === 0) void el.play().catch(() => {});
       if (n % 2 === 0) {
         const black = isBlack(el);
         if (!black) strikes = 0;

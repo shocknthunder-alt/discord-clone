@@ -338,8 +338,22 @@ export class SfuMediaManager {
     }
   }
 
+  /**
+   * (2026-12-29) A fresh consumer (= fresh decoder + keyframe) for a watched stream WITHOUT telling the page it stopped:
+   * unwatch + watch sent a null stream in between, the player was unmounted (desktop viewers fell out of full screen
+   * every time) and mounted again with its black-picture guard reset — in Chrome that looped: no frame within 6 s →
+   * again → black for good. The old (frozen) picture now stays until the new consumer has decoded a frame.
+   */
+  async reconsumeScreen(userId: string) {
+    this.unwatchScreen(userId, true);
+    await this.watchScreen(userId);
+    // nothing could be consumed (the share ended meanwhile) → let go of the frozen picture after all
+    const any = [...this.producerMeta.values()].some((m) => m.userId === userId && m.isScreen);
+    if (!any && this.remoteScreenStreams.delete(userId)) this.callbacks.onScreenStream(userId, null);
+  }
+
   /** Stop downloading someone's screen share; it stays available to watch again. */
-  unwatchScreen(userId: string) {
+  unwatchScreen(userId: string, keepPicture = false) {
     this.watchedScreens.delete(userId);
     for (const [producerId, consumer] of [...this.consumers]) {
       const meta = this.producerMeta.get(producerId);
@@ -356,6 +370,7 @@ export class SfuMediaManager {
       }
     }
     this.lastReceivedStats.delete(userId);
+    if (keepPicture) return;
     if (this.remoteScreenStreams.delete(userId)) this.callbacks.onScreenStream(userId, null);
   }
 
@@ -513,8 +528,7 @@ export class SfuMediaManager {
     }
     const sharing = [...this.screenPayloads.values()].some((p) => p.userId === userId && p.appData.type === "screen-video");
     const reconsume = async () => {
-      this.unwatchScreen(userId);
-      await this.watchScreen(userId);
+      await this.reconsumeScreen(userId);
       return "reconsumed" as const;
     };
     if (!video || video.track.readyState !== "live") {
@@ -1295,8 +1309,7 @@ export class SfuMediaManager {
           this.decoderWatch.delete(consumer.id);
           const userId = meta.userId;
           void (async () => {
-            this.unwatchScreen(userId);
-            await this.watchScreen(userId);
+            await this.reconsumeScreen(userId);
             // the new consumer starts its own one-minute wait
             for (const [pid, c] of this.consumers) {
               const m = this.producerMeta.get(pid);

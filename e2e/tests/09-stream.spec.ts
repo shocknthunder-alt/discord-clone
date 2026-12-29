@@ -152,6 +152,34 @@ test.describe("📺 Стрийм на екрана", () => {
     await closeAll(a.context, b.context);
   });
 
+  test("нов консуматор (поправка на черен екран) → картината остава на място и на цял екран, кадрите продължават", async ({ browser }) => {
+    const { ana, a, b } = await live(browser);
+    await goLive(a.page);
+    await b.page.locator(".participant-watch").click();
+    await expect.poll(() => videoRate(b.page), { timeout: 25_000 }).toBeGreaterThan(20_000);
+    const video = b.page.locator("video.screen-share-video");
+    await expect(video).toBeVisible();
+    await video.evaluate((el) => ((el as HTMLElement).dataset.mark = "same"));
+    await b.page.locator(".screen-share-wrap").evaluate((el) => el.requestFullscreen());
+    await expect.poll(() => b.page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+    const frames = () => video.evaluate((el) => (el as HTMLVideoElement).getVideoPlaybackQuality().totalVideoFrames);
+    type W = { __healScreen: (u: string, black: boolean) => Promise<string>; __reconsumeScreen: (u: string) => Promise<void> };
+    for (const step of ["heal", "reconsume", "reconsume"]) {
+      await b.page.evaluate(
+        ([id, how]) => (how === "heal" ? (window as unknown as W).__healScreen(id, true) : (window as unknown as W).__reconsumeScreen(id)),
+        [ana.id, step] as const,
+      );
+      await b.page.waitForTimeout(3500); // the swapped-in stream starts its own frame count
+      const f0 = await frames();
+      await b.page.waitForTimeout(2500);
+      expect(await frames(), `кадрите спряха след ${step}`).toBeGreaterThan(f0 + 10);
+      expect(await video.evaluate((el) => (el as HTMLElement).dataset.mark), "плейърът беше махнат и сложен наново").toBe("same");
+      expect(await b.page.evaluate(() => !!document.fullscreenElement), "излезе от цял екран").toBe(true);
+    }
+    expectNoCrashes(b.page);
+    await closeAll(a.context, b.context);
+  });
+
   test("стриймът умира сам (без „спри“) → след ~10 с приложението го спира и LIVE изчезва при зрителя", async ({ browser }) => {
     const { a, b } = await live(browser);
     // keep the captured stream so the test can kill its track without the "ended" event (= a silent death)
