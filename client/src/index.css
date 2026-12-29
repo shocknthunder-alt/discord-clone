@@ -3557,6 +3557,13 @@ input[type="range"] {
   background: rgba(0, 0, 0, 0.75); color: rgba(255, 255, 255, 0.8); font-size: 14px; pointer-events: none;
 }
 .frame-onair .stream-popout { left: 9%; }
+.stream-unmute-btn {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 4;
+  padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+  animation: stream-unmute-pulse 1.6s ease-in-out infinite;
+}
+@keyframes stream-unmute-pulse { 50% { box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.12); } }
 /* Streams living in their own window: a slim bar instead of an empty frame. */
 .popped-streams { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; }
 .popped-stream-chip {

@@ -37,9 +37,28 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
   const [inPip, setInPip] = useState(false);
   const poppedOut = inWindow || inPip;
   const [blocked, setBlocked] = useState(false);
+  // (2026-12-29) Chrome refuses to start a <video> WITH sound until the page got a click (autoplay policy) — the
+  // stream stayed paused = black for browser viewers (the desktop app has no such rule). Then it plays muted and
+  // shows "click for sound".
+  const [autoMuted, setAutoMuted] = useState(false);
+  const tryPlay = useRef<(el: HTMLVideoElement) => void>(() => {});
+  tryPlay.current = (el) => {
+    if (!el.paused || !el.srcObject) return;
+    el.play().catch((err: unknown) => {
+      if ((err as { name?: string })?.name !== "NotAllowedError" || el.muted) return;
+      console.warn("[stream] the browser refused to play with sound → muted until a click");
+      el.muted = true;
+      setAutoMuted(true);
+      void el.play().catch(() => {});
+    });
+  };
 
   useEffect(() => {
-    if (ref.current) ref.current.srcObject = stream;
+    const el = ref.current;
+    if (!el) return;
+    el.srcObject = stream;
+    const t = setTimeout(() => tryPlay.current(el), 300);
+    return () => clearTimeout(t);
   }, [stream]);
 
   // (2026-12-08) Black-screen guard: no frame shown for 6 s while visible → ask the media manager to fix it (a fresh
@@ -83,7 +102,7 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
       }
       n++;
       // a paused <video> (autoplay refused, or the srcObject was swapped) shows black although frames arrive
-      if (el.paused && el.srcObject && n % 3 === 0) void el.play().catch(() => {});
+      if (el.paused && n % 3 === 0) tryPlay.current(el);
       if (n % 2 === 0) {
         const black = isBlack(el);
         if (!black) strikes = 0;
@@ -110,7 +129,7 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
       void healScreenStream(healUserId, black)
         .then((what) => {
           if (what !== "none") console.warn(`[stream] picture ${black ? "black" : "stalled"}, ${what}`);
-          if (el.paused) void el.play().catch(() => {});
+          tryPlay.current(el);
         })
         .finally(() => {
           busy = false;
@@ -173,10 +192,10 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
       return;
     }
     ref.current.volume = volume / 100;
-    ref.current.muted = muted;
+    ref.current.muted = muted || autoMuted;
     localStorage.setItem(VOLUME_KEY, String(volume));
     localStorage.setItem(MUTED_KEY, muted ? "1" : "0");
-  }, [volume, muted, preview, inWindow]);
+  }, [volume, muted, autoMuted, preview, inWindow]);
 
   // Fullscreen the wrapper (not the bare <video>) so the volume control stays usable.
   function toggleFullscreen() {
@@ -445,6 +464,22 @@ const ScreenSharePlayer = forwardRef<HTMLVideoElement, Props>(function ScreenSha
         <ClipDialog blob={clip.blob} seconds={clip.seconds} streamerName={popout.title} onClose={() => setClip(null)} />
       )}
       {poppedOut && <div className="stream-popped-note">{tr("Стриймът е в отделен прозорец", "The stream is in a separate window")}</div>}
+      {autoMuted && !poppedOut && !preview && (
+        <button
+          className="stream-unmute-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            setAutoMuted(false);
+            const el = ref.current;
+            if (el) {
+              el.muted = muted;
+              void el.play().catch(() => {});
+            }
+          }}
+        >
+          🔇 {tr("Цъкни за звук", "Click for sound")}
+        </button>
+      )}
       {blocked && !poppedOut && <div className="stream-popped-note">{tr("Браузърът спря изскачащия прозорец — разреши pop-ups за сайта", "The browser blocked the pop-up — allow pop-ups for this site")}</div>}
       {!preview && !inWindow && (
       <div className="stream-volume" onClick={(e) => e.stopPropagation()}>
