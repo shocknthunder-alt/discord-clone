@@ -180,6 +180,12 @@ Owner pronouns unknown: use they/them.
     Cause found with it: the real shell's plugin `addListener()` returns the HANDLE, not a Promise → `.then` threw
     (push tap listener + Back button) → black. Always wrap in `listenerOf()` (native.ts); e2e 29's fake does the same.
 
+  - APK **1.1.0** (versionCode 2, 2026-12-30): a friend's Galaxy S20 FE (Android 13) went silent to the server for 2–3 min several
+    times an hour (nginx: media websocket ends, next one 2–3 min later from the same IP) → in a call `CallService` also holds a
+    WifiLock (LOW_LATENCY / HIGH_PERF), the plugin keeps WebView's renderer process important (`setRendererPriorityPolicy`, it is a
+    separate process the foreground service didn't cover) and asks ONCE for the battery-optimisation exemption; plugin methods
+    `batteryStatus` / `openBatterySettings` (not used by the page yet). Not tested on a device (no Android SDK here; CI builds it).
+    Phone sockets in nginx: `grep socket.io /var/log/nginx/access.log | grep " wv)"`.
 - **⌨️ Hotkeys** (2026-11-18, Settings → Клавиши, hidden on phones): `client/src/hotkeys/hotkeys.ts` (actions +
   defaults, `useHotkeyStore` in localStorage `hotkeysV1` = only overrides + per-channel rows, combo strings
   `Ctrl+Alt+Shift+Meta+<KeyboardEvent.code|Mouse3|Mouse4|Mouse5>`, `startHotkeys` listener), `hotkeyActions.ts`

@@ -1,11 +1,16 @@
 package com.shmirka.app;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.webkit.WebView;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -44,6 +49,8 @@ public class ShmirkaNativePlugin extends Plugin {
         }
         try {
             CallService.start(getContext(), call.getString("title", "ШмиркаТа"), call.getString("text", ""));
+            keepPageAwake(true);
+            askBatteryOnce();
             call.resolve();
         } catch (Exception e) {
             call.reject("could not start the call service", e);
@@ -53,7 +60,74 @@ public class ShmirkaNativePlugin extends Plugin {
     @PluginMethod
     public void stopCall(PluginCall call) {
         CallService.stop(getContext());
+        keepPageAwake(false);
         call.resolve();
+    }
+
+    /**
+     * (1.1.0) The page runs in WebView's own renderer process, whose priority drops as soon as the app isn't on
+     * screen — the foreground call service kept OUR process alive, not the page's, so it could stall for minutes
+     * with the screen off and the server dropped the call. In a call the renderer stays important.
+     */
+    private void keepPageAwake(boolean on) {
+        if (Build.VERSION.SDK_INT < 26 || getBridge() == null) return;
+        getActivity().runOnUiThread(() -> {
+            try {
+                WebView wv = getBridge().getWebView();
+                if (wv != null) wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on);
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    /** Once per install: ask Android to leave the app out of battery optimisation (Samsung puts apps to sleep). */
+    private void askBatteryOnce() {
+        if (Build.VERSION.SDK_INT < 23) return;
+        try {
+            Context ctx = getContext();
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            if (pm == null || pm.isIgnoringBatteryOptimizations(ctx.getPackageName())) return;
+            SharedPreferences prefs = ctx.getSharedPreferences("shmirka", Context.MODE_PRIVATE);
+            if (prefs.getBoolean("askedBattery", false)) return;
+            prefs.edit().putBoolean("askedBattery", true).apply();
+            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Is the app left out of battery optimisation? (Settings shows a hint when it isn't.) */
+    @PluginMethod
+    public void batteryStatus(PluginCall call) {
+        JSObject ret = new JSObject();
+        boolean ok = true;
+        if (Build.VERSION.SDK_INT >= 23) {
+            PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            ok = pm == null || pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        }
+        ret.put("unrestricted", ok);
+        call.resolve(ret);
+    }
+
+    /** Open the system dialog / app battery settings. */
+    @PluginMethod
+    public void openBatterySettings(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                ctx.startActivity(i);
+            } catch (Exception e) {
+                Intent s = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.getPackageName()));
+                s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(s);
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("could not open settings", e);
+        }
     }
 
     /** Open a link in the phone's browser (Google sign-in refuses to run inside the app). */

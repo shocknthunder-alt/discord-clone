@@ -85,5 +85,5 @@ export async function nativeInfo() {
 }
 
 /** Newest Android shell; older ones get a "install the new version" note in Settings. */
-export const LATEST_ANDROID_VERSION_CODE = 1;
+export const LATEST_ANDROID_VERSION_CODE = 2;
 export const ANDROID_APK_URL = "https://github.com/shocknthunder-alt/discord-clone/releases/download/android/Shmirka.apk";

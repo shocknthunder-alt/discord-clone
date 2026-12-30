@@ -8,6 +8,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
@@ -23,6 +24,9 @@ public class CallService extends Service {
     private static final String CHANNEL = "call";
     private static final int ID = 4401;
     private PowerManager.WakeLock wakeLock;
+    // (1.1.0) Wi-Fi power save with the screen off held packets back long enough that the server dropped the
+    // connection (a Galaxy S20 FE went silent for 2–3 min several times an hour) — a call keeps Wi-Fi awake.
+    private WifiManager.WifiLock wifiLock;
 
     public static void start(Context ctx, String title, String text) {
         Intent i = new Intent(ctx, CallService.class);
@@ -73,6 +77,19 @@ public class CallService extends Service {
             // Safety net: released after 6 h even if the page never says the call ended.
             wakeLock.acquire(6 * 60 * 60 * 1000L);
         }
+        if (wifiLock == null) {
+            try {
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                if (wm != null) {
+                    int mode = Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                    wifiLock = wm.createWifiLock(mode, "shmirka:call");
+                    wifiLock.setReferenceCounted(false);
+                    wifiLock.acquire();
+                }
+            } catch (Exception ignored) {
+                wifiLock = null;
+            }
+        }
         return START_NOT_STICKY;
     }
 
@@ -87,6 +104,8 @@ public class CallService extends Service {
     public void onDestroy() {
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         wakeLock = null;
+        if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+        wifiLock = null;
         super.onDestroy();
     }
 
